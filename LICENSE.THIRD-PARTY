@@ -1,0 +1,65 @@
+SALMONpy third-party notices
+
+The bundled SALMON-derived kernels use the repository's Apache-2.0 license.
+Platform wheels can include OpenBLAS and GCC/Fortran runtimes; their notices are
+preserved in packaging/ld/licenses/ and installed as salmonpy/licenses/:
+
+- OpenBLAS-LICENSE.txt
+- GCC-RUNTIME-EXCEPTION.txt
+- GPL-3.0.txt
+- LGPL-2.1.txt
+- NOTICE.txt
+
+macOS kernel wheels link the operating system Accelerate framework.
+Python dependencies (NumPy and optional ASE/f90nml/Matplotlib) retain their own
+installed licenses; they are dependencies, not copied Python source here.
+
+Bundled solver source and optional executable
+---------------------------------------------
+The source tree includes runtime/sources/solver. CMake also installs this
+source under salmonpy/_runtime_source/runtime/sources/solver. Its LICENSE,
+LICENSE.THIRD-PARTY, ACKNOWLEDGEMENTS and file-specific notices apply.
+The presence of source files is independent of which libraries are linked
+into the LD/SBE kernel. Review each separate executable and its dependencies.
+
+FFTE-derived files are in src/ext/FFTE and src/xc/rvv10_ffte.f under that
+solver tree. See https://www.ffte.jp/ and the solver acknowledgements.
+This candidate contains modifications. Redistribution of the modified
+material is pending clarification. Do not publish this candidate as-is.
+
+The small-gradient WPBEh implementation in src/xc/hybrid_semilocal.f90
+contains material derived from Libxc 5.2.3 under MPL-2.0. See runtime/NOTICE.md
+and runtime/licenses/Libxc-MPL-2.0.txt. The corresponding source is included.
+The runtime directory is under salmonpy/_runtime_source in installations.
+FFTW is a separate optional dependency. For executables linked with FFTW,
+review its license at https://www.fftw.org/doc/License-and-Copyright.html
+before distribution.
+
+The Si introductory example includes the unmodified Si_rps.dat distributed at
+samples/exercise_04_bulkSi_gs/Si_rps.dat in SALMON2 commit
+3322d0561c0cad5180679136b3eddbe8b909487c. Its upstream Apache-2.0 LICENSE and
+source/hash provenance are retained in salmonpy/examples/si_intro_data/.
+This legacy KY data file does not encode pseudopotential-generator metadata;
+the starter follows its accompanying upstream PZ example and does not certify
+transferability or convergence for other conditions.
+
+Optical numerical reference data
+-------------------------------
+The curated numerical subset in salmonpy/optical_data/raw is from the
+refractiveindex.info-database, distributed under CC0 1.0 Universal by its
+maintainer. Its unmodified CC0 text is salmonpy/optical_data/CC0-1.0.txt.
+Pinned source commit, original file paths/URLs, SHA256 and original experimental
+citations are in salmonpy/optical_data/catalog.json. Derived passive LD candidates
+are labeled separately from the original measurements. Original journal articles,
+figures and website content are not included. This data dedication does not
+change the license of SALMONpy code or the original publications.
+Database citation: M. N. Polyanskiy, Scientific Data 11, 94 (2024),
+https://doi.org/10.1038/s41597-023-02898-2.
+
+Optional exciting sodium worker (source checkout only)
+The exciting FP-LAPW Code, GPL-2.0-or-later, is separately obtained by the
+user. tools/exciting_sodium_live.patch and tools/exciting_sodium_radial.patch
+modify its RT-TDDFT A/J interface and local-orbital matching respectively.
+Apply under the upstream GPL-2.0-or-later terms. See the official archive's
+LICENSE and COPYING and docs/exciting-live-connection.md. No exciting worker
+binary is shipped in the SALMONpy wheel.

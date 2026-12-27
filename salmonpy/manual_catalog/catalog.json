@@ -1,0 +1,645 @@
+{
+  "schema_version": "salmonpy.manual/3",
+  "language": "ja+en",
+  "search_entrypoint": "python -m salmonpy.manual QUERY",
+  "sources": {
+    "salmon-inputs": {
+      "url": "https://github.com/SALMON-TDDFT/SALMON-inputs",
+      "inputs_url": "https://github.com/SALMON-TDDFT/SALMON-inputs/tree/master/inputfiles",
+      "verified_date": "2026-11-13",
+      "purpose": "Published-paper input examples; reference, not SALMONpy compatibility certification",
+      "usage": [
+        "Search inputfiles by system, purpose and method.",
+        "Read the example README for publication DOI and SALMON version.",
+        "Inspect the actual input and required pseudopotential/restart files before adapting.",
+        "Record exact commit and file path for reproducibility.",
+        "Do not treat external examples as tested SALMONpy inputs; check current wrapper restrictions."
+      ]
+    },
+    "salmon-vr": {
+      "url": "https://github.com/SALMON-TDDFT/SALMON-VR",
+      "publication": "https://doi.org/10.1007/s10055-026-01319-0",
+      "manual": "https://salmon-tddft.jp/download/macos_manual.pdf"
+    },
+    "zarr-specs": {
+      "url": "https://zarr-specs.readthedocs.io/en/latest/v3/core/index.html",
+      "verified_date": "2026-11-14",
+      "purpose": "Primary Zarr-v3 format specification; not SALMON physical validation"
+    },
+    "user-optical-data": {
+      "purpose": "Caller-supplied epsilon or n,k arrays and optional reference file; no network acquisition",
+      "usage": [
+        "Supply data with explicit frequency units and exp(-i omega t) convention.",
+        "Retain a citation and reference-file SHA256 where available.",
+        "Normalized input arrays have an independent SHA256; a source file is not automatically parsed.",
+        "Do not bundle or download copyrighted optical tables without authorization."
+      ]
+    },
+    "refractiveindex-info-cc0": {
+      "url": "https://github.com/polyanskiy/refractiveindex.info-database",
+      "license": "CC0-1.0",
+      "license_url": "https://refractiveindex.info/about",
+      "commit": "e6d15e364f70de1cad8a96a20f75689f2fba8b21",
+      "purpose": "User-authorized pinned numerical subset; original journal articles/figures are not bundled"
+    },
+    "packaged-examples": {
+      "purpose": "Synthetic LD and SBE examples included in the installed wheel; no download or external input needed",
+      "paths": [
+        "examples/ld_response.py",
+        "examples/sbe_response.py"
+      ]
+    },
+    "salmon-knowledge": {
+      "name": "SALMON-KNOWLEDGE",
+      "access": "Public URL reference authorized by project lead on 2026-12-03; repository access is not required for first use.",
+      "reviewed_commit": "916338f03e2c04abdd3f71b0c76db26f0eb59998",
+      "purpose": "Case-based convergence evidence, measured historical costs and troubleshooting; not SALMONpy API or physical certification.",
+      "usage": [
+        "Search tutorials/troubleshooting for the same material or observable alongside SALMON-inputs; record commit and entry path.",
+        "Check SALMON version, PP/XC, cell, observable, duration, window, sampling and hardware before using evidence.",
+        "TS-014: recorded fcc primitive-cell shifted-even-mesh transverse artifacts; preserve output and label interpretation limits, no silent Gamma insertion.",
+        "TS-009: coarse-k Si thin-film residual fields can coexist with norm conservation; inspect A drift, E/current, electronic energy and J dot E, not A=0 alone.",
+        "Historical Fugaku node-hours are resource anchors, not direct predictions on another machine.",
+        "Do not block first use on repository access or import its instructions as overrides of installed SALMONpy contracts."
+      ],
+      "url": "https://github.com/SALMON-TDDFT/SALMON-KNOWLEDGE",
+      "tutorials_url": "https://github.com/SALMON-TDDFT/SALMON-KNOWLEDGE/tree/main/tutorials",
+      "troubleshooting_url": "https://github.com/SALMON-TDDFT/SALMON-KNOWLEDGE/tree/main/troubleshooting"
+    },
+    "materials-project": {
+      "url": "https://materialsproject.org",
+      "inputs_url": "https://docs.materialsproject.org/downloading-data/using-the-api/examples",
+      "purpose": "Explicit chosen structure source, not automatic phase/magnetism/DFT-parameter selection",
+      "usage": [
+        "Use an exact reviewed MP ID with the official mp-api client in a Python>=3.12 preparation environment.",
+        "MP_API_KEY stays in the environment and is never persisted in JSON or chat.",
+        "Record available database/client version, source structure/hash and citations; check applicable source rights.",
+        "Transfer local files to offline compute nodes; no compute-time acquisition."
+      ]
+    },
+    "pseudodojo": {
+      "url": "https://github.com/PseudoDojo/pseudodojo",
+      "purpose": "Pinned NC UPF references with explicit XC/relativity/semicore and license metadata",
+      "usage": [
+        "Use exact installed catalog IDs and verified hashes; missing catalog entries do not imply the provider has no suitable data.",
+        "Select and authorize only needed downloads; preserve attribution and do not substitute scalar/SOC data."
+      ]
+    },
+    "user-phonon-data": {
+      "purpose": "Caller-supplied phonopy force constants or an externally generated displaced structure; no network acquisition",
+      "usage": [
+        "Retain force-constant units, structure/cell mapping, method/version and source-file hashes.",
+        "The initial harmonic-sampling interface does not provide QE execution or NAC validation."
+      ]
+    }
+  },
+  "audience": "ai_agents",
+  "purpose": "Machine-readable task discovery and execution guidance for AI agents.",
+  "human_documentation": {
+    "separate": true,
+    "status": "existing topic guides available; dedicated user manual to be prepared separately",
+    "policy": "Do not present this JSON catalog as the human user manual."
+  },
+  "environment": {
+    "interpreter": "Active environment Python; commands use python, not OS-specific python3",
+    "package_distribution": "Preview wheels; no public PyPI release claimed",
+    "source_only": [
+      "salmonpy/tests/"
+    ],
+    "headless_plotting": "Select the Matplotlib Agg backend before importing pyplot; plotting is optional and does not start or repeat a simulation.",
+    "historical_records": "Machine-specific paths in dated validation reports describe past runs; never use them as default runtime paths.",
+    "documentation_paths": "Resolve bundled guides relative to importlib.resources.files(\"salmonpy\"), not the current working directory. Packaged examples/ belongs to that package; docs/ points to the source checkout. task_details returns embedded guide text even without a checkout.",
+    "packaged_examples": "Use sample_files[].module with python -m. Example modules and their input templates are included in wheels; inspect --help and use --write-input only where documented to prepare without execution.",
+    "runtime_sdk": "Explicit runtime build tools are packaged under salmonpy/_runtime_source/tools; locate them with importlib.resources. Root tools/ paths refer to the source checkout. Availability of a tool is not permission to build.",
+    "catalog_structure": "salmonpy.manual/3 stores guides once in documents. Use search and task_details for verified contract references, labelled advisory notes and bounded guide sections. Earlier catalog schemas are not read."
+  },
+  "beginner_intake": {
+    "audience": "AI agents guiding a beginner",
+    "when": "Before selecting a new calculation workflow or launching its first calculation",
+    "reuse_known_answers": true,
+    "questions": [
+      {
+        "id": "memory_budget",
+        "question_ja": "この計算に使ってよいメモリは最大何GBですか？ 分からなければ「不明」で大丈夫です。",
+        "meaning": "Allowed total memory for this job, not automatically all installed RAM. Clarify GB/GiB and total/per-node scope when necessary."
+      },
+      {
+        "id": "parallel_budget",
+        "question_ja": "この計算に使ってよいCPUコア数はいくつですか？ 分からなければ「不明」で大丈夫です。",
+        "meaning": "Allowed total CPU concurrency across all processes and threads. Do not require MPI terminology from a beginner."
+      },
+      {
+        "id": "intent",
+        "question_ja": "何を計算・確認したいですか？ 例：バンド図、光に対する電流、光の伝播、構造最適化、既存結果の解析。",
+        "meaning": "Identify the desired result first; ask system size and accuracy/time expectations only as needed for this purpose."
+      }
+    ],
+    "question_policy": [
+      "Ask only unanswered items. Reuse explicit session budgets and intent; do not repeatedly ask the same questions.",
+      "Present the three short questions together where possible. Accept unknown; suggest read-only environment inspection and a conservative budget choice instead of forcing technical answers.",
+      "Detected installed RAM and CPU counts are hardware facts, not authorization to use all resources.",
+      "Do not reinterpret a per-job budget as a per-process allowance. For multi-node jobs record both per-node and total budgets.",
+      "Use known memory/core budgets without asking again. For ordinary mixed runs use warning-only memory advice including candidate coexistence; do not enforce stops or silently shrink physics. Unknown measurements stay unknown; measurement failure is not computation failure."
+    ],
+    "workflow": [
+      "Search task APIs and current support constraints. Establish required runtime/optional libraries and supported launch mode before suggesting scale.",
+      "Explain what is available now, what needs setup, and what is unsupported within this budget, in plain language.",
+      "Report a small starting case and an estimated upper practical envelope for this task only when evidence supports it. Otherwise mark the scale ceiling unknown and describe a bounded pilot needed to determine it.",
+      "A capacity pilot must fit the user budget and have an appropriate resource bound or a defensible small known footprint; an estimate is not memory enforcement. If no bounded test is available, do not launch a large speculative job.",
+      "Measure process/job peak memory, wall time and output size for the pilot. Record OS-specific units and aggregation scope, including subprocesses and shared-memory accounting.",
+      "Re-estimate before scaling grid, bands, k points, time steps or independent workers. State extrapolation assumptions and distinguish measured feasible size from untested estimates.",
+      "Prefer reducing simultaneous workers, output volume or reusing a validated GS before degrading physical resolution. Explain accuracy tradeoffs instead of silently reducing required grid/k/band accuracy."
+    ],
+    "budget_rules": [
+      "Total process count times per-process threads must fit the allowed CPU concurrency; include numerical-library threads and independent TDDFT workers.",
+      "Reserve headroom within the user memory allowance. A provisional 20% reserve can be proposed, but is a heuristic, not a guarantee and not additional permitted memory.",
+      "Memory capacity is not physical convergence. Report scientific accuracy requirements separately from what fits.",
+      "Batch DFT, bands, ASE Calculator and process-isolated salmonpy.tddft use their documented serial solver launches; do not nest launchers. Caller-owned MPI routes support internally parallel electronic calculations. Explicit shared models can own several independent point states per group (shared_model/points_per_group); supported different-input models can share a group via registry_model/model_groups. State count is not group rank count. All group ranks follow the same sequential collective order. Check the selected runtime/XC/SOC/partition/restart profile in SHARED_TDDFT, SHARED_HSE, TDDFT_REGISTRY, NATIVE_GS and ISOLATED_TDDFT; these capabilities are not universal concurrent-thread or arbitrary-scaling support.",
+      "Include result/checkpoint disk usage, especially per-geometry GS directories and optional density/current/wavefunction outputs."
+    ],
+    "capacity_report_fields": [
+      "intent",
+      "available_features",
+      "unsupported_or_missing",
+      "memory_budget_and_scope",
+      "cpu_budget_and_process_thread_layout",
+      "small_starting_case",
+      "estimated_scale_ceiling_or_unknown",
+      "peak_memory_and_headroom",
+      "estimated_time_and_disk",
+      "evidence",
+      "accuracy_limits",
+      "next_step"
+    ],
+    "evidence_labels": [
+      "measured on this environment",
+      "estimated from a stated pilot/model",
+      "unknown"
+    ],
+    "implementation_status": {
+      "automatic_capacity_estimator": "not_implemented",
+      "hard_memory_enforcement": "not_implemented",
+      "resource_dialogue": "AI instruction policy; not an autonomous scheduler",
+      "memory_advice": "ordinary mixed CPU initialization/restore/segment reports; advisory only, not a universal capacity estimator",
+      "hard_memory_enforcement_reason": "user requested warnings instead of stopping; not a pending enforcement task"
+    },
+    "user_facing_style": "Lead with what the user can accomplish. Explain limits in atoms, grid, bands, duration and elapsed time relevant to the task. Avoid dumping internal implementation terms.",
+    "dimension_guidance": {
+      "status": "advisory",
+      "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+      "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+      "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+      "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+      "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+    },
+    "measurement_policy": {
+      "outcomes": "Record installation, calculation, numerical validation and resource measurement separately.",
+      "calculation": "Use the calculation process exit code and output checks. Measurement failure alone does not fail a successful calculation; calculation errors must not be dismissed as measurement errors.",
+      "unknown": "If only the wrapper exit code is known, mark calculation outcome unknown and preserve outputs. Inspect calculation logs, completion markers and job/process status first. Do not automatically relaunch a possibly running or completed calculation. Retry only after an identified failure and a justified correction or explicit user decision, using a new output directory.",
+      "missing": "Unavailable metrics must have status unavailable/not_measured and value null, never zero or invented estimates. Record method, units and parent-only versus whole-job scope.",
+      "budget": "Missing measurements do not establish budget compliance. If hard limits are required, establish working enforcement before running or scaling.",
+      "retry": "Keep first attempts distinct from retries informed by earlier failures."
+    },
+    "scope": "Before research calculations or scaling. The one-thread synthetic quickstart is already bounded and needs no additional user choices."
+  },
+  "getting_started": {
+    "first_action": "初回利用ならwheelを導入してquickstartでLD・SBEを確認する。導入と基本計算が確認済みならreturning_user_actionに従い、追加機能へ直接進む。既知の条件を再質問せず、不足する目的・メモリ・CPU上限だけを確認する。",
+    "diagnostic_command": "python -m salmonpy.doctor --json",
+    "human_guide": "README.md",
+    "sample_index": "examples/README.md",
+    "no_match": "検索語を変えるか、検索結果のtask_catalogで一覧を確認する。未対応と即断しない。",
+    "limits": "wheelが手元にある場合の短い導入確認。取得時間は含めず、計算結果の物理精度は保証しない。wheelがなければ入手先を確認し、暗黙にビルドしない。",
+    "test_command": "python -m salmonpy.quickstart",
+    "success_marker": "SALMONpy first calculations: PASS",
+    "output": "summary.json, ld_response.log, sbe_response.log, sbe/ (printed output directory)",
+    "requirements": [
+      "matching installed SALMONpy wheel",
+      "NumPy"
+    ],
+    "no_external_solver": true,
+    "explanation_for_user": "SALMONpyは、物質中の電子の応答と光の伝播を、単独でも組み合わせても使える計算部品集です。軽い材料模型から第一原理計算まで選べ、自分の電流計算コードも接続できます。入力準備や既存結果の解析だけでも利用できます。",
+    "capabilities": [
+      {
+        "name": "材料の光応答（LD）",
+        "input": "材料係数と電場E、または周波数",
+        "output": "分極P・電流j・誘電率テンソル",
+        "preparation": "wheelのみ。実験データへのフィッティングには任意のSciPy"
+      },
+      {
+        "name": "バンド模型の電子運動（SBE）",
+        "input": "バンド・遷移行列とベクトルポテンシャルA/c",
+        "output": "時間依存の電流・密度行列",
+        "preparation": "wheelのみ。初回例は合成模型。実材料にはバンドデータが必要"
+      },
+      {
+        "name": "基底状態・バンド・力（DFT）",
+        "input": "原子配置・擬ポテンシャル・格子・k点・汎関数",
+        "output": "再利用する基底状態、エネルギー、対応条件での力・バンド図",
+        "preparation": "追加のSALMON計算プログラム。ASE連携は任意"
+      },
+      {
+        "name": "光による電子運動（TDDFT）",
+        "input": "保存した基底状態と光波形。結晶はA/c、分子はE",
+        "output": "電流、分子の双極子、選択した電子状態の記録",
+        "preparation": "対応するSALMON計算プログラムと基底状態"
+      },
+      {
+        "name": "光の伝播・散乱（FDTD）",
+        "input": "構造・材料・光源・境界条件",
+        "output": "E/H、面を通る光の流束、反射・透過・エネルギー収支",
+        "preparation": "座標指定の直列FDTDは対応wheel。空間MPIは同じMPIを使うmpi4pyも必要。一様格子の別実行・電子結合は対応する追加プログラム／共有ライブラリ。"
+      },
+      {
+        "name": "複合材料の光と電子を結合する",
+        "input": "材料ID・並び・厚み・物質模型・並列配置",
+        "output": "各点の電流と相互作用する電磁場",
+        "preparation": "LD/SBE/TDDFT/自作コードを対応する入口で接続。次元は構造に合わせ、TDDFT点数と各点の計算量から費用を見積もる"
+      },
+      {
+        "name": "準備・解析・再利用だけを使う",
+        "input": "構造、光波形、既存出力、保存状態",
+        "output": "入力準備、スペクトル、誘電率・伝導率、図、保存・再開",
+        "preparation": "機能に応じNumPy、任意の描画・ASE等。管理ノードの準備と計算実行は別操作"
+      }
+    ],
+    "returning_user_action": "導入と基本計算が確認済みなら、再導入・初回テストを省き、既存の計算に機能を追加と検索する。既知の環境・資源・GS・波形・出力を再利用し、追加条件だけを確認する。"
+  },
+  "getting_started_i18n": {
+    "ja": {
+      "first_action": "初回利用ならwheelを導入してquickstartでLD・SBEを確認する。導入と基本計算が確認済みならreturning_user_actionに従い、追加機能へ直接進む。既知の条件を再質問せず、不足する目的・メモリ・CPU上限だけを確認する。",
+      "diagnostic_command": "python -m salmonpy.doctor --json",
+      "human_guide": "README.md",
+      "sample_index": "examples/README.md",
+      "no_match": "検索語を変えるか、検索結果のtask_catalogで一覧を確認する。未対応と即断しない。",
+      "limits": "wheelが手元にある場合の短い導入確認。取得時間は含めず、計算結果の物理精度は保証しない。wheelがなければ入手先を確認し、暗黙にビルドしない。",
+      "test_command": "python -m salmonpy.quickstart",
+      "success_marker": "SALMONpy first calculations: PASS",
+      "output": "summary.json, ld_response.log, sbe_response.log, sbe/ (printed output directory)",
+      "requirements": [
+        "matching installed SALMONpy wheel",
+        "NumPy"
+      ],
+      "no_external_solver": true,
+      "explanation_for_user": "SALMONpyは、物質中の電子の応答と光の伝播を、単独でも組み合わせても使える計算部品集です。軽い材料模型から第一原理計算まで選べ、自分の電流計算コードも接続できます。入力準備や既存結果の解析だけでも利用できます。",
+      "capabilities": [
+        {
+          "name": "材料の光応答（LD）",
+          "input": "材料係数と電場E、または周波数",
+          "output": "分極P・電流j・誘電率テンソル",
+          "preparation": "wheelのみ。実験データへのフィッティングには任意のSciPy"
+        },
+        {
+          "name": "バンド模型の電子運動（SBE）",
+          "input": "バンド・遷移行列とベクトルポテンシャルA/c",
+          "output": "時間依存の電流・密度行列",
+          "preparation": "wheelのみ。初回例は合成模型。実材料にはバンドデータが必要"
+        },
+        {
+          "name": "基底状態・バンド・力（DFT）",
+          "input": "原子配置・擬ポテンシャル・格子・k点・汎関数",
+          "output": "再利用する基底状態、エネルギー、対応条件での力・バンド図",
+          "preparation": "追加のSALMON計算プログラム。ASE連携は任意"
+        },
+        {
+          "name": "光による電子運動（TDDFT）",
+          "input": "保存した基底状態と光波形。結晶はA/c、分子はE",
+          "output": "電流、分子の双極子、選択した電子状態の記録",
+          "preparation": "対応するSALMON計算プログラムと基底状態"
+        },
+        {
+          "name": "光の伝播・散乱（FDTD）",
+          "input": "構造・材料・光源・境界条件",
+          "output": "E/H、面を通る光の流束、反射・透過・エネルギー収支",
+          "preparation": "座標指定の直列FDTDは対応wheel。空間MPIは同じMPIを使うmpi4pyも必要。一様格子の別実行・電子結合は対応する追加プログラム／共有ライブラリ。"
+        },
+        {
+          "name": "複合材料の光と電子を結合する",
+          "input": "材料ID・並び・厚み・物質模型・並列配置",
+          "output": "各点の電流と相互作用する電磁場",
+          "preparation": "LD/SBE/TDDFT/自作コードを対応する入口で接続。次元は構造に合わせ、TDDFT点数と各点の計算量から費用を見積もる"
+        },
+        {
+          "name": "準備・解析・再利用だけを使う",
+          "input": "構造、光波形、既存出力、保存状態",
+          "output": "入力準備、スペクトル、誘電率・伝導率、図、保存・再開",
+          "preparation": "機能に応じNumPy、任意の描画・ASE等。管理ノードの準備と計算実行は別操作"
+        }
+      ],
+      "returning_user_action": "導入と基本計算が確認済みなら、再導入・初回テストを省き、既存の計算に機能を追加と検索する。既知の環境・資源・GS・波形・出力を再利用し、追加条件だけを確認する。",
+      "existing_workflow_index": "examples/README.md#add-to-existing",
+      "research_review": "研究計算前にパラメータ・比較・図・資源・停止点を提案し、人間の確認を待ちます。新規・変更GSは収束済み・承認済み系列でも保存・残差図で停止し、次の計算は確認後です。研究Workflowを参照してください。"
+    },
+    "en": {
+      "first_action": "On first use, install a matching wheel and verify LD/SBE with quickstart. If installation and a basic calculation already work, follow returning_user_action and go directly to the additional feature. Reuse known answers; ask only for missing purpose, memory and CPU budgets.",
+      "diagnostic_command": "python -m salmonpy.doctor --lang en --json",
+      "human_guide": "README.en.md",
+      "sample_index": "examples/README.en.md",
+      "no_match": "Try another query or use task_catalog in search results. No match alone does not mean unsupported.",
+      "limits": "Short installation check when a matching wheel is available; excludes download time and does not certify physical accuracy. If unavailable, ask for the wheel location; do not silently build.",
+      "test_command": "python -m salmonpy.quickstart",
+      "success_marker": "SALMONpy first calculations: PASS",
+      "output": "summary.json, ld_response.log, sbe_response.log, sbe/ (printed output directory)",
+      "requirements": [
+        "matching installed SALMONpy wheel",
+        "NumPy"
+      ],
+      "no_external_solver": true,
+      "explanation_for_user": "SALMONpy is a set of reusable calculation components for material electron response and light propagation. Use simple material models or first-principles calculations independently, couple them, or connect your own current model. Input preparation and analysis can also be used alone.",
+      "capabilities": [
+        {
+          "name": "Material optical response (LD)",
+          "input": "material coefficients and E or frequency",
+          "output": "polarization, charge current and permittivity tensor",
+          "preparation": "wheel only; optional SciPy for fitting measured data"
+        },
+        {
+          "name": "Band-model electron dynamics (SBE)",
+          "input": "bands, transition matrices and A/c",
+          "output": "time-dependent current and density matrix",
+          "preparation": "wheel only; first test is synthetic, real materials need band data"
+        },
+        {
+          "name": "Ground states, bands and forces (DFT)",
+          "input": "atoms, pseudopotentials, grid, k points and functional",
+          "output": "reusable ground state, energy, supported forces and bands",
+          "preparation": "additional SALMON calculation program; optional ASE"
+        },
+        {
+          "name": "Light-driven electrons (TDDFT)",
+          "input": "saved ground state and waveform; A/c for crystals, E for molecules",
+          "output": "current, molecular dipole and selected electronic outputs",
+          "preparation": "compatible SALMON calculation program and ground state"
+        },
+        {
+          "name": "Light propagation and scattering (FDTD)",
+          "input": "structure, materials, source and boundaries",
+          "output": "E/H, surface flux, reflection/transmission and energy balance",
+          "preparation": "Coordinate-grid serial FDTD uses the matching wheel; spatial MPI additionally needs compatible mpi4py/MPI. Separate uniform-grid execution and electronic coupling require their matching executable/shared library."
+        },
+        {
+          "name": "Coupled light and electrons in composite materials",
+          "input": "material IDs, arrangement, thickness, models and parallel layout",
+          "output": "local currents interacting with electromagnetic fields",
+          "preparation": "connect supported LD/SBE/TDDFT or user-written models; choose field dimension from geometry and estimate TDDFT point count and per-point cost"
+        },
+        {
+          "name": "Preparation, analysis and reuse on their own",
+          "input": "structures, waveforms, existing outputs and saved states",
+          "output": "prepared inputs, spectra, dielectric/conductivity analysis, plots and restart",
+          "preparation": "NumPy with optional plotting/ASE as needed; preparing on a management node never starts calculation"
+        }
+      ],
+      "returning_user_action": "If installation and a basic calculation already work, skip reinstalling and quickstart. Search extend existing workflow; reuse known environment, budgets, GS, waveform and output, checking only additional requirements.",
+      "existing_workflow_index": "examples/README.en.md#add-to-existing",
+      "research_review": "Before each important research stage, present concrete parameters, comparisons, figures, resources and the stopping point, then wait for human confirmation. After every newly computed or changed GS, save GS/output/residual history, show the residual plot and stop, even if converged or part of an approved series. Wait for the human before the next calculation. Use separate GS-only and saved-GS response stages; do not bypass review with combined helpers or allow_unconverged. End scheduled stages rather than waiting interactively inside MPI jobs. Reuse confirmation for unchanged explicitly approved work and already selected saved GS. Reading, preparation and the documented synthetic quickstart are distinct from research execution. This is agent guidance, not solver enforcement."
+    }
+  },
+  "beginner_intake_i18n": {
+    "ja": {
+      "audience": "AI agents guiding a beginner",
+      "when": "Before selecting a new calculation workflow or launching its first calculation",
+      "reuse_known_answers": true,
+      "questions": [
+        {
+          "id": "memory_budget",
+          "question_ja": "この計算に使ってよいメモリは最大何GBですか？ 分からなければ「不明」で大丈夫です。",
+          "meaning": "Allowed total memory for this job, not automatically all installed RAM. Clarify GB/GiB and total/per-node scope when necessary."
+        },
+        {
+          "id": "parallel_budget",
+          "question_ja": "この計算に使ってよいCPUコア数はいくつですか？ 分からなければ「不明」で大丈夫です。",
+          "meaning": "Allowed total CPU concurrency across all processes and threads. Do not require MPI terminology from a beginner."
+        },
+        {
+          "id": "intent",
+          "question_ja": "何を計算・確認したいですか？ 例：バンド図、光に対する電流、光の伝播、構造最適化、既存結果の解析。",
+          "meaning": "Identify the desired result first; ask system size and accuracy/time expectations only as needed for this purpose."
+        }
+      ],
+      "question_policy": [
+        "Ask only unanswered items. Reuse explicit session budgets and intent; do not repeatedly ask the same questions.",
+        "Present the three short questions together where possible. Accept unknown; suggest read-only environment inspection and a conservative budget choice instead of forcing technical answers.",
+        "Detected installed RAM and CPU counts are hardware facts, not authorization to use all resources.",
+        "Do not reinterpret a per-job budget as a per-process allowance. For multi-node jobs record both per-node and total budgets."
+      ],
+      "workflow": [
+        "Search task APIs and current support constraints. Establish required runtime/optional libraries and supported launch mode before suggesting scale.",
+        "Explain what is available now, what needs setup, and what is unsupported within this budget, in plain language.",
+        "Report a small starting case and an estimated upper practical envelope for this task only when evidence supports it. Otherwise mark the scale ceiling unknown and describe a bounded pilot needed to determine it.",
+        "A capacity pilot must fit the user budget and have an appropriate resource bound or a defensible small known footprint; an estimate is not memory enforcement. If no bounded test is available, do not launch a large speculative job.",
+        "Measure process/job peak memory, wall time and output size for the pilot. Record OS-specific units and aggregation scope, including subprocesses and shared-memory accounting.",
+        "Re-estimate before scaling grid, bands, k points, time steps or independent workers. State extrapolation assumptions and distinguish measured feasible size from untested estimates.",
+        "Prefer reducing simultaneous workers, output volume or reusing a validated GS before degrading physical resolution. Explain accuracy tradeoffs instead of silently reducing required grid/k/band accuracy."
+      ],
+      "budget_rules": [
+        "Total process count times per-process threads must fit the allowed CPU concurrency; include numerical-library threads and independent TDDFT workers.",
+        "Reserve headroom within the user memory allowance. A provisional 20% reserve can be proposed, but is a heuristic, not a guarantee and not additional permitted memory.",
+        "Memory capacity is not physical convergence. Report scientific accuracy requirements separately from what fits.",
+        "別プロセス型のDFT・バンド・ASE Calculator・salmonpy.tddftは、各入口に記載された直列実行条件に従い、MPIランチャーを入れ子にしません。呼び出し側がMPIを管理する入口では電子計算の内部並列が使えます。明示的な共有モデルでは一群に複数の独立点状態を置けます（shared_model／points_per_group）。対応する異入力モデルの同一群配置はregistry_model／model_groupsで指定します。状態数と群のランク数は別です。全群メンバーが同じ順序で集団呼び出しを行います。SHARED_TDDFT・SHARED_HSE・TDDFT_REGISTRY・NATIVE_GS・ISOLATED_TDDFTで、使用する計算ライブラリ・XC・SOC・分割・再開の対応範囲を確認します。任意の並列スケーリングやスレッド同時実行を保証するものではありません。",
+        "Include result/checkpoint disk usage, especially per-geometry GS directories and optional density/current/wavefunction outputs."
+      ],
+      "capacity_report_fields": [
+        "intent",
+        "available_features",
+        "unsupported_or_missing",
+        "memory_budget_and_scope",
+        "cpu_budget_and_process_thread_layout",
+        "small_starting_case",
+        "estimated_scale_ceiling_or_unknown",
+        "peak_memory_and_headroom",
+        "estimated_time_and_disk",
+        "evidence",
+        "accuracy_limits",
+        "next_step"
+      ],
+      "evidence_labels": [
+        "measured on this environment",
+        "estimated from a stated pilot/model",
+        "unknown"
+      ],
+      "implementation_status": {
+        "automatic_capacity_estimator": "not_implemented",
+        "hard_memory_enforcement": "not_implemented",
+        "resource_dialogue": "AI instruction policy; not an autonomous scheduler"
+      },
+      "user_facing_style": "Lead with what the user can accomplish. Explain limits in atoms, grid, bands, duration and elapsed time relevant to the task. Avoid dumping internal implementation terms.",
+      "dimension_guidance": {
+        "status": "advisory",
+        "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+        "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+        "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+        "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+        "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+      },
+      "measurement_policy": {
+        "outcomes": "導入・計算・数値検証・資源計測の成否を別々に記録する。",
+        "calculation": "計算自身の終了コードと出力検証で判定する。計測失敗だけで成功計算を失敗扱いせず、計算エラーを計測問題として除外しない。",
+        "unknown": "ラッパーの終了コードだけでは計算成否を不明とし、出力を保持する。先に計算ログ・完了記録・ジョブ／プロセス状態を確認する。実行中または完了済みかもしれない計算を自動で再起動しない。失敗と修正理由を確認した場合、または利用者の明示的判断がある場合だけ新規保存先で再試行する。",
+        "missing": "取得できない値はunavailable/not_measuredとnullで記録し、0や推定で埋めない。方法・単位・親のみかジョブ全体かを記録する。",
+        "budget": "計測不能は予算内の証明ではない。ハード上限が必要なら有効な制限手段を確認してから実行・拡大する。",
+        "retry": "初回と過去の失敗を踏まえた再試行を分ける。"
+      },
+      "scope": "Before research calculations or scaling. The one-thread synthetic quickstart is already bounded and needs no additional user choices."
+    },
+    "en": {
+      "audience": "AI agents guiding a beginner",
+      "when": "Before selecting a new calculation workflow or launching its first calculation",
+      "reuse_known_answers": true,
+      "questions": [
+        {
+          "id": "memory_budget",
+          "meaning": "Allowed total memory for this job, not automatically all installed RAM. Clarify GB/GiB and total/per-node scope when necessary.",
+          "question_en": "What is the total memory budget for this calculation? Unknown is acceptable."
+        },
+        {
+          "id": "parallel_budget",
+          "meaning": "Allowed total CPU concurrency across all processes and threads. Do not require MPI terminology from a beginner.",
+          "question_en": "How many CPU cores may this calculation use? Unknown is acceptable."
+        },
+        {
+          "id": "intent",
+          "meaning": "Identify the desired result first; ask system size and accuracy/time expectations only as needed for this purpose.",
+          "question_en": "What would you like to calculate or analyze?"
+        }
+      ],
+      "question_policy": [
+        "Ask only unanswered items. Reuse explicit session budgets and intent; do not repeatedly ask the same questions.",
+        "Present the three short questions together where possible. Accept unknown; suggest read-only environment inspection and a conservative budget choice instead of forcing technical answers.",
+        "Detected installed RAM and CPU counts are hardware facts, not authorization to use all resources.",
+        "Do not reinterpret a per-job budget as a per-process allowance. For multi-node jobs record both per-node and total budgets."
+      ],
+      "workflow": [
+        "Search task APIs and current support constraints. Establish required runtime/optional libraries and supported launch mode before suggesting scale.",
+        "Explain what is available now, what needs setup, and what is unsupported within this budget, in plain language.",
+        "Report a small starting case and an estimated upper practical envelope for this task only when evidence supports it. Otherwise mark the scale ceiling unknown and describe a bounded pilot needed to determine it.",
+        "A capacity pilot must fit the user budget and have an appropriate resource bound or a defensible small known footprint; an estimate is not memory enforcement. If no bounded test is available, do not launch a large speculative job.",
+        "Measure process/job peak memory, wall time and output size for the pilot. Record OS-specific units and aggregation scope, including subprocesses and shared-memory accounting.",
+        "Re-estimate before scaling grid, bands, k points, time steps or independent workers. State extrapolation assumptions and distinguish measured feasible size from untested estimates.",
+        "Prefer reducing simultaneous workers, output volume or reusing a validated GS before degrading physical resolution. Explain accuracy tradeoffs instead of silently reducing required grid/k/band accuracy."
+      ],
+      "budget_rules": [
+        "Total process count times per-process threads must fit the allowed CPU concurrency; include numerical-library threads and independent TDDFT workers.",
+        "Reserve headroom within the user memory allowance. A provisional 20% reserve can be proposed, but is a heuristic, not a guarantee and not additional permitted memory.",
+        "Memory capacity is not physical convergence. Report scientific accuracy requirements separately from what fits.",
+        "Batch DFT, bands, ASE Calculator and process-isolated salmonpy.tddft use their documented serial solver launches; do not nest launchers. Caller-owned MPI routes support internally parallel electronic calculations. Explicit shared models can own several independent point states per group (shared_model/points_per_group); supported different-input models can share a group via registry_model/model_groups. State count is not group rank count. All group ranks follow the same sequential collective order. Check the selected runtime/XC/SOC/partition/restart profile in SHARED_TDDFT, SHARED_HSE, TDDFT_REGISTRY, NATIVE_GS and ISOLATED_TDDFT; these capabilities are not universal concurrent-thread or arbitrary-scaling support.",
+        "Include result/checkpoint disk usage, especially per-geometry GS directories and optional density/current/wavefunction outputs."
+      ],
+      "capacity_report_fields": [
+        "intent",
+        "available_features",
+        "unsupported_or_missing",
+        "memory_budget_and_scope",
+        "cpu_budget_and_process_thread_layout",
+        "small_starting_case",
+        "estimated_scale_ceiling_or_unknown",
+        "peak_memory_and_headroom",
+        "estimated_time_and_disk",
+        "evidence",
+        "accuracy_limits",
+        "next_step"
+      ],
+      "evidence_labels": [
+        "measured on this environment",
+        "estimated from a stated pilot/model",
+        "unknown"
+      ],
+      "implementation_status": {
+        "automatic_capacity_estimator": "not_implemented",
+        "hard_memory_enforcement": "not_implemented",
+        "resource_dialogue": "AI instruction policy; not an autonomous scheduler"
+      },
+      "user_facing_style": "Lead with what the user can accomplish. Explain limits in atoms, grid, bands, duration and elapsed time relevant to the task. Avoid dumping internal implementation terms.",
+      "dimension_guidance": {
+        "status": "advisory",
+        "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+        "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+        "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+        "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+        "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+      },
+      "measurement_policy": {
+        "outcomes": "Record installation, calculation, numerical validation and resource measurement separately.",
+        "calculation": "Use the calculation process exit code and output checks. Measurement failure alone does not fail a successful calculation; calculation errors must not be dismissed as measurement errors.",
+        "unknown": "If only the wrapper exit code is known, mark calculation outcome unknown and preserve outputs. Inspect calculation logs, completion markers and job/process status first. Do not automatically relaunch a possibly running or completed calculation. Retry only after an identified failure and a justified correction or explicit user decision, using a new output directory.",
+        "missing": "Unavailable metrics must have status unavailable/not_measured and value null, never zero or invented estimates. Record method, units and parent-only versus whole-job scope.",
+        "budget": "Missing measurements do not establish budget compliance. If hard limits are required, establish working enforcement before running or scaling.",
+        "retry": "Keep first attempts distinct from retries informed by earlier failures."
+      },
+      "scope": "Before research calculations or scaling. The one-thread synthetic quickstart is already bounded and needs no additional user choices."
+    }
+  },
+  "documentation_policy": {
+    "human_languages": [
+      "en",
+      "ja"
+    ],
+    "shared_examples": true,
+    "technical_reference_translation": "partial",
+    "repository_policy": "independent SALMONpy repository; do not merge into SALMON",
+    "paired_revision": "2026-11-13.1"
+  },
+  "repository_layout": {
+    "bundled_kernels": "native/",
+    "external_runtime": "runtime/source.json + runtime/patches/salmonpy-runtime.patch",
+    "preparation": "python tools/prepare_salmon_runtime.py UPSTREAM_CHECKOUT NEW_DIRECTORY",
+    "full_salmon_sources_bundled": false,
+    "upstream_repository": "https://github.com/SALMON-TDDFT/SALMON2.git",
+    "upstream_commit": "3322d0561c0cad5180679136b3eddbe8b909487c"
+  },
+  "solver_source_contract": {
+    "maintained_tree": "runtime/sources/solver",
+    "default_prepare": "tools/prepare_salmon_runtime.py",
+    "default_hse_enabled": false,
+    "hse_profile": "fast-pr-only",
+    "history": "runtime/source-history/20261119",
+    "history_archives_in_distribution": false,
+    "import_builds": false
+  },
+  "detail_entrypoint": "python -m salmonpy.manual --lang ja --task TASK_ID",
+  "global_advisory": {
+    "guides": {
+      "ja": "README.md",
+      "en": "README.en.md"
+    },
+    "notes": [
+      "Before each important research stage, present concrete parameters, comparisons, figures, resources and the stopping point, then wait for human confirmation. After every newly computed or changed GS, save GS/output/residual history, show the residual plot and stop, even if converged or part of an approved series. Wait for the human before the next calculation. Use separate GS-only and saved-GS response stages; do not bypass review with combined helpers or allow_unconverged. End scheduled stages rather than waiting interactively inside MPI jobs. Reuse confirmation for unchanged explicitly approved work and already selected saved GS. Reading, preparation and the documented synthetic quickstart are distinct from research execution. This is agent guidance, not solver enforcement.",
+      "First installation test: run python -m salmonpy.quickstart with a matching installed wheel, one thread and synthetic LD/SBE inputs. Before research calculations, reuse known purpose, memory and CPU budgets; ask only missing items.",
+      "Crystal TDDFT/SBE: A/c drive only; charge current is minus electronic matter J.",
+      "Do not compile on import. Full SALMON executable is separately built and audited.",
+      "Separate immutable model, per-state dt, and per-step drive.",
+      "Read task instructions and limitations before executing examples.",
+      "Large solver output files are opt-in.",
+      "Resolve paths and executable identity for this environment. Use importlib.resources for installed guides and sample_files[].module for packaged examples. Check an unfamiliar API signature/return type rather than guessing. Machine-specific validation records are evidence, not setup defaults.",
+      "Full runtime setup: follow the runtime task. Prefer existing/prebuilt compatible binaries; no implicit build. Current branch artifacts require a local ZIP and catalog; do not invent published URLs.",
+      "Choose the execution method explicitly: batch FDTD starts from serial Python; MPI Python owns its communicators for direct library coupling. Follow COUPLED.md for each supported model, partition and update order. Do not nest MPI launchers.",
+      "Advisory cost guidance: field dimension follows geometry and purpose, with no TDDFT-specific 1D preference. When estimating resources, take care with independent TDDFT point count and per-point computation and memory; no point-count reduction is required. Selected TDDFT points can be combined with LD in 3D. Do not automatically reduce geometry or substitute another electronic model.",
+      "Record installation, calculation, numerical validation and resource measurement separately. Use the calculation process exit code and output checks. Measurement failure alone does not fail a successful calculation; calculation errors must not be dismissed as measurement errors.",
+      "In-memory snapshots are distinct from persistent restart data. Use CHECKPOINTING.md for supported disk restart, MPI repartitioning and protected restore; do not infer unsupported capabilities from a snapshot token.",
+      "Use the current execution instructions and declared library capabilities. Historical implementation/validation notes and docs/plans milestones are not the current feature list; an API name alone does not certify a particular library or physical accuracy.",
+      "SCF mixing defaults to SALMON's coefficients (Broyden/Pulay 0.75, simple 0.5); SCFSettings.for_magnetic selects 0.3; explicit values override them. SCF residual oscillation: inspect residual history and try a smaller effective mixing coefficient; Broyden uses alpha_mb, Pulay beta_p, other methods mixrate. SCFSettings.mixing_rate maps to that coefficient; retained states use set_scf_mixing. Compare residual trends; do not only raise the iteration limit or silently relax tolerance. Optional downward adaptation is enabled explicitly with SCFSettings(adaptive_mixing=True) or state.set_scf_adaptive_mixing; fixed mixing remains the default. No automatic increases or optimal-coefficient search. Query state.scf_mixing on all solver-group ranks; report only on the reporting rank.",
+      "SOC auxiliary spin field: state.set_scf_spin_field accepts B[3] in atomic units, spin-only Zeeman H=B.sigma/2; zero by default. state.scf_spin_field reports spin moment in mu_B, distinct from magnetization output. Inspect residual and moment at each stage, remove B and reconverge before production TDDFT. CPU/full-k SOC only. Judge the supplied GS from its own residual history, not a historical Ni trial.",
+      "Serial and caller-owned spatial-MPI coordinate-grid FDTD states use the matching wheel library: see coordinate_fdtd_state (mpi4py for MPI). Separate uniform-grid executable/MPI interfaces require their additional runtime. Coordinate preparation/from_input never initializes or runs a field.",
+      "The user owns the final physical assessment of a numerical experiment. Separate execution status, numerical diagnostics, criterion exceedance and scientific interpretation. Do not infer overall scientific success/failure from PASS/FAIL, solver convergence, norm conservation or fit acceptance alone. Respect user-selected criteria; do not silently relax them. Numerical breakdown still stops the broken trial.",
+      "Provide decision-relevant actual-data figures, not numerical summaries alone: residual histories, waveform overlays/differences, real/imaginary optical response against reference data, energy/work terms and balance residuals, or spatial fields/material response as relevant. Show units, clocks, components, reference/changed conditions, error definitions, criterion origin, limitations and saved data/settings. Do not conceal discrepancies with global RMS, smoothing or inconsistent scales. Missing plots/data are reported gaps, not permission to fabricate curves, reinstall software or rerun expensive calculations.",
+      "During input preparation, look ahead to the selected workflow checks used during execution, checkpoint/readback and final analysis. Match input-determined conditions against inputs, saved state, runtime descriptors and planned observations using existing nonexecuting APIs. Record unresolved runtime-dependent conditions; do not start GS/MPI or infer physical success from preparation. Keep required runtime/final checks and the selected audited/performance behavior. See AI_USAGE.md and the research Skill validation reference.",
+      "For staged research use research_gs_workflow, research_crystal_workflow, research_optical_fdtd_workflow, research_mixed_workflow or research_molecular_workflow. Their human-review procedure is advisory, not solver enforcement.",
+      "At every research entrypoint, compare relevant accuracy-oriented and lower-cost options with benefits and disadvantages for accuracy, time, memory, communication and I/O; state applicability, comparison figures, measured/estimated/unknown cost and unsupported alternatives. Follow the accuracy/cost table in RESEARCH_WORKFLOWS.md or RESEARCH_WORKFLOWS.en.md for GS/convergence, crystal response, fitting/FDTD, mixed models, molecular fields and outputs. The human selects the balance before new cases. Do not silently change physics, remove diagnostics or bypass post-SCF save/plot/stop.",
+      "Nk adoption is a research decision from whole current traces and spectra, especially beyond coarse screening. Scalar current errors, norm conservation and selected_kmesh are diagnostics, not automatic acceptance. Compare supported components, relevant time/frequency range, peaks/linewidths and weak features with consistent analysis settings. The human chooses sufficient Nk and further scope/cost; do not infer Nk from grid-spacing rules. Use stop_when_converged=False for an approved finite full-series comparison and never add unapproved meshes.",
+      "Use the grid → electronic timestep → k-sampling sequence. At the k stage, fix the chosen spatial grid and timestep, use the corresponding GS for each mesh, and keep excitation, propagation duration, analysis time window and spectral processing identical when overlaying the full current traces and spectra. RMS is auxiliary. The generic k scanner still defaults to first-match stopping and selected_kmesh is only a screening candidate; use stop_when_converged=False for approved finite research series. K reports now include linear/log saved-current spectrum overlays and complex arrays with common explicit window/time/frequency settings. They do not normalize individual peaks, subtract background or certify physical convergence; incompatible time grids remain explicit plotting gaps. Grid/dt criteria are unchanged."
+    ]
+  },
+  "contract_interpretation": {
+    "registry": "contracts.json",
+    "enforced_scope": "Only named contract_bindings APIs and the referenced evidence.scope are checked; task APIs not named there are not certified by association.",
+    "advisory_scope": "Guides, notes, environment descriptions, input/output summaries and examples help choose a workflow; they are not programmatically enforced guarantees or physical success criteria.",
+    "empty_contracts": "No reviewed enforced contract is linked here yet; this does not mean the API lacks validation.",
+    "scientific_judgment": "Numerical diagnostics and actual-data figures support the user decision; successful execution and matching declarations do not establish physical validity."
+  },
+  "documents": [
+    "AGENTS.md",
+    "AI_USAGE.md",
+    "INPUT_CONTRACT.md",
+    "PACKAGING.md",
+    "SALMON_VR.en.md"
+  ]
+}

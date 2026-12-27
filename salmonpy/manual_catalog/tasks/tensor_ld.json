@@ -1,0 +1,72 @@
+{
+  "id": "tensor_ld",
+  "intent": "Compute reciprocal diagonal/off-diagonal LD material response with solver owned states",
+  "keywords": [
+    "TensorLorentzDrude",
+    "LDTensorModelConfig",
+    "anisotropic",
+    "tensor",
+    "非対角",
+    "異方性",
+    "テンソル"
+  ],
+  "api": [
+    "salmonpy.ld.TensorLorentzDrude",
+    "salmonpy.ld.LDTensorModelConfig",
+    "salmonpy.ld.LorentzDrude.from_config",
+    "salmonpy.material_response.LDMaterialProvider"
+  ],
+  "inputs": "lab xyz real symmetric PSD strength(poles,3,3), SPD epsilon_infinity(3,3), nonnegative resonance/damping and explicit field samples",
+  "outputs": "immutable complex epsilon(...,3,3); vector P/J; D and background energy; owned snapshots",
+  "guide": "LD.md",
+  "examples": [
+    "from salmonpy.ld import TensorLorentzDrude\nmodel=TensorLorentzDrude(plasma_frequency=1., strength=[[[.12,-.04,.01],[-.04,.20,.02],[.01,.02,.30]]], resonance=[.4], damping=[.03])\nepsilon=model.permittivity_tensor([.1,.2])"
+  ],
+  "guides": {
+    "ja": "LD.md",
+    "en": "LD.en.md"
+  },
+  "external_input_source": "user-optical-data",
+  "example_files": [
+    "examples/ld_response.py"
+  ],
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "intent_i18n": {
+    "ja": "独立したFortran/Cで保持する計算状態で対角・非対角の相反テンソルLD応答を計算する",
+    "en": "Compute reciprocal diagonal/off-diagonal LD material response with solver owned states"
+  },
+  "sample_files": [
+    {
+      "path": "examples/ld_response.py",
+      "module": "salmonpy.examples.ld_response",
+      "arguments": [
+        "--anisotropic"
+      ]
+    }
+  ],
+  "guide_section": {
+    "ja": "独立対角・非対角の相反テンソルLD",
+    "en": "Reciprocal diagonal/off-diagonal LD response"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "LD.md",
+      "en": "LD.en.md"
+    },
+    "notes": [
+      "reciprocal passive model; no gyrotropic response",
+      "Supported E/H FDTD routes include reciprocal off-diagonal tensor updates as well as diagonal/isotropic cases. Use LD.md and FDTD_MATERIALS.md for rotation, Yee placement and matching runtime conditions; no silent scalarization or nonreciprocal tensor support.",
+      "A endpoint adapter returns pole current only; calling program field owns tensor background",
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: ld_response. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 580
+}

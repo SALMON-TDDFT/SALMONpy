@@ -1,0 +1,77 @@
+{
+  "id": "spectrum",
+  "intent": "スペクトルを解析する",
+  "keywords": [
+    "FFT",
+    "スペクトル",
+    "spectrum",
+    "spectrum",
+    "fourier",
+    "dielectric",
+    "conductivity",
+    "誘電関数",
+    "光学伝導率",
+    "sum rule",
+    "linearity"
+  ],
+  "api": [
+    "salmonpy.analysis.read_table",
+    "salmonpy.analysis.spectrum",
+    "salmonpy.analysis.optical_conductivity",
+    "salmonpy.analysis.dielectric_function",
+    "salmonpy.analysis.optical_linearity",
+    "salmonpy.analysis.optical_sum_rule"
+  ],
+  "inputs": "uniform time and values; units and window",
+  "outputs": "positive-sign Fourier spectrum with configuration",
+  "guide": "WORKFLOWS.ja.md",
+  "examples": [
+    "from salmonpy.analysis import read_table, spectrum\n# Replace this path with an existing observation table; no solver is started.\ntable = read_table('obs1_at_point_rt.data')\nspec = spectrum(table.column('Time'), table.column('E_z'), window='hann',\n                time_unit=table.units[table.columns.index('Time')],\n                value_unit=table.units[table.columns.index('E_z')])\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/pulse_spectrum.py",
+      "module": "salmonpy.examples.pulse_spectrum"
+    },
+    {
+      "path": "examples/optical_response.py",
+      "module": "salmonpy.examples.optical_response"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "スペクトルを解析する",
+    "en": "Analyze time signals and spectra"
+  },
+  "guide_section": {
+    "ja": "保存データのスペクトル解析",
+    "en": "Output and reproducible spectra"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "WORKFLOWS.ja.md",
+      "en": "WORKFLOWS.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: pulse_spectrum, optical_response. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "spectrum returns dt*sum with exp(+i omega t), positive frequencies only; it is not automatically a normalized dielectric function, conductivity or R/T. No detrending, zero padding, one-sided doubling or window-gain correction is applied. Use the dedicated optical-response functions and inspect their validity mask.",
+      "Select colocated E/H and charge-current conventions before optical/energy analysis. Do not recenter already centered H from sample_fields or uniform-grid plane output. Keep raw staggered H separate. Diagnose finite duration, window and weak drive before interpreting linewidths; physical acceptance belongs to the researcher.",
+      "A Hann window removes an impulse located only at the first sample. Select window=\"none\" explicitly for that input and inspect the drive spectrum and valid mask; duration/window sensitivity remains a separate check.",
+      "A scalar current/total-E ratio is one polarization response, not a full dielectric tensor. Invalid bins are unknown, not transparency."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 100,
+  "guides": {
+    "ja": "WORKFLOWS.ja.md",
+    "en": "WORKFLOWS.md"
+  }
+}

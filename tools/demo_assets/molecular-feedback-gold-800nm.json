@@ -1,0 +1,152 @@
+{
+  "schema": "salmonpy.molecular-feedback-input/1",
+  "units": "atomic_gaussian",
+  "grid": {
+    "bounds": [
+      [
+        -384.0,
+        -384.0,
+        -384.0
+      ],
+      [
+        384.0,
+        384.0,
+        384.0
+      ]
+    ],
+    "fine_bounds": [
+      [
+        -32.0,
+        -40.0,
+        -40.0
+      ],
+      [
+        80.0,
+        40.0,
+        40.0
+      ]
+    ],
+    "fine_spacing": [
+      3.0,
+      3.0,
+      3.0
+    ],
+    "coarse_spacing": [
+      12.0,
+      12.0,
+      12.0
+    ],
+    "max_growth": 1.15
+  },
+  "time": {
+    "field_dt": 0.01,
+    "electron_dt": 0.04,
+    "electron_steps": 21000
+  },
+  "source": {
+    "axis": "z",
+    "position": -240.0,
+    "pulse": {
+      "amplitude": 0.0001,
+      "duration": 400.0,
+      "start": 0.0,
+      "cep": 0.0,
+      "polarization": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "wavelength_nm": 800.0
+  },
+  "materials_file": "molecular-materials-gold.json",
+  "geometry_file": "molecular-geometry-tip.json",
+  "molecule_file": "molecular-c2h2.json",
+  "render_file": "molecular-render.json",
+  "parallel": {
+    "field_grid": [
+      3,
+      2,
+      1
+    ],
+    "molecular_decomposition": [
+      1,
+      2,
+      1,
+      1,
+      1
+    ]
+  },
+  "near": {
+    "counts": [
+      9,
+      9,
+      9
+    ],
+    "spacing": [
+      4.0,
+      4.0,
+      4.0
+    ],
+    "center_offset": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "plane": {
+    "axes": [
+      "x",
+      "z"
+    ],
+    "normal_position": "molecule",
+    "bounds": [
+      [
+        -270.0,
+        270.0
+      ],
+      [
+        -270.0,
+        270.0
+      ]
+    ],
+    "marker_stride": 2
+  },
+  "boundaries": {
+    "faces": [
+      "pml",
+      "pml",
+      "pml",
+      "pml",
+      "pml",
+      "pml"
+    ],
+    "pml_thickness": [
+      [
+        128.0,
+        128.0
+      ],
+      [
+        128.0,
+        128.0
+      ],
+      [
+        128.0,
+        128.0
+      ]
+    ]
+  },
+  "observations": {
+    "every_electron_steps": 70,
+    "log_every_electron_steps": 25,
+    "log_every_field_steps": 400
+  },
+  "radiation_control": "difference",
+  "retry_step": null,
+  "labels": {
+    "material": "金（Au）",
+    "illumination": "金ナノ構造・800 nm・約9.7 fsパルス"
+  },
+  "feedback": true,
+  "execution_mode": "performance"
+}

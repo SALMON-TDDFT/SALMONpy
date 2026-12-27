@@ -1,0 +1,72 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "band_edge_rational",
+  "parameters": {
+    "reference": {
+      "model": "cl",
+      "epsilon_infinity": 1.4250396603994333,
+      "gap": 0.1198143395716311,
+      "oscillators": [
+        {
+          "amplitude": 4.425519345967402,
+          "resonance": 0.15067287717630679,
+          "damping": 0.050724650919190206
+        },
+        {
+          "amplitude": 0.7182518677005502,
+          "resonance": 0.3004325041426902,
+          "damping": 0.17081042940940996
+        }
+      ],
+      "edge_width": 0.11680680533579076,
+      "urbach_energy": 0.003165279552150728,
+      "quadrature_order": 32,
+      "units": "au"
+    },
+    "fit_log_range_au": [
+      0.0001,
+      10.0,
+      600
+    ],
+    "fit_linear_range_ev": [
+      1.5,
+      6.0,
+      600
+    ],
+    "validation_range_ev": [
+      1.5,
+      6.0,
+      2401
+    ],
+    "transparent_max_ev": 3.0,
+    "tolerances": [
+      1e-05,
+      1e-07,
+      1e-09
+    ],
+    "max_terms": 80,
+    "repair_pole_au": 1.0,
+    "time": {
+      "start_au": 0.0,
+      "stop_au": 400.0,
+      "samples": 801,
+      "cutoff_au": 256.0,
+      "panels": 8192
+    },
+    "fdtd": {
+      "enabled": true,
+      "cells": [
+        8,
+        2,
+        2
+      ],
+      "spacing_au": 100.0,
+      "dt_au": 0.04,
+      "steps": 2048,
+      "checkpoint_step": 1024,
+      "current_amplitude": 1e-05,
+      "current_axis": 2
+    },
+    "plots": true
+  }
+}

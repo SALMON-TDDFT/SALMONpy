@@ -1,0 +1,696 @@
+{
+  "id": "isolated_tddft",
+  "intent": "分子TDDFT：一様E・近接場E/Hを入力して双極子と保存／再開を扱う",
+  "intent_i18n": {
+    "ja": "分子TDDFT：一様E・近接場E/Hを入力して双極子と保存／再開を扱う",
+    "en": "Molecular uniform E and direct-grid or fitted E/H input with direct restart"
+  },
+  "keywords": [
+    "molecular",
+    "isolated",
+    "長さゲージ",
+    "分子",
+    "双極子",
+    "restore",
+    "checkpoint",
+    "disk",
+    "保存",
+    "再開",
+    "savepoint",
+    "直接退避",
+    "same-process restore",
+    "zero replay",
+    "save_direct_checkpoint",
+    "restore_direct_checkpoint",
+    "direct disk restart",
+    "直接ディスク再開",
+    "near field",
+    "近接場",
+    "Ylm",
+    "electric potential",
+    "準静的",
+    "native_near_field",
+    "electric_potential",
+    "E/H",
+    "near_field",
+    "NearFieldSeries",
+    "NearFieldFrame",
+    "multipole",
+    "多極子",
+    "磁気双極子",
+    "展開中心",
+    "from_yee_samples",
+    "step_near_field",
+    "radial terms",
+    "半径依存",
+    "半径項",
+    "r^(l+2k)Ylm",
+    "格子間",
+    "off-grid",
+    "exponential decay",
+    "指数減衰",
+    "減衰長",
+    "couple_path_samples",
+    "場の表現と結合の分離",
+    "path integration",
+    "GridFieldSeries",
+    "direct grid interpolation",
+    "直接補間",
+    "Iwasa",
+    "岩佐",
+    "Cartesian grid",
+    "from_yee_arrays",
+    "molecule_position",
+    "electric path response",
+    "signed charge density",
+    "電荷密度から電流分配",
+    "charge density readout",
+    "E-component current injection",
+    "密度取得",
+    "streamed spatial E/H",
+    "step_grid_field",
+    "electric spatial feedback",
+    "逐次グリッド入力",
+    "orbital magnetization current",
+    "軌道磁化電流",
+    "magnetic return",
+    "二重計上",
+    "magnetic self-field feedback",
+    "磁気自己場",
+    "component_fields",
+    "one-way",
+    "FDTD to TDDFT",
+    "一方向",
+    "spatial E/H",
+    "single launch",
+    "一度の起動",
+    "molecular_fdtd_response",
+    "molecular inner MPI",
+    "二重MPI",
+    "分子内部MPI",
+    "軌道並列",
+    "caller-owned molecular communicator",
+    "分子空間並列",
+    "molecular spatial decomposition",
+    "molecule-grid",
+    "分子混合並列",
+    "molecular mixed MPI",
+    "orbital spatial MPI",
+    "分子MPI分割変更",
+    "molecular repartition",
+    "changed molecular layout",
+    "半ステップ",
+    "時間ステップ番号",
+    "half-step",
+    "molecular clock",
+    "半ステップ対応",
+    "FDTDFieldStream",
+    "非一様格子から分子",
+    "nonuniform molecular stream",
+    "joint field molecule endpoint checkpoint",
+    "分子端点一括保存",
+    "protected candidate restore",
+    "B3LYP molecular uniform field",
+    "B3LYP分子の保存再開",
+    "B3LYP-VWN3",
+    "B3LYP-VWN5",
+    "b3lyp3",
+    "b3lyp5",
+    "retained molecular GS",
+    "in-memory molecular seed",
+    "nonlinear near field",
+    "evanescent",
+    "非線形近接場",
+    "B3LYP magnetic"
+  ],
+  "api": [
+    "salmonpy.isolated_tddft.load_isolated_runtime",
+    "salmonpy.isolated_tddft.IsolatedTDDFTInitialState",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState",
+    "salmonpy.isolated_tddft.DipoleObservables",
+    "salmonpy.isolated_tddft.IsolatedSavepoint",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState.save_direct_checkpoint",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState.restore_direct_checkpoint",
+    "salmonpy.near_field.ElectricPotentialSeries",
+    "salmonpy.near_field.NearFieldSeries",
+    "salmonpy.near_field.NearFieldFrame",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState.step_near_field",
+    "salmonpy.near_field.couple_path_samples",
+    "salmonpy.near_field.GridFieldSeries",
+    "salmonpy.near_field.GridFieldSeries.from_samples",
+    "salmonpy.near_field.GridFieldSeries.from_yee_samples",
+    "salmonpy.near_field.GridFieldSeries.from_yee_arrays",
+    "salmonpy.near_field.GridFieldSeries.charge_polarization",
+    "salmonpy.near_field.GridFieldSeries.charge_current",
+    "salmonpy.isolated_tddft.ChargeDensitySamples",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState.charge_density",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState.step_grid_field",
+    "salmonpy.near_field.GridFieldSeries.difference",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState.orbital_magnetic_response",
+    "salmonpy.isolated_tddft.OrbitalMagneticResponse.current_density",
+    "salmonpy.isolated_tddft.OrbitalMagneticResponse.total_current",
+    "salmonpy.coupled.NativeEHField.component_fields",
+    "salmonpy.coupled.NativeEHField.component_field_geometry",
+    "salmonpy.near_field.GridFieldSeries.window",
+    "salmonpy.isolated_tddft.run_molecular_mpi",
+    "salmonpy.isolated_tddft.MolecularMPIController",
+    "salmonpy.isolated_tddft.MolecularMPIController.step_grid_field",
+    "salmonpy.isolated_tddft.MolecularMPIController.save_direct_checkpoint",
+    "salmonpy.isolated_tddft.MolecularMPIController.restore_direct_checkpoint",
+    "salmonpy.isolated_tddft.MolecularMPIController.clock",
+    "salmonpy.near_field.FDTDFieldStream",
+    "salmonpy.near_field.FDTDFieldStream.from_checkpoint",
+    "salmonpy.near_field.FDTDMolecularState",
+    "salmonpy.near_field.FDTDMolecularState.checkpoint_target",
+    "salmonpy.isolated_tddft.IsolatedTDDFTState.restore_checkpoint",
+    "salmonpy.isolated_tddft.IsolatedTDDFTInitialState.from_salmon",
+    "salmonpy.native_gs.NativeGSState.run_molecular_mpi"
+  ],
+  "inputs": "Molecular inner MPI: calculation-library build.json, existing C2H2 GS/RT bundle and allocated caller MPI ranks. Use molecular_fdtd_mpi_response with field-ranks + molecule-ranks processes. Other options: separate E worker with evidence, or saved GridFieldSeries NPZ plus its matching initialization file. For spatial molecular MPI, set --molecule-grid NX NY NZ; change it at restart only with the current molecular checkpoint format and matching binary. Mixed examples: molecule-ranks=4, grid=1 1 2 gives orbital2 x spatial2; molecule-ranks=8, grid=2 1 2 gives orbital2 x spatial4. Add field-ranks for the total MPI size. Joint restart keeps field-ranks fixed; total launcher ranks must follow the new molecule-ranks.",
+  "outputs": "Dipole/electron/fresh energy observations; live savepoints and direct disk numerical restart without elapsed evolution replay; explicit replay archives are separate MPI/one-way examples retain local time and additionally expose electronic_field_time and electronic_field_half_step for field-clock alignment; controller.clock reports integer half-step numbers.",
+  "guide": "ISOLATED_TDDFT.md",
+  "guides": {
+    "ja": "ISOLATED_TDDFT.md",
+    "en": "ISOLATED_TDDFT.en.md"
+  },
+  "sample_files": [
+    "examples/molecular_fdtd_mpi_response.py",
+    "examples/molecular_fdtd_response.py",
+    "examples/molecular_grid_response.py",
+    "examples/isolated_response.py",
+    "examples/fit_electric_potential.py",
+    "examples/fit_near_field.py",
+    "examples/prepare_grid_field.py",
+    "examples/grid_electric_response.py",
+    "examples/molecular_charge_density.py",
+    "examples/nonuniform_molecular_stream.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "runtime": "Explicit audited CPU PZ molecular runtime with binary-bound revision5 evidence; source near-field and electric-potential modes need their additional evidence",
+    "scope": "PZ, fixed ions, unpolarized scalar CPU, vacuum B=H. Process-isolated interfaces use one electronic rank. Explicit host MPI uses caller-owned dedicated molecular ranks; verified one/two orbital ranks; spatial2 along x/y/z and spatial4 in x/z. Mixed orbital2 x spatial2/4 is verified; multi-node and larger layouts remain unverified. No implicit spin/density/magnetization host-MPI export or general deep-failure recovery.",
+    "molecular_MPI": {
+      "required_symbols": [
+        "sp_molecular_mpi_protocol",
+        "sp_molecular_mpi_run"
+      ],
+      "protocol": 3,
+      "import_requires": [
+        "mpi4py"
+      ],
+      "scope": "one molecular lifetime per dedicated process; shared work directory; same MPI implementation as library; no nested launcher",
+      "restart": "same binary, initial data, dt and capacity; molecular orbital/spatial decomposition may change; Fortran directly redistributes saved numerical state with zero elapsed-step replay; field decomposition remains fixed in the joint sample",
+      "decomposition": {
+        "order": [
+          "k=1",
+          "orbital",
+          "x",
+          "y",
+          "z"
+        ],
+        "sample_option": "--molecule-grid NX NY NZ; product must divide --molecule-ranks; remaining factor divides orbitals",
+        "validated_spatial": [
+          [
+            2,
+            1,
+            1
+          ],
+          [
+            1,
+            2,
+            1
+          ],
+          [
+            1,
+            1,
+            2
+          ],
+          [
+            2,
+            1,
+            2
+          ]
+        ],
+        "direct_restart_validated_spatial": [
+          [
+            1,
+            1,
+            2
+          ],
+          [
+            2,
+            1,
+            2
+          ]
+        ],
+        "limits": "CPU PZ C2H2 on one Mac; no multi-node verification; changed-layout verification covers only the listed transitions; protocol3/checkpoint2 required, no older-format fallback",
+        "validated_mixed": [
+          [
+            1,
+            2,
+            1,
+            1,
+            2
+          ],
+          [
+            1,
+            2,
+            2,
+            1,
+            2
+          ]
+        ],
+        "direct_restart_validated_mixed": [
+          [
+            1,
+            2,
+            1,
+            1,
+            2
+          ],
+          [
+            1,
+            2,
+            2,
+            1,
+            2
+          ]
+        ],
+        "mixed_total_ranks_with_two_field_ranks": [
+          6,
+          10
+        ],
+        "validated_repartition": [
+          {
+            "from": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "to": [
+              1,
+              2,
+              1,
+              1,
+              2
+            ]
+          },
+          {
+            "from": [
+              1,
+              2,
+              1,
+              1,
+              2
+            ],
+            "to": [
+              1,
+              1,
+              1,
+              1,
+              1
+            ]
+          },
+          {
+            "from": [
+              1,
+              2,
+              1,
+              1,
+              2
+            ],
+            "to": [
+              1,
+              1,
+              2,
+              1,
+              2
+            ]
+          }
+        ]
+      },
+      "checkpoint_schema": "salmonpy.molecular-mpi-checkpoint/2",
+      "repartition_method": "Fortran loads rank payloads into a separate candidate, checks wave/scalar coverage, copies owned physical cells/orbitals, preserves density/potential histories, and prepares new topology-dependent scratch/field resources. No Hamiltonian propagation or elapsed-step replay. Files are currently read per target rank; large-filesystem scaling remains unverified."
+    }
+  },
+  "direct_restart": {
+    "save": "IsolatedTDDFTState.save_direct_checkpoint(directory)",
+    "restore": "IsolatedTDDFTState.restore_direct_checkpoint(directory, max_bytes=None)",
+    "schema": "salmonpy.isolated-direct/1",
+    "scope": "PZ fixed ions; same runtime/model/dt/capacity/position/threads; no elapsed STEP_E replay; molecule only, not complete coupled FDTD state",
+    "runtime_evidence": "salmonpy.isolated-worker-validation/5"
+  },
+  "near_field_contract": {
+    "input_file": "salmonpy-near-eh.dat",
+    "direct_binary_format": "SALMONPY_ISOLATED_DIRECT_V7",
+    "representations": {
+      "fitted": {
+        "basis": "exp(-decay_vector dot (r-center)) (r/radius)^(l+2k) Y_lm, real orthonormal Ylm",
+        "order": "total degree d=l+2k ascending; angular l=d,d-2,...; m=-l..l ascending",
+        "lmax": "maximum total degree 0..8",
+        "coefficients_per_component": "(L+1)*(L+2)*(L+3)/6",
+        "coefficient_shape": "[time,P,xyz]",
+        "field_file": "SALMONPY_NEAR_EH_V3",
+        "runtime_evidence": "salmonpy.near-eh-validation/3",
+        "position": "arbitrary real-coordinate center; no grid-point matching required",
+        "limits": "finite polynomial fit; no unresolved FDTD information or automatic Maxwell/physical-convergence guarantee",
+        "decay_vector": "3 finite inverse-bohr components; default zero; fixed per model, frames and restart"
+      },
+      "direct_grid": {
+        "class": "GridFieldSeries",
+        "field_format": "SALMONPY_NEAR_GRID_V1",
+        "runtime_evidence": "salmonpy.grid-field-validation/1",
+        "E_H_shape": "[time,z,y,x,component]",
+        "origin_shape": "[3] for collocated or [E/H,component,axis]",
+        "spacing": "common positive bohr[3]",
+        "counts": "sample-node counts, >=2 per axis, shared by all components",
+        "position_mapping": "FDTD point = molecule_position + (TDDFT point-center), in bohr",
+        "time_origin": "prepared history: source provenance; live two-frame window: local FDTD frame-n time n*dt",
+        "interpolation": "trilinear, exact integration of interpolant after splitting at all cell faces",
+        "coverage": "electronic paths; H additionally needs stencil halo and projector paths; no extrapolation",
+        "stepping": "prepared history: step(E_extra); live E/H: step_grid_field(window,step_index=n), evidence required",
+        "live_runtime_evidence": "salmonpy.grid-stream-validation/1",
+        "live_window": "relative times[0,dt], transferred FDTD frames n,n+1, time_origin=n*dt; target molecular n. middlepoint uses frame n only; next frame is prefetched. Molecular endpoint field half-step=2*n+1."
+      }
+    },
+    "electric_response": {
+      "polarization": "GridFieldSeries.charge_polarization",
+      "current": "GridFieldSeries.charge_current",
+      "input_density": "signed charge e/bohr^3; electrons negative",
+      "output": "E-component grid [z,y,x,component], not macro samples",
+      "magnetic_response": false,
+      "density_readout": "IsolatedTDDFTState.charge_density",
+      "direct_current": "NativeEHField.advance_edges",
+      "raw_E": "NativeEHField.electric_edges",
+      "geometry": "NativeEHField.electric_edge_geometry",
+      "transfer": "explicit private worker binary I/O; permanent density save opt-in",
+      "production_feedback_api": false,
+      "electric_feedback_validation_driver": "tools/test_grid_feedback_mpi.py",
+      "electric_feedback_validated": true,
+      "magnetic_return": "separate spinless orbital_magnetic_response interface; original electric feedback driver unchanged"
+    },
+    "orbital_magnetic_response": {
+      "api": "state.orbital_magnetic_response()",
+      "quantity": "M=-delta<E>/delta B; vacuum H=B; Gaussian/atomic units",
+      "terms": [
+        "local paramagnetic",
+        "local diamagnetic",
+        "nonlocal projector path phases"
+      ],
+      "return_current": "c curl M on Yee E components, computed in Fortran",
+      "interval": "current_density(previous=adjacent_accepted_response); Fortran average",
+      "combine": "total_current(electric_polarization_current,previous=previous_response); add magnetic contribution exactly once",
+      "restart": "derive previous response immediately after direct restore; no propagation",
+      "scope": "spinless fixed ions, orthogonal cell, direct grid, one electronic worker rank",
+      "evidence": "salmonpy.orbital-magnetic-validation/1",
+      "limitations": [
+        "no spin magnetization",
+        "vacuum radiation reaction excluded by own-vacuum policy",
+        "fixed validation geometry/source; not an arbitrary failure-atomic coordinator",
+        "physical convergence not established",
+        "patch support/padding and Yee origins required"
+      ],
+      "gauge": "multipolar length gauge: electric scalar potential; magnetic A_mag/c retained in (p+A_mag/c)^2/2 and nonlocal phases; no spin Zeeman term",
+      "self_field_feedback": {
+        "driver": "tools/test_grid_feedback_mpi.py --orbital-magnetic",
+        "policy": "total E/H minus own-vacuum E/H; same combined electric+orbital magnetic current to both groups",
+        "steps": "molecular n-1->n uses field n,n+1; initial hold; save molecular96/field97 in192-step trial",
+        "checkpoint": "both FDTD/LD groups, raw H half-step cache and direct molecular state; no propagation on import",
+        "routing": "one field-group reduction for E/H; current to group leaders then owning cells"
+      }
+    }
+  },
+  "workflow_components": [
+    "FDTD",
+    "molecular",
+    "分子",
+    "近接場",
+    "MPI"
+  ],
+  "workflow_required": [
+    "molecular",
+    "分子",
+    "近接場"
+  ],
+  "workflow_keywords": [
+    "one-way",
+    "一方向",
+    "excitation",
+    "励起",
+    "二重MPI",
+    "内部並列",
+    "inner MPI",
+    "molecular MPI"
+  ],
+  "half_step_contract": {
+    "propagator": "middlepoint only; not aetrs",
+    "tick_unit": "dt/2 in FDTD clock",
+    "E_drive_step_n_tick": "2*n",
+    "H_raw_bracket_ticks": [
+      "2*n-1",
+      "2*n+1"
+    ],
+    "H_to_grid_TDDFT": "mean of the raw brackets at field step n",
+    "transferred_frames": [
+      "n",
+      "n+1"
+    ],
+    "used_frame": "n only; n+1 is prefetch",
+    "uniform_E_packet_local_time": "(n-1/2)*dt; InputPort offset=1/2, lag=1",
+    "output_time": "electronic local n*dt; use electronic_field_time or electronic_field_half_step to align with FDTD",
+    "do_not": "Do not add another half-step shift or average the n/n+1 frames; do not infer ETRS support from packet length",
+    "checkpoint_example": {
+      "molecular_step": 48,
+      "electronic_field_half_step": 97,
+      "FDTD_step": 49,
+      "E_field_half_step": 98
+    },
+    "electronic_step_n_field_tick": "2*n+1"
+  },
+  "guide_section": {
+    "ja": "空間依存FDTD E/Hによる一方向の励起",
+    "en": "One-way spatial FDTD E/H excitation"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "ISOLATED_TDDFT.md",
+      "en": "ISOLATED_TDDFT.en.md"
+    },
+    "notes": [
+      "For B3LYP molecular-group MPI layout changes, keep input/library/dt/capacity fixed, create a fresh group with the new decomposition, and use MolecularMPIController.restore_direct_checkpoint. Verified transitions include 1<->4 and 4<->8 electronic ranks, z-to-x changes and unequal orbital ownership. No propagation replay; fresh bootstrap still occurs. Compare observables and output numerically, not bytewise, across layouts. This does not convert separate-process checkpoints or certify a joint FDTD restart. See the layout-change section in ISOLATED_TDDFT.",
+      "B3LYP mixed orbital/spatial MPI uses the same run_molecular_mpi/MolecularMPIController entry. Examples: (1,2,1,1,2) has four electronic ranks; (1,2,1,2,2) and (1,4,1,1,2) have eight. Add the controller rank. Direct restart and the documented layout changes are verified, including unequal orbital counts. Exchange pairs are divided across orbital groups; retained ACE/source arrays use local spatial rows and orbital columns. FFT grid requirements apply to the spatial rank count. Per-process RSS does not scale inversely with total ranks. See ISOLATED_TDDFT; SOC remains separate. Prescribed nonlinear E/H has its own standard-B3LYP host-MPI validation section; do not confuse that with the uniform-E joint FDTD evidence.",
+      "B3LYP spatial-only MPI: use decomposition=(1,1,1,1,2) for two z domains or (1,1,1,2,2) for four y/z domains, plus one controller rank. Direct molecular-group restart can also change the documented layouts. The FFT implementation requires doubled dimensions divisible by the spatial rank count, prime factors 2/3/5 only and <=4096; see ISOLATED_TDDFT before choosing a grid. Do not silently alter grid counts. Per-rank FFT arrays shrink with the domain count; process RSS includes initialization, auxiliary arrays and restart candidates. This is not physical convergence evidence or inverse-rank total-memory scaling.",
+      "B3LYP internal orbital MPI uses run_molecular_mpi/MolecularMPIController with a matching shared-library build.json and (k,orbital,x,y,z) layout such as (1,2,1,1,1). The controller is a separate rank. Uniform E and separately the documented nonlinear evanescent E/H profile are verified for fixed scalar ions with ordinary Taylor4; the nonlinear campaign covers electronic1/orbital2/mixed4 and same-layout/2→4 direct restart. Orbital-only decomposition retains full-source temporaries and full-grid FFT; spatial decomposition distributes local grid rows and doubled-box FFT slabs. Do not infer inverse-rank total memory scaling; see the dedicated layout-change section for restart. See ISOLATED_TDDFT.",
+      "For scalar fixed-ion B3LYP uniform-E response, use IsolatedTDDFTInitialState.from_salmon with a functional-specific molecular-hybrid validation record bound to the executable. PZ evidence does not authorize B3LYP. Use save_direct_checkpoint/restore_direct_checkpoint with the same input/dt/capacity and resume from the next field update. Ordinary Taylor4 is the baseline; PC is optional. This B3LYP validation does not cover spatial fields, SOC, the separate host-MPI route or untested VWN variants. See the B3LYP section of ISOLATED_TDDFT.",
+      "For MPI inside the molecule, use molecular_fdtd_mpi_response: total ranks=field-ranks+molecule-ranks, no child worker and no nested mpiexec. This entry requires a matching shared library with molecular MPI protocol 3. Both groups use supplied communicators. --stop-after/--resume directly save/load field/LD/molecular rank data. Failed group/process/deep numerical operations are not a general retry/atomic multi-group restore contract. Commands start calculations within allocated compute resources, not management-node checks.",
+      "For a single-launch FDTD -> molecule example use molecular_fdtd_response with 1/2field ranks plus one coordination rank and one separate molecular worker process. No self-vacuum field, density readout or current return. --stop-after saves field/LD/molecule; --resume uses the same inputs, binary, capacity and layout. This is a fixed C2H2 geometry. history.npz already includes saved prefix after resume, unlike the segment-only molecular_grid_response output.",
+      "For FDTD -> molecular TDDFT choose examples/molecular_grid_response.py and the one-way section first. Do not add a self-vacuum reference, current return, radiation or rescattering. Keep spatial E/H. prepare_grid_field.py uses a different point-sample NPZ format. Output arrays.npz plus manifest.json metadata; resumed output starts with the saved endpoint, remove one duplicate before joining.",
+      "Spatial E/H includes orbital magnetic coupling. Spinless fixed-ion single-rank direct-grid states support orbital magnetic return and the --orbital-magnetic own-vacuum feedback trial. Spin/SOC magnetic response, vacuum radiation reaction and a general failure-atomic coordinator are outside this scope.",
+      "Fix integration center and coordinate mapping; fitted fields additionally fix radius, degree and decay. Update n transfers n,n+1; only frame n is used by the supported midpoint propagator.",
+      "Yee H requires both half-step brackets; from_yee_samples centers H in Fortran without extrapolation.",
+      "Inspect E/H fit residuals and physical convergence; fitting alone is not validation.",
+      "Fitted fields only: total degree includes radial terms; require full-rank samples for P coefficients. No old field/checkpoint format fallback.",
+      "Optional decay_vector (inverse bohr) enables a fixed directional exponential envelope, shared by E/H and all frames. It is not automatically selected and is not a unique physical decay length.",
+      "Direct grids need no fit. E-only needs electronic integration paths; first enabling H also requires stencil halo/projector paths. No extrapolation. Prepared history uses step(E_extra); live pairs use step_grid_field(window,step_index=n).",
+      "Direct grid axes must share orientation with molecular coordinates; mapping is translation only. Input dt must match TDDFT; extract local patches/time windows rather than complete global FDTD histories.",
+      "FDTDFieldStream is one-way: integer q optical steps per electronic step; prime frame1, then target n uses frames n,n+1. After target n, optical index is field_step_origin+(n+1)*q. No molecular source return.",
+      "Sampling patch must cover the electronic grid plus stencil halo and nonlocal paths. Live transfer uses two frames; current molecular preparation/worker capacity still needs N+2 frames. Endpoint save is separate from field and molecular direct checkpoints; restore all three explicitly, no replay or atomic-bundle claim.",
+      "The stream consumes sampled E/H on field root before the sampling result agreement. Three outer field-group collectives per electronic update; no separate stream error agreement. This excludes numerical FDTD and molecular internal communication. Consumer failure retains stream endpoint; backend recovery remains backend-owned.",
+      "Choose spatial near-field excitation separately from far-field observation. dipole_radiation/DIPOLE_RADIATION compares spatial E/H driving, point-field dipole approximation, radiation injection and explicit back-action; a point source is not a spatial molecular-current model.",
+      "one-way-molecular-mpi/1 sample configuration admission preserves field ranks/LD/capacity/library, while molecular repartition is checked by its checkpoint reader. No radiation/current return or self-vacuum subtraction; no atomic aggregate failure rollback guarantee.",
+      "For explicit B3LYP-VWN3/VWN5 selection and the limited scalar uniform-E MPI/restart comparison, see ISOLATED_TDDFT.md (VWN3／VWN5を明示して使う) or ISOLATED_TDDFT.en.md (Selecting VWN3 or VWN5 explicitly). The comparison reused common initial orbitals and does not certify functional-specific GS convergence, SOC or spatial/magnetic response. The later homogeneous LD+FDTD joint-restart paragraph records its separate VWN evidence.",
+      "A retained scalar molecular B3LYP/VWN GS can use NativeGSState.run_molecular_mpi with an external MolecularMPIController. See the retained-GS section of ISOLATED_TDDFT.md/en.md for orbital/spatial-MPI uniform-E scope, field-file preparation and direct restart. This is a separate E-driven route from the crystal tddft_model API; no intermediate GS bundle is created. PZ retained-GS uniform-E batches are also supported with an explicitly matching PZ-capable library; this does not extend molecular SOC or the documented checkpoint/repartition validation scope.",
+      "Imported retained-GS molecular responses support changed-layout direct restart: import the same authenticated GS bundle on the new group, start a fresh response with matching material ID, library, dt and capacity, and call restore_direct_checkpoint. Verified electronic1↔4,4↔8,z→x and VWN3/VWN5 spatial4→orbital2, including native read failure and retry with zero replay. This is not migration of a live GS handle. Across-layout comparisons use tolerances; no old identity conversion.",
+      "B3LYP/VWN3/VWN5 one-way LD+FDTD integration is verified only for homogeneous E and H=0 (fixed ions, scalar orbitals): FDTDFieldStream/MolecularMPIController with two field ranks and two electronic orbital ranks. FDTDMolecularState joint direct restart at electron2/optical6 continues only remaining2/4 updates, with identical arrays, observations and output streams; a late candidate-load failure preserves originals and valid retry matches. This is not spatial-near-field or magnetic B3LYP certification, and no molecular current is returned. See ISOLATED_TDDFT guides for manual tool/rank counts.",
+      "The same homogeneous-E/H=0 LD+FDTD joint B3LYP/VWN restart is verified with retained-GS initialization: each electronic group uses NativeGSSession.load on the original source, then gs.run_molecular_mpi; no response data_for_restart copy or SCF is needed. Results match file-start coupling exactly; original GS values and live MPI resources stay unchanged, joint restart and late candidate-failure retry match continuous output. See the retained-GS FDTD section. This is not concurrent GS evolution or spatial/magnetic B3LYP validation.",
+      "Prescribed spatial electric B3LYP check: step_grid_field with fixed ions, scalar orbitals,H=0 and symmetric linear E gradient agrees with the analytic quadratic electron potential (Fortran path integral), 2^3/5^3 field sampling and electronic1/orbital2/orbital2×spatial2 controls. Direct orbital2→mixed4 restart and native read-failure retry match continuous results without replay. Zero gradient matches existing uniform E. This is not electronic-grid/near-field convergence, arbitrary nonlinear FDTD fields, magnetic B3LYP, VWN3/VWN5 gradients or bidirectional validation. See ISOLATED_TDDFT electric-gradient section.",
+      "Standard B3LYP nonlinear E/H: the source manual audit test_molecular_nonlinear_mpi.py reads tools/demo_assets/molecular-evanescent-audit.json and uses an analytic vacuum evanescent TM field (decay length2 bohr), including orbital magnetic A/c and nonlocal phases. Existing step_grid_field/ordinary ACE/Hartree paths, electronic1/orbital2/mixed4, same-layout and2→4 direct restart, truncated-rank native rejection and valid retry are verified. Incomplete rank-owned files are collectively rejected while preserving the fresh group for retry; use a matching current library. Field-sampling refinement is distinct from electronic-grid convergence. This is an eight-step software/analytic campaign, not a physical spectrum, spin/SOC, explicit VWN nonlinear, retained-GS nonlinear, actual nonlinear-FDTD or bidirectional certification. See the dedicated ISOLATED_TDDFT section.",
+      "Read named observables.dipole (charge dipole in e*bohr), not the last three transport values or a crystal current density. Retain electronic endpoint times separately from field midpoint/half-step ticks. DipoleMap uses physical FDTD volumes, not the electronic box. Signed electronic density excludes ions; fixed ionic terms cancel in differences. Electric polarization current and spinless orbital c*curl(M) are distinct: add the latter once only; MolecularFieldTransfer.source_current already includes it. Dipole and spatial-source routes retain different self-field approximations; inspect the guides before choosing.",
+      "Local ElectricToVectorPotential integration with scalar potential zero is not a spatial molecular gauge transformation. GridFieldSeries maps r_TDDFT to molecule_position+r_TDDFT-center; component origins are separate. Direct E/H histories are time-centered; from_yee_* centers explicitly bracketed raw H once. from_yee_samples requires spatially collocated points; arrays may declare separate component origins. Record electronic and field frame indices separately; see the molecular guide before assembling near-field input.",
+      "TB-mBJ is prohibited for isolated atoms and molecules in GS and TDDFT, with automatic or fixed cval. DFT.molecule rejects it at model construction; pre-submission SalmonExecutable.check_input/runtime check-input rejects isolated TB-mBJ namelists without launching a solver. Periodic support does not imply isolated support."
+    ]
+  },
+  "contracts": [
+    "salmonpy.fdtd-field-stream/1",
+    "salmonpy.isolated-tddft-checkpoint/3",
+    "salmonpy.isolated-direct/1",
+    "salmonpy.molecular-mpi-checkpoint/2",
+    "salmonpy.isolated-worker-validation/5",
+    "salmonpy.isolated-near-field-validation/1",
+    "salmonpy.solid-field-validation/1",
+    "salmonpy.charge-density-validation/1",
+    "salmonpy.orbital-magnetic-validation/1",
+    "salmonpy.grid-stream-validation/1",
+    "salmonpy.near-eh-validation/3",
+    "salmonpy.grid-field-validation/1",
+    "salmonpy.molecular-clock/1",
+    "salmonpy.fdtd-molecule-stream/1",
+    "salmonpy.molecular-hybrid-worker-validation/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.fdtd-field-stream/1": [
+      {
+        "api": "salmonpy.near_field.FDTDFieldStream.from_checkpoint",
+        "checks": [
+          "salmonpy/near_field.py:FDTDFieldStream.from_checkpoint"
+        ],
+        "scope": "streamed E/H endpoint read only; actual field identity is rechecked before use"
+      }
+    ],
+    "salmonpy.isolated-tddft-checkpoint/3": [
+      {
+        "api": "salmonpy.isolated_tddft.IsolatedTDDFTState.restore_checkpoint",
+        "checks": [
+          "salmonpy/_tddft_checkpoint.py:load",
+          "salmonpy/isolated_tddft.py:_EEngine.restore"
+        ],
+        "scope": "uniform molecular E-driven replay admission and failed candidate retention; synthetic worker evidence, not spatial E/H, direct state restore or MPI repartition"
+      }
+    ],
+    "salmonpy.isolated-direct/1": [
+      {
+        "api": "salmonpy.isolated_tddft.IsolatedTDDFTState.restore_direct_checkpoint",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_EEngine.restore_direct_checkpoint"
+        ],
+        "scope": "outer direct-file admission and independent candidate LOAD/output-reconnection failure retention; synthetic-worker continuation and zero elapsed propagations; binary numerical validation is delegated to the matching worker"
+      }
+    ],
+    "salmonpy.molecular-mpi-checkpoint/2": [
+      {
+        "api": "salmonpy.isolated_tddft.MolecularMPIController.restore_direct_checkpoint",
+        "checks": [
+          "salmonpy/isolated_tddft.py:MolecularMPIController.restore_direct_checkpoint"
+        ],
+        "scope": "fresh-controller pre-load schema/identity/decomposition/rank-file/stream/hash admission; mocked routing evidence only, not atomic bare-group rollback, real MPI collectives or arbitrary repartition"
+      }
+    ],
+    "salmonpy.isolated-worker-validation/5": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      }
+    ],
+    "salmonpy.isolated-near-field-validation/1": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      }
+    ],
+    "salmonpy.solid-field-validation/1": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      }
+    ],
+    "salmonpy.charge-density-validation/1": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      }
+    ],
+    "salmonpy.orbital-magnetic-validation/1": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      }
+    ],
+    "salmonpy.grid-stream-validation/1": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      },
+      {
+        "api": "salmonpy.isolated_tddft.IsolatedTDDFTInitialState.from_salmon",
+        "checks": [
+          "salmonpy/isolated_tddft.py:IsolatedTDDFTInitialState.from_salmon"
+        ],
+        "scope": "prepared field magic must select matching grid/expansion record; compact streams require bounded-storage evidence before model/worker creation, not a field-accuracy certificate"
+      }
+    ],
+    "salmonpy.near-eh-validation/3": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      },
+      {
+        "api": "salmonpy.isolated_tddft.IsolatedTDDFTInitialState.from_salmon",
+        "checks": [
+          "salmonpy/isolated_tddft.py:IsolatedTDDFTInitialState.from_salmon"
+        ],
+        "scope": "prepared field magic must select matching grid/expansion record; compact streams require bounded-storage evidence before model/worker creation, not a field-accuracy certificate"
+      }
+    ],
+    "salmonpy.grid-field-validation/1": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "executable-bound metadata admission for base/current optional record; synthetic receipt tests only, no measured-error replay, independent authentication or MPI-library certification"
+      },
+      {
+        "api": "salmonpy.isolated_tddft.IsolatedTDDFTInitialState.from_salmon",
+        "checks": [
+          "salmonpy/isolated_tddft.py:IsolatedTDDFTInitialState.from_salmon"
+        ],
+        "scope": "prepared field magic must select matching grid/expansion record; compact streams require bounded-storage evidence before model/worker creation, not a field-accuracy certificate"
+      }
+    ],
+    "salmonpy.molecular-clock/1": [
+      {
+        "api": "salmonpy.isolated_tddft.MolecularMPIController.step_grid_field",
+        "checks": [
+          "salmonpy/isolated_tddft.py:MolecularMPIController.step_grid_field"
+        ],
+        "scope": "Next step and frame dt/origin admission before transfer; generated clock is a report, not editable input. Synthetic command tests."
+      }
+    ],
+    "salmonpy.fdtd-molecule-stream/1": [
+      {
+        "api": "salmonpy.near_field.FDTDMolecularState.checkpoint_target",
+        "checks": [
+          "salmonpy/near_field.py:FDTDMolecularState.checkpoint_target"
+        ],
+        "scope": "Independent one-way field/molecule/stream candidate admission, clock checks and failure preservation; tested with compiled FDTD and synthetic molecule, not new real MPI/molecular validation."
+      }
+    ],
+    "salmonpy.molecular-hybrid-worker-validation/1": [
+      {
+        "api": "salmonpy.isolated_tddft.load_isolated_runtime",
+        "checks": [
+          "salmonpy/isolated_tddft.py:_receipt"
+        ],
+        "scope": "Exact functional and executable hash, direct/live restart and retry attestations, integer counters and no optional spatial evidence; producer claims are not independently authenticated."
+      }
+    ]
+  },
+  "order": 420
+}

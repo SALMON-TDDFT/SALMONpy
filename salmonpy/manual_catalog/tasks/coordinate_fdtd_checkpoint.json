@@ -1,0 +1,127 @@
+{
+  "id": "coordinate_fdtd_checkpoint",
+  "intent": "非一様格子の場・LD・テンソル物質・PMLをまとめて直接保存し、別プロセスから再計算なしで再開する",
+  "intent_i18n": {
+    "ja": "非一様格子FDTDの直接保存・再開",
+    "en": "Direct disk restart of nonuniform FDTD, LD/tensors and PML without replay"
+  },
+  "keywords": [
+    "非一様格子",
+    "不均一格子",
+    "FDTD",
+    "checkpoint",
+    "直接保存",
+    "保存",
+    "再開",
+    "restart",
+    "PML",
+    "LD",
+    "tensor",
+    "別プロセス",
+    "MPI repartition",
+    "分割変更",
+    "ランク数変更",
+    "distributed input",
+    "領域別読込み",
+    "prepared arrays"
+  ],
+  "api": [
+    "salmonpy.fdtd.FDTDState.save_checkpoint",
+    "salmonpy.fdtd.FDTDState.from_checkpoint",
+    "salmonpy.fdtd.FDTDState.restore_checkpoint",
+    "salmonpy.checkpointing.CheckpointSchedule",
+    "salmonpy.fdtd.MPIFDTDState.from_checkpoint",
+    "salmonpy.fdtd.MPIFDTDState.save_checkpoint",
+    "salmonpy.fdtd.MPIFDTDState.restore_checkpoint",
+    "salmonpy.fdtd.PreparedFDTD",
+    "salmonpy.fdtd.MPIFDTDState.from_input"
+  ],
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "inputs": "accepted serial or MPI coordinate-grid FDTD state and new checkpoint directory; matching library SHA256 for restore",
+  "outputs": "hash-checked input.json, Fortran state.bin, observations.npz and checkpoint.json; independent loaded state at saved step with no propagation",
+  "sample_files": [
+    "examples/fdtd_local_materials.py"
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution_requires": "matching bundled Fortran calculation library",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "optional_execution_requires": [
+      "mpi4py for caller-owned spatial MPI"
+    ]
+  },
+  "external_input_source": "packaged-examples",
+  "examples": [
+    "from salmonpy.fdtd import FDTDState\n# state.save_checkpoint(\"NEW_CHECKPOINT\")\n# with FDTDState.from_checkpoint(\"NEW_CHECKPOINT\") as resumed:\n#     while resumed.step_number < resumed.calculation.steps: resumed.step()"
+  ],
+  "guide_section": {
+    "ja": "座標指定のFDTD状態を直接保存・再開する",
+    "en": "Direct disk save and restart on the coordinate grid"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "Checkpoints are disabled by default; call explicitly or use CheckpointSchedule after accepted updates.",
+      "Save the full E/H, charge, oscillator and PML state, not just probe observations or P/J.",
+      "Stored E/P/J at n, H at n+1/2, next source sample[n].",
+      "No field initialization or replay during load; temporary scratch buffers are allocated/zeroed.",
+      "Serial or MPI with explicit repartitioning; matching calculation-library SHA256 and unchanged input/source for in-place restore. No cross-platform/rebuilt-library promise.",
+      "Load candidates independently and commit only on success; failed reads/corruption/input mismatch preserve the live state.",
+      "Preparation and load do not automatically execute remaining steps; run explicitly inside computing resources.",
+      "MPI: initialize mpi4py in the caller, pass comm and grid explicitly; all ranks call step/save/load/close in identical order. Histories are on rank0; gather_fields is collective.",
+      "Coefficients/fields are initialized only on owned cells plus one halo. Prepared inputs retain only owned-cell/halo maps; coordinate/material/time metadata remain replicated. Use MPIFDTDState.from_input for once-on-rank0 hash verification. Multi-node scaling is not validated; explicit MPI repartitioning is supported with the same calculation library.",
+      "MPIFDTDState.from_checkpoint(directory, comm=comm, grid=(px,py,pz)) can change ranks/axis decomposition without initialization, interpolation or replay. Each rank needs one owned cell per direction.",
+      "Fortran copies saved owned cells and material/PML internals. Prior global heat/work are carried once, not interpreted as local absorption densities. Reduction order may change roundoff after continuation.",
+      "prepare writes fdtd.json plus fdtd-material-ids.npy and fdtd-source-profile.npy: transfer the whole directory. FDTD.from_input returns PreparedFDTD without global maps; serial new_state explicitly loads all cells. Input files must remain unchanged. MPI direct checkpoint format is salmonpy.coordinate-fdtd-mpi-direct/2, no old-format conversion."
+    ]
+  },
+  "contracts": [
+    "salmonpy.coordinate-fdtd-direct/1",
+    "salmonpy.coordinate-fdtd-mpi-direct/2"
+  ],
+  "contract_bindings": {
+    "salmonpy.coordinate-fdtd-direct/1": [
+      {
+        "api": "salmonpy.fdtd.FDTDState.from_checkpoint",
+        "checks": [
+          "salmonpy/fdtd.py:FDTDState._load_checkpoint"
+        ],
+        "scope": "new serial candidate loaded from arrays with matching library, steps and observations; no replay"
+      },
+      {
+        "api": "salmonpy.fdtd.FDTDState.restore_checkpoint",
+        "checks": [
+          "salmonpy/fdtd.py:FDTDState._load_checkpoint",
+          "salmonpy/fdtd.py:FDTDState.restore_checkpoint"
+        ],
+        "scope": "handled rejected candidate preserves the existing serial state"
+      }
+    ],
+    "salmonpy.coordinate-fdtd-mpi-direct/2": [
+      {
+        "api": "salmonpy.fdtd.MPIFDTDState.from_checkpoint",
+        "checks": [
+          "salmonpy/fdtd.py:MPIFDTDState.from_checkpoint"
+        ],
+        "scope": "collective saved-tile read and supported Cartesian repartition, not universal MPI layout conversion"
+      },
+      {
+        "api": "salmonpy.fdtd.MPIFDTDState.restore_checkpoint",
+        "checks": [
+          "salmonpy/fdtd.py:MPIFDTDState.restore_checkpoint"
+        ],
+        "scope": "handled corrupt tile/metadata failure preserves the accepted field group"
+      }
+    ]
+  },
+  "order": 770
+}

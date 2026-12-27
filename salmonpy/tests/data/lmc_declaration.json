@@ -1,0 +1,114 @@
+{
+  "schema": "lmc-declaration/1",
+  "profile_version": "1.0",
+  "role": "matter",
+  "coupling_types": [
+    "T1"
+  ],
+  "program": {
+    "name": "lmc-reference-lorentz",
+    "version": "0.1.0",
+    "build_id": "draft"
+  },
+  "units": {
+    "system": "hartree-atomic-gaussian",
+    "c": {
+      "value": 137.035999084,
+      "source": "CODATA 2018"
+    }
+  },
+  "quantities": {
+    "receives": [
+      "vector_potential"
+    ],
+    "returns": [
+      "charge_current_density"
+    ]
+  },
+  "physics": {
+    "gauge": "velocity",
+    "field_scale": "macroscopic",
+    "engine_induced_field": "none",
+    "frame": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "response_normalization": "cell-average"
+  },
+  "time": {
+    "field_input": {
+      "kind": "samples",
+      "samples": [
+        "1"
+      ]
+    },
+    "internal_field_rule": {
+      "uses_previous_endpoint": true,
+      "interpolation": "linear",
+      "derived_fields": [
+        {
+          "quantity": "electric_field",
+          "from": "vector_potential",
+          "method": "endpoint-difference"
+        }
+      ]
+    },
+    "response_times": [
+      "1"
+    ],
+    "t0": "zero-only",
+    "initial_field": "zero-only"
+  },
+  "sites": {
+    "max_sites": 4096,
+    "sampling": [
+      "point",
+      "cell-average"
+    ]
+  },
+  "capabilities": [
+    "multi-site",
+    "samples",
+    "restart:new-job",
+    "prepare:load",
+    "prepare:compute",
+    "symmetry:subgroup"
+  ],
+  "restart_level": "new-job",
+  "ground_state": {
+    "xc_identifiers": [
+      "libxc",
+      "implementation"
+    ],
+    "not_applicable": [
+      "kpoints",
+      "spin",
+      "magnetism",
+      "occupation",
+      "xc"
+    ]
+  },
+  "timeouts_seconds": {
+    "prepare": 600,
+    "advance": 60
+  },
+  "identity": [
+    {
+      "path": "bin/lmc-reference-lorentz",
+      "sha256": "9a3a45d01531a20e89ac6ae10b0b0beb0492acd7216a368aa062d1a5fecaf9cd"
+    }
+  ]
+}

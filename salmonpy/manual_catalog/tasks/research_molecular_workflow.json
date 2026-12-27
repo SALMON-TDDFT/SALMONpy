@@ -1,0 +1,68 @@
+{
+  "id": "research_molecular_workflow",
+  "intent": "分子近接場研究手順：数値条件を提案し、人間が段階ごとに確認する。",
+  "intent_i18n": {
+    "ja": "分子近接場研究手順：提案・確認・計算・比較図での判断。",
+    "en": "molecular near field research workflow: propose parameters, obtain human confirmation, compute and review figures."
+  },
+  "keywords": [
+    "分子近接場研究手順",
+    "molecular near field research workflow",
+    "分子近接場の研究手順",
+    "2-B research workflow"
+  ],
+  "api": [],
+  "inputs": "Research question, material/geometry, existing data, resource budget and human stage decisions",
+  "outputs": "A stage-specific parameter proposal, reviewed inputs, planned comparison figures and existing-route execution after confirmation",
+  "guide": "RESEARCH_WORKFLOWS.md",
+  "guides": {
+    "ja": "RESEARCH_WORKFLOWS.md",
+    "en": "RESEARCH_WORKFLOWS.en.md"
+  },
+  "guide_section": {
+    "ja": "5. ナノ構造の近接場で分子を駆動",
+    "en": "5. Nanostructure near field driving a molecule"
+  },
+  "examples": [],
+  "sample_files": [
+    "tools/demo_local_molecular_feedback_mpi.py",
+    "tools/molecular_demo_input.py",
+    "tools/demo_assets/molecular-c2h2.json",
+    "tools/demo_assets/molecular-feedback-drude.json",
+    "tools/demo_assets/molecular-feedback-gold-800nm.json",
+    "tools/demo_assets/molecular-geometry-tip.json",
+    "tools/demo_assets/molecular-materials-drude.json",
+    "tools/demo_assets/molecular-materials-gold.json",
+    "tools/demo_assets/molecular-render.json",
+    "tools/demo_assets/molecular-runtime.example.json"
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "Read-only workflow discovery; obtain calculation requirements from the linked specialist tasks."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RESEARCH_WORKFLOWS.md",
+      "en": "RESEARCH_WORKFLOWS.en.md"
+    },
+    "related_tasks": [
+      "near_field_molecule_sample",
+      "local_molecular_feedback",
+      "isolated_tddft",
+      "local_fdtd_grid_plan"
+    ],
+    "notes": [
+      "Research-agent procedure only; no solver-enforced approval token or execution lock. Present concrete parameters, units, rationale, comparisons, outputs/figures, resource/cost basis and stopping point; obtain human confirmation before each important stage. Reuse confirmation only within its unchanged explicit scope.",
+      "Every newly computed/changed GS stops after saving and showing residual plots even if converged or downstream work was originally requested. The human chooses reuse, continuation or termination; do not automatically launch TDDFT/bands.",
+      "Parameter/physical acceptance is the user decision. Plan-only input audits never authorize or start calculation. Consult related_tasks for supported APIs and actual sample execution behavior.",
+      "Approval of a parameter series never overrides the post-SCF pause: save/report each newly computed GS, wait for the human, then start the next calculation. Plan execution boundaries accordingly; do not use an automatic GS batch or GS-to-response helper to bypass review.",
+      "TB-mBJ is prohibited for isolated atoms and molecules in GS and TDDFT, with automatic or fixed cval. DFT.molecule rejects it at model construction; pre-submission SalmonExecutable.check_input/runtime check-input rejects isolated TB-mBJ namelists without launching a solver. Periodic support does not imply isolated support."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "external_input_source": "packaged-examples",
+  "order": 910
+}

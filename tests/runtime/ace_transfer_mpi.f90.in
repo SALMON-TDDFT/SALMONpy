@@ -1,0 +1,299 @@
+module ace_transfer_fixture
+ use mpi
+ use exx_rt_state, only: s_exx_rt_state
+ use iso_c_binding, only: c_int
+ use hse_checkpoint
+ use fixture_coverage
+ use, intrinsic :: ieee_arithmetic
+ implicit none
+ integer,parameter :: nproc_group_global=MPI_COMM_WORLD
+ type receiver
+  integer,allocatable :: pending
+  type(numeric_payload),allocatable :: pending_hse
+  type(s_exx_rt_state) :: hse
+ end type
+ type(receiver),save :: slots(3)
+ integer :: dims(5)
+contains
+ subroutine comm_summation(local,total,comm)
+  integer :: local,total,comm,ierr
+  call MPI_Allreduce(local,total,1,MPI_INTEGER,MPI_SUM,comm,ierr)
+ end subroutine
+ !AGREEMENT
+ !PACKED_TRIALS
+
+ subroutine bounds(id,layout,lo,hi)
+  integer :: id,layout(5),lo(5),hi(5),i,q,r
+  r=id
+  do i=1,5
+   q=mod(r,layout(i))
+   r=r/layout(i)
+   lo(i)=1+dims(i)*q/layout(i)
+   hi(i)=dims(i)*(q+1)/layout(i)
+  enddo
+ end subroutine
+
+ integer function owner(g,layout)
+  integer :: g(5),layout(5),i
+  owner=0
+  do i=5,1,-1
+   owner=owner*layout(i)+(layout(i)*g(i)-1)/dims(i)
+  enddo
+ end function
+
+ complex(8) function sample(g,slot)
+  integer :: g(5),slot
+  real(8) :: v
+  v=real(dot_product(g,[1,10,100,1000,100000])+slot*10000000,8)/7d0
+  sample=cmplx(v,merge(-0d0,-v,mod(sum(g)+slot,5)==0),8)
+ end function
+
+ subroutine allocate_part(p,lo,hi)
+  type(numeric_payload),intent(out) :: p
+  integer :: lo(5),hi(5),nr,no,nk,k
+  nr=product(hi(:3)-lo(:3)+1)
+  no=hi(4)-lo(4)+1
+  nk=hi(5)-lo(5)+1
+  allocate(p%ace%factors(nr,no,nk),p%cached_action(nr,no,nk),p%factor_history(nk))
+  do k=1,nk
+   allocate(p%factor_history(k)%x(nr,no,3))
+  enddo
+ end subroutine
+
+ subroutine values(p,lo,hi,id,layout,writing)
+  type(numeric_payload) :: p
+  integer :: lo(5),hi(5),id,layout(5),x,y,z,o,k,g(5),r,j,q,s
+  logical :: writing
+  complex(8) :: expected(5),found(5)
+  if(writing)then
+   p%factor_step=47
+   p%ace%dv=0.125d0
+   p%ace%condition=real(id+1,8)
+  else
+   if(any(shape(p%ace%factors)/=[product(hi(:3)-lo(:3)+1),hi(4:5)-lo(4:5)+1]))error stop 'factor shape'
+   if(p%factor_step/=47.or.p%ace%dv/=0.125d0)error stop 'replicated metadata'
+  endif
+  do k=lo(5),hi(5)
+   q=k-lo(5)+1
+   associate(h=>p%factor_history(q))
+    if(writing)then
+     h%interval=3;h%n_teach=4;h%count=3;h%last=2;h%teachers=4;h%ready=.true.
+     h%g=real(k,8)/3d0;h%b=[-0d0,real(k,8)];h%coeff=[0.125d0,-0.25d0]
+    else
+     if(h%interval/=3.or.h%n_teach/=4.or.h%count/=3.or.h%last/=2.or.h%teachers/=4.or..not.h%ready)error stop 'history'
+     if(any(h%g/=real(k,8)/3d0).or.any(h%coeff/=[0.125d0,-0.25d0]))error stop 'statistics'
+     if(any(transfer(h%b,0_8,2)/=transfer([-0d0,real(k,8)],0_8,2)))error stop 'history bits'
+    endif
+    do o=lo(4),hi(4)
+     j=o-lo(4)+1
+     r=0
+     do z=lo(3),hi(3)
+     do y=lo(2),hi(2)
+     do x=lo(1),hi(1)
+      r=r+1
+      g=[x,y,z,o,k]
+      if(owner(g,layout)/=id)error stop 'wrong owner'
+      expected=[(sample(g,s),s=1,5)]
+      if(writing)then
+       p%ace%factors(r,j,q)=expected(1)
+       p%cached_action(r,j,q)=expected(2)
+       h%x(r,j,:)=expected(3:5)
+      else
+       found=[p%ace%factors(r,j,q),p%cached_action(r,j,q),h%x(r,j,:)]
+       if(any(transfer(found,0_8,10)/=transfer(expected,0_8,10)))error stop 'factor/action/history bits'
+      endif
+     enddo
+     enddo
+     enddo
+    enddo
+   end associate
+  enddo
+ end subroutine
+
+ subroutine exchange_file(tag,id,layout,p,lo,hi,writing)
+  integer :: tag,id,layout(5),lo(5),hi(5),u,k,who,a(5),b(5)
+  type(numeric_payload),intent(out) :: p
+  logical :: writing
+  character(64) :: name
+  call bounds(id,layout,lo,hi)
+  call allocate_part(p,lo,hi)
+  write(name,'(i0,a,i0)')tag,'-donor-',id
+  if(writing)then
+   call values(p,lo,hi,id,layout,.true.)
+   open(newunit=u,file=name,status='new',access='stream',form='unformatted')
+   write(u)id,lo,hi,p%factor_step,p%ace%dv,p%ace%condition,p%ace%factors,p%cached_action
+  else
+   open(newunit=u,file=name,status='old',access='stream',form='unformatted',action='read')
+   read(u)who,a,b,p%factor_step,p%ace%dv,p%ace%condition,p%ace%factors,p%cached_action
+   if(who/=id.or.any(a/=lo).or.any(b/=hi))error stop 'saved owner'
+  endif
+  do k=1,size(p%factor_history)
+   associate(h=>p%factor_history(k))
+    if(writing)then
+     write(u)h%x,h%interval,h%n_teach,h%count,h%last,h%teachers,h%ready,h%g,h%b,h%coeff
+    else
+     read(u)h%x,h%interval,h%n_teach,h%count,h%last,h%teachers,h%ready,h%g,h%b,h%coeff
+    endif
+   end associate
+  enddo
+  close(u)
+ end subroutine
+
+ subroutine check_owner(actual,expected,count,ios)
+  integer :: actual,expected,count,ios,header(29),donor_layout(2)
+  header(28:29)=[count,actual]
+  donor_layout=[expected,count]
+  !OWNER_CHECK
+ end subroutine
+
+ subroutine trial(tag,mode,old,new,id,fault,status,out)
+  type(numeric_payload),optional,intent(out) :: out
+  integer :: tag,mode,old(5),new(5),id,fault,status
+  integer :: lo(5),hi(5),tl(5),th(5),used,boxes(5,2,16),j,file_id
+  integer(8) :: volume
+  type(numeric_payload) :: target,source
+  logical :: first
+  call bounds(id,new,tl,th)
+  used=0;volume=0;first=.true.
+  do j=0,product(old)-1
+   if(id==0.and.fault==1.and.j==0)cycle
+   file_id=j
+   if(id==0.and.fault==7.and.j==1)file_id=0
+   call exchange_file(tag,file_id,old,source,lo,hi,.false.)
+   call check_owner(file_id,j,product(old),status)
+   if(status/=0)exit
+   if(id==0.and.j==1)then
+    select case(fault)
+    case(2)
+     call checkpoint_cover_tile(boxes,used,volume,lo,hi,[1,1,1,1,1],dims,status)
+    case(3)
+     source%ace%factors(1,1,1)=ieee_value(0d0,ieee_quiet_nan)
+    case(4)
+     source%factor_step=48
+    case(5)
+     source%factor_history(1)%x(1,1,2)=ieee_value(0d0,ieee_positive_inf)
+    case(6)
+     source%ace%packed=.true.
+    end select
+   endif
+   call checkpoint_cover_tile(boxes,used,volume,lo,hi,[1,1,1,1,1],dims,status)
+   if(status/=0)exit
+   select case(mode)
+   case(1)
+    call hse_merge_r_payload(target,source,first,lo(:3),hi(:3),tl(:3),th(:3),status,[lo(4),hi(4)],[tl(4),th(4)])
+   case(2)
+    call hse_merge_o_payload(target,source,first,lo(4),hi(4)-lo(4)+1,tl(4),th(4)-tl(4)+1,status)
+   case(3)
+    call hse_merge_k_payload(target,source,first,lo(5),hi(5)-lo(5)+1,tl(5),th(5)-tl(5)+1,status)
+   end select
+   if(id==0.and.j==1.and.fault>=3.and.fault<=6.and.status==0)error stop 'merge accepted invalid input'
+   if(status/=0)exit
+   first=.false.
+  enddo
+  if(id==0.and.fault>=2.and.status==0)error stop 'unexpectedly accepted donor'
+  if(.not.checkpoint_cover_complete(volume,[1,1,1,1,1],dims))status=1
+  if(status==0)then
+   call values(target,tl,th,id,new,.false.)
+   if(present(out))out=target
+   if(target%ace%condition/=real(product(old),8))error stop 'condition'
+  endif
+ end subroutine
+ integer(c_int) function operate(slot,stage,tag,id,fault) result(status) bind(c)
+  integer(c_int),value :: slot,stage,tag,id,fault
+  integer :: old(5),new(5),lo(5),hi(5),mode
+  type(numeric_payload) :: observed
+  mode=(tag+1)/2
+  call layout(tag,mode,old,new)
+  call bounds(id,new,lo,hi)
+  status=1
+  associate(ctx=>slots(slot))
+   !DISCARD
+   select case(stage)
+   case(2)
+    if(allocated(ctx%pending).or.allocated(ctx%pending_hse))return
+    if(.not.allocated(ctx%hse%native_kernel))allocate(ctx%hse%native_kernel)
+    ctx%hse%factor_step=-slot
+    ctx%hse%ace%factors=reshape([cmplx(-slot,0,8)],[1,1,1])
+    allocate(ctx%pending,ctx%pending_hse)
+    status=0
+    call trial(tag,mode,old,new,id,fault,status,ctx%pending_hse)
+    if(status==0)ctx%pending_hse%factor_step=47+slot
+   case(3)
+    if(.not.allocated(ctx%pending).or..not.allocated(ctx%pending_hse))return
+    if(fault==1)return
+    call hse_checkpoint_install(ctx%hse,ctx%pending_hse)
+    if(allocated(ctx%pending_hse%factor_history).or.allocated(ctx%pending_hse%cached_action))error stop 'move'
+    if(fault==2)return
+    deallocate(ctx%pending,ctx%pending_hse)
+    status=0
+   case(5)
+    if(allocated(ctx%pending).neqv.allocated(ctx%pending_hse))error stop 'reservation'
+    status=merge(1,0,allocated(ctx%pending))
+    if(ctx%hse%factor_step==-slot)then
+     if(size(ctx%hse%ace%factors)/=1.or.any(ctx%hse%ace%factors/=-slot))error stop 'old'
+    else
+     if(ctx%hse%factor_step/=47+slot.or.ctx%hse%ace%condition/=real(product(old),8))error stop 'slot'
+     observed%factor_step=47
+     observed%ace=ctx%hse%ace
+     observed%cached_action=ctx%hse%cached_action
+     observed%factor_history=ctx%hse%factor_history
+     call values(observed,lo,hi,id,new,.false.)
+     status=status+2
+    endif
+   end select
+  end associate
+ end function
+ subroutine layout(tag,mode,old,new)
+  integer :: tag,mode,old(5),new(5),lo(5)
+  select case(mode)
+  case(1)
+   dims=[7,5,3,7,3];old=[2,2,1,4,1];new=[1,2,3,2,1]
+  case(2)
+   dims=[3,3,2,19,3];old=[1,1,1,16,1];new=[1,1,1,7,1]
+  case(3)
+   dims=[3,3,2,3,19];old=[1,1,1,1,16];new=[1,1,1,1,7]
+  end select
+  if(mod(tag,2)==0)then
+   lo=old;old=new;new=lo
+  endif
+ end subroutine
+end module
+
+program check_ace
+ use ace_transfer_fixture
+ implicit none
+ integer :: rank,n,ierr,tag,id,mode,old(5),new(5),fault,status,lo(5),hi(5),local,total,rejections,empty
+ type(numeric_payload) :: part
+ call MPI_Init(ierr)
+ call MPI_Comm_rank(MPI_COMM_WORLD,rank,ierr)
+ call MPI_Comm_size(MPI_COMM_WORLD,n,ierr)
+ if(n/=16)error stop 'requires 16 ranks'
+ do tag=1,6
+  mode=(tag+1)/2
+  call layout(tag,mode,old,new)
+  if(rank<product(old))call exchange_file(tag,rank,old,part,lo,hi,.true.)
+  call MPI_Barrier(MPI_COMM_WORLD,ierr)
+  id=15-rank
+  local=0
+  if(id<product(new))then
+   call bounds(id,new,lo,hi)
+   local=product(hi-lo+1)
+  endif
+  call comm_summation(local,total,MPI_COMM_WORLD)
+  if(total/=product(dims))error stop 'coverage'
+  call comm_summation(merge(1,0,local==0),empty,MPI_COMM_WORLD)
+  if(empty/=n-product(new))error stop 'empty readers'
+  do fault=0,7
+   status=0
+   if(local>0)call trial(tag,mode,old,new,id,fault,status)
+   if((status/=0).neqv.(id==0.and.fault/=0))error stop 'failure source'
+   call checkpoint_collective_status(status)
+   call comm_summation(merge(1,0,status/=0),rejections,MPI_COMM_WORLD)
+   if(rejections/=merge(16,0,fault/=0))error stop 'agreement'
+   if(rank==0)print '(a,7(i0,1x))','PASS mode old new fault elements empty rejected ', &
+     mode,product(old),product(new),fault,total,empty,rejections
+  enddo
+ enddo
+ call packed_trials(rank)
+ call MPI_Finalize(ierr)
+end program

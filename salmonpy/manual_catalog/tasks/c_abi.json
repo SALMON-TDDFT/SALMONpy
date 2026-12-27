@@ -1,0 +1,47 @@
+{
+  "id": "c_abi",
+  "intent": "計算処理自作物質を公開C ABIで接続する",
+  "intent_i18n": {
+    "ja": "計算処理自作物質を公開C ABIで接続する",
+    "en": "Connect a solver custom material through the public C ABI preview"
+  },
+  "keywords": [
+    "C ABI",
+    "C++",
+    "Fortran",
+    "CMaterial",
+    "native plugin",
+    "ハンドル"
+  ],
+  "api": [
+    "salmonpy.c_material.CMaterial",
+    "salmonpy.c_material.CABIError"
+  ],
+  "inputs": "Trusted immutable ABI1 shared library, expected SHA256, plugin-defined configuration bytes, representative A waveform",
+  "outputs": "A common serial model with independent owned calculation state handles; not solver SALMON multi-context support",
+  "guide": "C_ABI.md",
+  "guides": {
+    "ja": "C_ABI.md",
+    "en": "C_ABI.en.md"
+  },
+  "examples": [
+    "from salmonpy.c_material import CMaterial\n# Provider supplies library_path, expected_sha256 and configuration_bytes.\n# with CMaterial(library_path, expected_sha256, configuration_bytes) as model:\n#     response = respond(model, drive)\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "scope": "CPU serial endpoint-A ABI1; compiled library is explicit; no MPI initialization/build on import; tested Apple Silicon C/C++/GNU Fortran"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "C_ABI.md",
+      "en": "C_ABI.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 270
+}

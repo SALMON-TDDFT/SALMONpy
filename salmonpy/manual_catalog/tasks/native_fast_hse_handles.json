@@ -1,0 +1,84 @@
+{
+  "id": "native_fast_hse_handles",
+  "intent": "外部C/C++呼び出し元プログラムから同じ物質モデルの複数HSE状態を独立に呼ぶ",
+  "intent_i18n": {
+    "ja": "外部C/C++から世代番号付きHSEハンドルで独立状態を呼ぶ",
+    "en": "Call independent same-model HSE contexts from C/C++ using generation-checked handles"
+  },
+  "keywords": [
+    "native",
+    "handle",
+    "handles",
+    "C",
+    "C++",
+    "ABI",
+    "generation",
+    "stale",
+    "multiple contexts",
+    "MPI",
+    "ハンドル",
+    "複数状態",
+    "世代番号",
+    "外部プログラム",
+    "sp_fast_hse_handle_protocol",
+    "sp_fast_hse_handle_init",
+    "sp_fast_hse_handle_new",
+    "sp_fast_hse_handle_step",
+    "sp_fast_hse_handle_info",
+    "sp_fast_hse_handle_history",
+    "sp_fast_hse_handle_transaction",
+    "sp_fast_hse_handle_checkpoint",
+    "sp_fast_hse_handle_label",
+    "sp_fast_hse_handle_close",
+    "sp_fast_hse_model_protocol",
+    "sp_fast_hse_model_new"
+  ],
+  "api": [],
+  "guide": "NATIVE_HANDLES.md",
+  "guides": {
+    "ja": "NATIVE_HANDLES.md",
+    "en": "NATIVE_HANDLES.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "inputs": "Explicit matching MPI managed by the calling program HSE library/header, immutable GS/RT model, communicator, dt/capacity and endpoint A/c",
+  "outputs": "Opaque int64 context tokens, charge-current density, Hartree total energy and independent numeric checkpoint/transaction state",
+  "examples": [],
+  "example_files": [
+    "examples/native_fast_hse_handles.c"
+  ],
+  "native_symbols": [
+    "sp_fast_hse_handle_protocol",
+    "sp_fast_hse_handle_init",
+    "sp_fast_hse_handle_new",
+    "sp_fast_hse_handle_step",
+    "sp_fast_hse_handle_info",
+    "sp_fast_hse_handle_history",
+    "sp_fast_hse_handle_transaction",
+    "sp_fast_hse_handle_checkpoint",
+    "sp_fast_hse_handle_label",
+    "sp_fast_hse_handle_close",
+    "sp_fast_hse_model_protocol",
+    "sp_fast_hse_model_new"
+  ],
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "Explicit matching CPU MPI managed by the calling program HSE library and C header; calling program initialized MPI; verified local GS/PP input; main thread; no automatic build/download"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "NATIVE_HANDLES.md",
+      "en": "NATIVE_HANDLES.en.md"
+    },
+    "notes": [
+      "All operations except protocol are collective, serial, main-thread, same attached communicator and working directory. Keep calling program communicator alive; close all handles before detach.",
+      "Create independent states from one immutable model; each new state starts from its original GS. Use the documented registry interface for different material inputs. Check the library capability for symmetry-model sharing.",
+      "create_state initializes a single lifetime per process; open_model is the multiple-state interface. Select the documented interface before initialization, and do not enter from concurrent threads.",
+      "A is Cartesian A/c in atomic units, j charge-current density in atomic units = minus SALMON matter current, energy Hartree, dt atomic time; Aold equals accepted endpoint.",
+      "Use HSE only; build explicitly. Check protocol1 and use the matching header; no compile on import or automatic fallback.",
+      "Direct checkpoints require matching binary, GS, input and MPI configuration, with saved-file authentication performed by the calling program. Use the archive interface for portable data."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 480
+}

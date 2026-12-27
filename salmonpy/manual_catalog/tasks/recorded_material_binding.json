@@ -1,0 +1,47 @@
+{
+  "id": "recorded_material_binding",
+  "intent": "SBEや自作Aモデルの記録からMPI bindingと点ID対応を生成する",
+  "intent_i18n": {
+    "ja": "設定済みAモデルのMPI接続",
+    "en": "Bind recorded SBE/custom endpoint-A models to MPI"
+  },
+  "keywords": [
+    "bind_recorded_material",
+    "response_identity",
+    "SBE MPI",
+    "recorded model"
+  ],
+  "api": [
+    "salmonpy.materials.bind_recorded_material",
+    "salmonpy.materials.response_identity"
+  ],
+  "inputs": "Recorded endpoint-A model, explicit key, integer-to-user point map, shared run ID",
+  "outputs": "MaterialBinding and validated point-run/1 metadata",
+  "guide": "RECORDED_MATERIALS.md",
+  "guides": {
+    "ja": "RECORDED_MATERIALS.md",
+    "en": "RECORDED_MATERIALS.en.md"
+  },
+  "sample_files": [
+    "examples/mpi_recorded_material.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "MPI/mpi4py for MPI execution; SBE wheel for SBE example",
+    "scope": "One rank per material group; no LD conversion or managed TDDFT bypass, no implicit import-time MPI/compile"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RECORDED_MATERIALS.md",
+      "en": "RECORDED_MATERIALS.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 370
+}

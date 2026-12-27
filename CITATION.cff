@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "Please cite SALMONpy and report the software version used. The accompanying manuscript is listed under references."
+type: software
+title: SALMONpy
+authors:
+  - family-names: Otobe
+    given-names: Tomohito
+version: "0.1.0a8"
+license: Apache-2.0
+references:
+  - type: unpublished
+    title: "SALMONpy: A modular platform for light-matter simulations and AI-assisted research"
+    authors:
+      - family-names: Otobe
+        given-names: Tomohito
+      - family-names: Tani
+        given-names: Mizuki
+      - family-names: Yamada
+        given-names: Shunsuke
+      - family-names: Iwasa
+        given-names: Takeshi

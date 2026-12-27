@@ -1,0 +1,88 @@
+{
+  "id": "molecular_hybrid_scf",
+  "intent": "分子B3LYPの基底状態とSCF保存・再開",
+  "keywords": [
+    "分子",
+    "B3LYP",
+    "VWN3",
+    "VWN5",
+    "molecule",
+    "isolated",
+    "SCF",
+    "restart",
+    "SOC B3LYP",
+    "PBE0",
+    "VV10",
+    "HYB_GGA_XC"
+  ],
+  "api": [
+    "salmonpy.dft.DFT.molecule",
+    "salmonpy.preparation.prepare_dft",
+    "salmonpy.native_gs.NativeGSBackend",
+    "salmonpy.native_gs.NativeGSState.save_scf",
+    "salmonpy.native_gs.NativeGSState.continue_scf"
+  ],
+  "inputs": "Cartesian positions_bohr, box_bohr, pseudopotentials, electrons, states, grid and SCFSettings; a matching build.json for execution",
+  "outputs": "Prepared inputs, retained SCF state, explicit checkpoint, residual history/plot and summary",
+  "guide": "DFT_CONFIG.md",
+  "examples": [
+    "from salmonpy.dft import DFT, Pseudopotential\nfrom salmonpy.preparation import prepare_dft\npseudo = Pseudopotential.from_file('H_rps.dat', atomic_number=1, local_channel=0)\nmodel = DFT.molecule([1, 1], [[0, 0, -.7], [0, 0, .7]], [12, 12, 12], [pseudo], electrons=2, states=2, grid=[24, 24, 24])\nprepare_dft(model, 'new-inputs', save_restart=False)  # preparation only\n"
+  ],
+  "sample_files": [
+    {
+      "path": "examples/molecular_scf.py",
+      "module": "salmonpy.examples.molecular_scf"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "分子B3LYPの基底状態とSCF保存・再開",
+    "en": "Molecular B3LYP ground state and SCF checkpoint/resume"
+  },
+  "advisory": {
+    "guides": {
+      "source": "DFT_CONFIG.md"
+    },
+    "notes": [
+      "Only scalar molecular hybrids are supported in this release. Molecular SOC hybrids are development-only.",
+      "Inspect preparatory LDA and final SCF residuals separately; a paused checkpoint is not convergence.",
+      "The C2H2 sample is a software execution/restart example, not a physical convergence guarantee.",
+      "Use --write-input to export conditions; preparation does not execute SCF. Execution requires explicit --run and --build.",
+      "The B3LYP restart example uses fixed-ion closed-shell scalar states on one full-grid MPI rank; fresh molecular SCF accepts orbital/spatial MPI up to the states and grid with molecular SCF protocol 2 (range-separated kernels: one rank). For the E-driven TDDFT and retained-GS transfer interfaces, consult the isolated_tddft task; their MPI scopes differ from SCF.",
+      "Molecular B3LYP/VWN SCF initial guesses: session.run(model, initial_guess=source_or_GSInitialGuess, steps=...) supports computed same-session GS or explicit arrays/provider on one MPI rank. New LDA preparation, mixing and exchange resources are independent; this is not exact SCF continuation. Molecular spatial reader bounds start at1-grid//2, bands/k at1; arrays use[k,band,z,y,x], kpoints[[0,0,0]], weights[1]. Current GS/2 archives are periodic and must not be relabelled molecular. See NATIVE_GS initial-guess section.",
+      "TB-mBJ is prohibited for isolated atoms and molecules in GS and TDDFT, with automatic or fixed cval. DFT.molecule rejects it at model construction; pre-submission SalmonExecutable.check_input/runtime check-input rejects isolated TB-mBJ namelists without launching a solver. Periodic support does not imply isolated support."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "guides": {
+    "ja": "DFT_CONFIG.md",
+    "en": "DFT_CONFIG.en.md"
+  },
+  "guide_section": {
+    "ja": "SOCと分子ハイブリッドを選ぶとき",
+    "en": "Selecting SOC and molecular hybrids"
+  },
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "Matching explicitly built molecular-SCF library; mpi4py for execution. Preparation and JSON export do not initialize MPI."
+  },
+  "workflow_components": [
+    "B3LYP",
+    "分子",
+    "molecular"
+  ],
+  "workflow_required": [
+    "B3LYP"
+  ],
+  "workflow_keywords": [
+    "SCF",
+    "基底",
+    "ground state",
+    "再開",
+    "resume"
+  ],
+  "order": 850
+}

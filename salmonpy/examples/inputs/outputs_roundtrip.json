@@ -1,0 +1,31 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "outputs_roundtrip",
+  "parameters": {
+    "material": {
+      "plasma_frequency": 0.5,
+      "strength": [
+        1.0
+      ],
+      "resonance": [
+        0.3
+      ],
+      "damping": [
+        0.01
+      ]
+    },
+    "time": {
+      "dt": 0.1,
+      "steps": 100
+    },
+    "field": {
+      "amplitude": 0.001,
+      "omega": 0.2,
+      "polarization": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

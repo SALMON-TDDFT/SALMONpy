@@ -1,0 +1,37 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "dipole_radiation",
+  "parameters": {
+    "time": {
+      "dt": 0.003,
+      "samples": 20
+    },
+    "dipole": {
+      "amplitude": 0.001,
+      "omega": 10.0,
+      "polarization": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mapping": {
+      "molecule_ids": [
+        "molecule-1"
+      ],
+      "point_ids": [
+        10,
+        20
+      ],
+      "weights": [
+        [
+          0.25
+        ],
+        [
+          0.75
+        ]
+      ]
+    },
+    "default_cell_volume": 8.0
+  }
+}

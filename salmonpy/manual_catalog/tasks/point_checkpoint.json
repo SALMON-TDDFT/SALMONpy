@@ -1,0 +1,62 @@
+{
+  "id": "point_checkpoint",
+  "intent": "点とrunのIDを照合してTDDFT履歴を保存・再開する",
+  "intent_i18n": {
+    "ja": "点ID付きTDDFT checkpoint",
+    "en": "Save and resume a TDDFT point with strict identity checks"
+  },
+  "keywords": [
+    "point checkpoint",
+    "restore_checkpoint",
+    "run_id restart",
+    "点 再開"
+  ],
+  "api": [
+    "salmonpy.point_runs.PointState",
+    "salmonpy.point_runs.PointState.restore_checkpoint"
+  ],
+  "inputs": "Managed TDDFT point state and new output directory; compatible model/runtime and exact IDs for resume",
+  "outputs": "point-checkpoint/1 envelope with existing TDDFT replay archive",
+  "guide": "POINT_CHECKPOINTS.md",
+  "guides": {
+    "ja": "POINT_CHECKPOINTS.md",
+    "en": "POINT_CHECKPOINTS.en.md"
+  },
+  "sample_files": [
+    "examples/point_tddft_restart.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "Explicit managed TDDFT runtime/initial data; no implicit download",
+    "scope": "Same run/point only, atomic existing replay; no LD/SBE/custom disk formats or whole MPI resume"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "POINT_CHECKPOINTS.md",
+      "en": "POINT_CHECKPOINTS.en.md"
+    },
+    "notes": [
+      "This PointState envelope deliberately replays managed TDDFT history; it is not a direct numerical checkpoint or a whole-MPI coupled bundle. Choose a separately documented direct backend entry if no elapsed propagation may be recomputed.",
+      "Outer run/point/material identity and manifest hash are checked before delegated replay. A metadata match alone is not replay completion; retain compatible local initial data and allow candidate-worker memory/history-dependent cost."
+    ]
+  },
+  "contracts": [
+    "salmonpy.point-checkpoint/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.point-checkpoint/1": [
+      {
+        "api": "salmonpy.point_runs.PointState.restore_checkpoint",
+        "checks": [
+          "salmonpy/_point_checkpoint.py:restore"
+        ],
+        "scope": "managed TDDFT replay envelope only; exact point identity/version and inner manifest hash before delegated restore, not direct or MPI-wide restart"
+      }
+    ]
+  },
+  "order": 390
+}

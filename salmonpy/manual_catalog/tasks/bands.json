@@ -1,0 +1,113 @@
+{
+  "id": "bands",
+  "intent": "初期状態からバンドを計算・保存・描画する",
+  "keywords": [
+    "band",
+    "bands",
+    "バンド",
+    "固有値",
+    "band structure",
+    "bands",
+    "automatic band path",
+    "バンド経路自動設定",
+    "高対称点",
+    "seekpath"
+  ],
+  "api": [
+    "salmonpy.bands.BandPath",
+    "salmonpy.bands.BandInitialState.from_salmon",
+    "salmonpy.bands.BandInitialState.run",
+    "salmonpy.bands.BandRun.plot",
+    "salmonpy.bands.BandStructure.from_salmon",
+    "salmonpy.bands.BandStructure.plot",
+    "salmonpy.bands.ExplicitKPoints",
+    "salmonpy.ase.automatic_bandpath",
+    "salmonpy.bands.BandRun.research_record_data"
+  ],
+  "inputs": "Calculation: original DFT input + self-contained GS bundle + audited executable + fractional BandPath + requested bands. Plot: band.dat + explicit reference_ev.",
+  "outputs": "BandRun; result/ NPZ and metadata; native/ input, log, raw output; band-run.json status; optional plot",
+  "guide": "BANDS.md",
+  "examples": [
+    "from salmonpy.bands import BandStructure\nb = BandStructure.from_salmon('band.dat')\nax = b.plot(reference_ev=0.0)  # 明示的に絶対エネルギーのまま表示\nax.figure.savefig('bands.png', dpi=160)\n",
+    "from salmonpy.bands import BandInitialState, BandPath\nfrom salmonpy.fdtd import SalmonExecutable\n\n# この環境の監査済み実行ファイルと記録済みSHA256を利用者が指定する。\nengine = SalmonExecutable(executable_path, validated_sha256)\npath = BandPath(\n    vertices=[[0, 0, 0], [.5, 0, 0], [.5, .5, 0], [.5, .5, .5], [0, 0, 0]],\n    intervals=[4, 4, 4, 4], labels=['Γ', 'X', 'M', 'R', 'Γ'],\n)\nwith BandInitialState.from_salmon('gs-bundle', 'gs.inp', executable=engine) as gs:\n    result = gs.run(path, 'new-band-run', bands=24,\n                    tolerance=1e-5, max_iterations=300, threads=2)\n# 任意の明示的なエネルギー基準。0.0なら絶対エネルギー表示。\nax = result.plot(reference_ev=0.0)\nax.figure.savefig('bands.png', dpi=160)\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct",
+    "native_calculation": "Requires SALMONPY_BANDS_V1 solver report. Single rank launcher; macOS arm64 PZ real-GS integration tested. Libxc-PZ/PBE accepted but not tested in this band-runner integration.",
+    "reading": "Existing band.dat: NumPy; no executable, Matplotlib, build or solver launch.",
+    "plotting": "Optional Matplotlib; explicit reference_ev in eV."
+  },
+  "parameter_lifetimes": {
+    "initial_state": [
+      "GS snapshot",
+      "executable identity"
+    ],
+    "path": [
+      "vertices",
+      "intervals",
+      "labels"
+    ],
+    "per_run": [
+      "new output directory",
+      "bands",
+      "tolerance_Ha",
+      "max_iterations cumulative across blocks",
+      "threads",
+      "timeout"
+    ],
+    "plot": [
+      "reference_ev",
+      "Axes styling"
+    ]
+  },
+  "sample_files": [
+    {
+      "path": "examples/bands_from_gs.py",
+      "module": "salmonpy.examples.bands_from_gs"
+    },
+    {
+      "path": "examples/plot_bands.py",
+      "module": "salmonpy.examples.plot_bands"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "初期状態からバンドを計算・保存・描画する",
+    "en": "Calculate and plot electronic bands"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "BANDS.md",
+      "en": "BANDS.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: bands_from_gs. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "For structure-based automatic lines use salmonpy.ase.automatic_bandpath or run_bands(path=None); optional ASE/f90nml/SeeK-path, original-cell coordinates and explicit manual override are documented in BANDS.md. This prepares a plotting path, not GS/RT integration k sampling.",
+      "Reading saved bands, plotting them and executing a new band calculation are separate operations. New execution requires a supported SALMON executable and matching saved GS; after any new SCF, save and show residual plots, then wait for human review before executing bands.",
+      "reference_ev is a display energy zero in eV, not a band index; saved eigenvalues remain Hartree. A path valence maximum is not a whole-Brillouin-zone VBM or metallic Fermi level. A symmetry-line plot alone does not certify a global indirect gap.",
+      "The explicit example path is for eight-atom cubic Si, not primitive FCC Si or arbitrary structures. Propose a cell-appropriate manual/automatic path for human review; plotting paths are not GS/RT integration meshes."
+    ],
+    "unit_reference": "salmonpy.units/1"
+  },
+  "contracts": [
+    "salmonpy.band-run/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.band-run/1": [
+      {
+        "api": "salmonpy.bands.BandRun.research_record_data",
+        "checks": [
+          "salmonpy/bands.py:BandRun.research_record_data"
+        ],
+        "scope": "completed saved-report/output-archive agreement and available raw input hash; unchanged Hartree export, optional evidence references; not full input completeness, raw-band rederivation, energy-reference choice or physical convergence"
+      }
+    ]
+  },
+  "guides": {
+    "ja": "BANDS.md",
+    "en": "BANDS.en.md"
+  },
+  "order": 20
+}

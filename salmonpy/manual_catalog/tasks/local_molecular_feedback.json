@@ -1,0 +1,91 @@
+{
+  "id": "local_molecular_feedback",
+  "keywords": [
+    "局所格子 分子 戻り場",
+    "構造からの戻り場",
+    "Tip C2H2",
+    "local molecular feedback",
+    "molecular radiation demo",
+    "分子放射 動画",
+    "FDTD6 TDDFT2",
+    "8ランク",
+    "eight rank molecular feedback"
+  ],
+  "intent": "局所格子のLD Tipと分子TDDFTを逐次接続し、構造からの戻り場と分子由来の放射を計算・表示する。",
+  "intent_i18n": {
+    "ja": "局所格子のLD Tipと分子の応答・戻り場・放射を計算する。",
+    "en": "Run and visualize a local-grid LD tip coupled to molecular TDDFT with structure-mediated feedback."
+  },
+  "api": [
+    "salmonpy.fdtd.FDTDState.dipole_current",
+    "salmonpy.fdtd.MPIFDTDState.dipole_current"
+  ],
+  "examples": [],
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "inputs": "External molecular-feedback input JSON and referenced material/geometry/molecule/render JSON; runtime JSON with matching library/checksum/build records, existing molecular GS and threads per rank; allocated CPUs.",
+  "outputs": "molecule-free and combined E/H planes, molecular dipoles/electron number/density changes, molecule-induced radiation, synchronized figures and movies",
+  "external_input_source": "packaged-examples",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution_requires": "source sample and external JSON inputs; matching FDTD library/SHA256, molecular MPI library build record, existing molecular GS, mpi4py using the same MPI; allocated ranks/threads from JSON",
+    "requires_full_salmon": true,
+    "requires_matplotlib": true,
+    "optional_execution_requires": [
+      "FFmpeg and analysis library record for movies"
+    ]
+  },
+  "workflow_components": [
+    "molecular",
+    "feedback"
+  ],
+  "workflow_required": [
+    "feedback"
+  ],
+  "workflow_keywords": [
+    "local",
+    "radiation",
+    "demo"
+  ],
+  "sample_files": [
+    "tools/demo_local_molecular_feedback_mpi.py",
+    "tools/molecular_demo_input.py",
+    "tools/demo_assets/molecular-c2h2.json",
+    "tools/demo_assets/molecular-feedback-drude.json",
+    "tools/demo_assets/molecular-feedback-gold-800nm.json",
+    "tools/demo_assets/molecular-geometry-tip.json",
+    "tools/demo_assets/molecular-materials-drude.json",
+    "tools/demo_assets/molecular-materials-gold.json",
+    "tools/demo_assets/molecular-render.json",
+    "tools/demo_assets/molecular-runtime.example.json"
+  ],
+  "guide_section": {
+    "ja": "入力ファイルを用意する",
+    "en": "Prepare external inputs"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "Edit tools/demo_assets/molecular-feedback-gold-800nm.json or molecular-feedback-drude.json and referenced JSON files. No Python edits or duplicate physics CLI parameters. Paths resolve relative to the referring JSON.",
+      "prepare OUTPUT --input INPUT.json --runtime RUNTIME.json writes inputs only; no MPI launch or time propagation. Reprepare changed physics into a new output directory. Never start propagation on a management node implicitly.",
+      "illuminate, feedback, radiate OUTPUT --runtime RUNTIME.json run sequentially on allocated compute resources. Example field_grid=[3,2,1], molecular_decomposition=[1,2,1,1,1], threads_per_rank=1 uses eight ranks. MPI launch size must match sum of group products. No nested launcher or child solver.",
+      "render OUTPUT --runtime RUNTIME.json optionally accepts --render-input RENDER.json for colors, dimensions, camera, fps and quality without rerunning physics.",
+      "electron_dt/field_dt must be integer q. Electronic endpoint n corresponds to optical update q+q*n. E uses the integer step; H is centered from adjacent half steps. Explicit prediction, no within-interval iteration.",
+      "feedback=true subtracts the full direct vacuum molecular E/H self field while retaining Hartree and structure-mediated return. feedback=false drives electrons using molecule-free fields only. Outgoing source is electric-dipole; no full microscopic-current, vacuum radiation-reaction or spontaneous-emission claim.",
+      "Select materials, geometry, axes, polarization, position, spacings, boundaries, sampling and decomposition in JSON. Existing GS must match the molecular input/assets/coordinates; no implicit GS calculation, download or compile.",
+      "A 20-step connection check may precede pulse arrival. Use full pulse and separate convergence studies before physical interpretation. difference radiation is not an independent verification; field-square differences are not Poynting flux.",
+      "execution_mode is checked or performance; use checked conditions before performance. retry_step normally null. Existing result directories are not overwritten.",
+      "Feedback direct resume supports execution-only --field-grid and --molecular-grid overrides. Tested field6+molecule2 -> field2+molecule1 at step40 of80, all25 arrays matching a three-rank continuous control within rtol2e-10/atol2e-12; no elapsed propagation replay. Keep prepared physics and libraries fixed; not arbitrary repartition validation."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 780
+}

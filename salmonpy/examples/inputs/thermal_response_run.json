@@ -1,0 +1,19 @@
+{
+  "input_directory": "REPLACE_WITH_PREPARED_THERMAL_BATCH",
+  "manifest_sha256": "REPLACE_WITH_RECORDED_MANIFEST_SHA256",
+  "executable": {
+    "path": "REPLACE_WITH_AUDITED_SALMON",
+    "sha256": "REPLACE_WITH_BINARY_SHA256"
+  },
+  "threads": 4,
+  "scf_timeout": 3600,
+  "response_timeout": 600,
+  "existing_gs": {},
+  "item_ids": null,
+  "stage": "all",
+  "response_axes": [
+    "x",
+    "y",
+    "z"
+  ]
+}

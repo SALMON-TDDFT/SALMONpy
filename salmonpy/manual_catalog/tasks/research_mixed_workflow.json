@@ -1,0 +1,84 @@
+{
+  "id": "research_mixed_workflow",
+  "intent": "混在計算研究手順：数値条件を提案し、人間が段階ごとに確認する。",
+  "intent_i18n": {
+    "ja": "混在計算研究手順：提案・確認・計算・比較図での判断。",
+    "en": "mixed materials research workflow: propose parameters, obtain human confirmation, compute and review figures."
+  },
+  "keywords": [
+    "混在計算研究手順",
+    "mixed materials research workflow",
+    "混在計算の研究手順",
+    "2-A research workflow",
+    "external electronic solver workflow",
+    "外部電子ソルバー結合研究手順"
+  ],
+  "api": [],
+  "inputs": "Research question, material/geometry, existing data, resource budget and human stage decisions",
+  "outputs": "A stage-specific parameter proposal, reviewed inputs, planned comparison figures and existing-route execution after confirmation",
+  "guide": "RESEARCH_WORKFLOWS.md",
+  "guides": {
+    "ja": "RESEARCH_WORKFLOWS.md",
+    "en": "RESEARCH_WORKFLOWS.en.md"
+  },
+  "guide_section": {
+    "ja": "4. LD主体・一部電子計算の混在",
+    "en": "4. LD-dominant mixed electronic calculations"
+  },
+  "examples": [],
+  "sample_files": [
+    {
+      "path": "examples/mpi_coupled_tddft.py",
+      "module": "salmonpy.examples.mpi_coupled_tddft"
+    },
+    {
+      "path": "examples/mpi_multiscale_tddft.py",
+      "module": "salmonpy.examples.mpi_multiscale_tddft"
+    },
+    {
+      "path": "examples/mpi_mixed_native.py",
+      "module": "salmonpy.examples.mpi_mixed_native"
+    },
+    {
+      "path": "examples/mixed_layers.json"
+    },
+    {
+      "path": "examples/mixed_hse_layers.json"
+    },
+    {
+      "path": "examples/inputs/mpi_mixed_native.json"
+    },
+    {
+      "path": "examples/external_solver_sample.py",
+      "module": "salmonpy.examples.external_solver_sample"
+    }
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "Read-only workflow discovery; obtain calculation requirements from the linked specialist tasks."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RESEARCH_WORKFLOWS.md",
+      "en": "RESEARCH_WORKFLOWS.en.md"
+    },
+    "related_tasks": [
+      "mixed_fdtd_sample",
+      "native_coupled",
+      "checkpoint_compatibility",
+      "memory_advice"
+    ],
+    "notes": [
+      "Research-agent procedure only; no solver-enforced approval token or execution lock. Present concrete parameters, units, rationale, comparisons, outputs/figures, resource/cost basis and stopping point; obtain human confirmation before each important stage. Reuse confirmation only within its unchanged explicit scope.",
+      "Every newly computed/changed GS stops after saving and showing residual plots even if converged or downstream work was originally requested. The human chooses reuse, continuation or termination; do not automatically launch TDDFT/bands.",
+      "Parameter/physical acceptance is the user decision. Plan-only input audits never authorize or start calculation. Consult related_tasks for supported APIs and actual sample execution behavior.",
+      "Approval of a parameter series never overrides the post-SCF pause: save/report each newly computed GS, wait for the human, then start the next calculation. Plan execution boundaries accordingly; do not use an automatic GS batch or GS-to-response helper to bypass review."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "external_input_source": "packaged-examples",
+  "order": 900
+}

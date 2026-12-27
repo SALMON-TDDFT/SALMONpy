@@ -1,0 +1,136 @@
+{
+  "id": "checkpoint_compatibility",
+  "intent": "共通入口から保存／復元の対応可否・互換性を検査して実行する",
+  "intent_i18n": {
+    "ja": "共通入口から保存／復元の対応可否・互換性を検査して実行する",
+    "en": "Check and execute calculation implementation-owned checkpoint save/restore through a common API"
+  },
+  "keywords": [
+    "保存",
+    "再開",
+    "互換性",
+    "自作バックエンド",
+    "checkpoint",
+    "compatibility",
+    "custom backend",
+    "restore admission",
+    "checkpointing",
+    "checkpoint execution",
+    "保存実行",
+    "復元実行",
+    "backend owned format",
+    "atomic restore",
+    "保護付き復元",
+    "復元失敗",
+    "元の状態維持",
+    "stage_restore",
+    "mixed protected restore",
+    "混在保護復元",
+    "retry",
+    "再試行",
+    "wall time",
+    "stop after seconds",
+    "periodic checkpoint",
+    "定期保存",
+    "経過時間",
+    "保存して終了"
+  ],
+  "api": [
+    "salmonpy.checkpointing.CheckpointCapability",
+    "salmonpy.checkpointing.check_checkpoint_compatibility",
+    "salmonpy.checkpointing.CheckpointTarget",
+    "salmonpy.checkpointing.execute_checkpoint",
+    "salmonpy.checkpointing.CheckpointState",
+    "salmonpy.checkpointing.restore_checkpoint",
+    "salmonpy.checkpointing.AtomicRestoreError",
+    "salmonpy.checkpointing.CheckpointSchedule",
+    "salmonpy.checkpointing.save_checkpoint_bundle",
+    "salmonpy.checkpointing.read_checkpoint_bundle",
+    "salmonpy.coupled.FieldSubcycledStepper.save_checkpoint",
+    "salmonpy.coupled.FieldSubcycledStepper.restore_checkpoint"
+  ],
+  "inputs": "Explicit versioned format, save/restore modes, actual decomposition, optional model/input/runtime identity, calling program rank/point groups, saved metadata and optional required-file names. For CheckpointSchedule: optional positive interval_steps, interval_seconds, stop_after_seconds, initial_step, and caller-owned comm; after_step takes the completed step number and a save_all_states(step) callback.",
+  "outputs": "Detached compatibility JSON; execute_checkpoint additionally invokes explicit calculation implementation callbacks and returns process-local field/state results. InputError before callbacks; RuntimeFailure on collective callback failure. CheckpointSchedule.after_step returns True only after successful save-and-stop, False for no save or a successful periodic save; save failure raises RuntimeFailure on all participating ranks.",
+  "guide": "CHECKPOINTING.md",
+  "guides": {
+    "ja": "CHECKPOINTING.md",
+    "en": "CHECKPOINTING.en.md"
+  },
+  "examples": [
+    "from salmonpy.checkpointing import CheckpointCapability, check_checkpoint_compatibility\ngroups = [{\"name\":\"user\", \"ranks\":[0], \"point_ids\":[\"film\"]}]\ncap = CheckpointCapability(\"user-json/1\", (\"save\",\"restore\"), (1,), identity=\"fixed-model-digest\")\nsaved = check_checkpoint_compatibility(None, groups, states={\"film\":cap})\ncheck_checkpoint_compatibility(None, groups, states={\"film\":cap}, operation=\"restore\", saved=saved)",
+    "from salmonpy.checkpointing import CheckpointCapability, CheckpointTarget, execute_checkpoint\n\ngroups = [{\"name\": \"user\", \"ranks\": [0], \"point_ids\": [\"film\"]}]\ncap = CheckpointCapability(\"user-memory/1\", (\"save\", \"restore\"), (1,), identity=\"model-v1\")\nstate = {\"value\": 17}\nsaved_run = execute_checkpoint(\n    None, groups, operation=\"save\",\n    states={\"film\": CheckpointTarget(cap, save=lambda: dict(state))})\npayload = saved_run[\"states\"][\"film\"]\ncandidate = {}\nexecute_checkpoint(\n    None, groups, operation=\"restore\", saved=saved_run[\"compatibility\"],\n    states={\"film\": CheckpointTarget(cap, restore=lambda: candidate.update(payload))})\nassert candidate == state and candidate is not state\n",
+    "from salmonpy.checkpointing import (CheckpointCapability, CheckpointTarget,\n                                   CheckpointState, restore_checkpoint)\n\ngroups = [{\"name\": \"user\", \"ranks\": [0], \"point_ids\": [\"film\"]}]\ncap = CheckpointCapability(\"user-memory/1\", (\"save\", \"restore\"), (1,), identity=\"model-v1\")\nfrom salmonpy.checkpointing import check_checkpoint_compatibility\nsaved = check_checkpoint_compatibility(None, groups, states={\"film\": cap})\noriginal = {\"step\": 5}\nlive = CheckpointState(states={\"film\": original})\nrun = restore_checkpoint(\n    None, groups, live=live, saved=saved,\n    states={\"film\": CheckpointTarget(cap, stage_restore=lambda: {\"step\": 17})})\nassert live.states[\"film\"][\"step\"] == 17\nassert run[\"previous\"][\"states\"][\"film\"] is original\nassert original == {\"step\": 5}\n",
+    "# Standalone host-control example with a user-owned JSON state, not a solver calculation.\nimport json\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom salmonpy.checkpointing import CheckpointSchedule\n\nwith TemporaryDirectory() as directory:\n    state = {\"step\": 0}\n    def save_all_states(step):\n        path = Path(directory) / f\"checkpoint-{step:08d}.json\"\n        with path.open(\"x\") as stream:\n            json.dump(state, stream)\n    schedule = CheckpointSchedule(interval_steps=2, stop_after_seconds=3300)\n    for step in range(1, 5):\n        state[\"step\"] = step\n        if schedule.after_step(step, save_all_states):\n            break\n    assert schedule.last_saved_step == state[\"step\"]\n    saved = json.loads((Path(directory) / f\"checkpoint-{state['step']:08d}.json\").read_text())\n    assert saved == state\n"
+  ],
+  "sample_files": [
+    "examples/custom_checkpoint.py",
+    "examples/mpi_mixed_native.py",
+    "examples/mixed_hse_models.py",
+    "examples/molecular_feedback.py"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "No external solver for metadata/serial sample. MPI calls require a live caller-owned communicator and matching MPI managed by the calling program. No implicit import/build/init/download."
+  },
+  "guide_section": {
+    "ja": "保存したいものから選ぶ",
+    "en": "Start from what you want to save"
+  },
+  "multirate_index": "For supported built-in subcycled field/matter states, use FieldSubcycledStepper.save_checkpoint/restore_checkpoint for one-call direct persistence. For a custom host that already saved its backend files separately, save_checkpoint_bundle seals all rank-owned files with export_history; read_checkpoint_bundle verifies hashes/rank/steps and returns local history without loading physical states. Same layout/shared files; initial file selection remains caller responsibility. Pin manifest_sha256 to verify the index itself.",
+  "advisory": {
+    "guides": {
+      "ja": "CHECKPOINTING.md",
+      "en": "CHECKPOINTING.en.md"
+    },
+    "notes": [
+      "Metadata admission performs no I/O. execute_checkpoint calls only the explicitly bound zero-argument callbacks after collective admission. Hosts authenticate payloads/check fresh lifetime and own completion markers. Opaque callback results remain local and calculation implementation-owned.",
+      "All communicator ranks must enter with the same operation/saved metadata; unvalidated per-rank mapping inputs and local_error permit collective rejection. Rank numbers are relative to the supplied communicator.",
+      "The common checkpoint admission API requires the same exact topology. This does not prohibit separately documented backend-specific repartition: joint multirate checkpoints use the COUPLED guide; molecular demo execution-grid overrides use SAMPLE_NEAR_FIELD_MOLECULE. Do not pass those options to the common API. An empty optional identity does not establish model/input/runtime equivalence. Custom identity must pin actual implementation and fixed inputs.",
+      "The common API checks declared topology, format and identity. Each backend owns payload I/O and any explicitly supported redistribution. Use the currently documented format; no old-format conversion is provided.",
+      "Callbacks must raise ordinary exceptions to signal failure. Later synchronized slots stop on RuntimeFailure; completed mutations are not rolled back. Collective calculation implementations must complete their group protocol before raising; no Fortran STOP/process-crash recovery.",
+      "CheckpointTarget is a binding, not a payload format. Use closures/partial to bind paths, or return local in-memory tokens. Return dict keys are compatibility, field and states; state result keys are string point IDs.",
+      "Protected restore requires CheckpointState and isolated stage_restore factories. All candidates stage before one local bundle publication after global agreement. Factories must never mutate/share original mutable resources; None/live/reused candidate identities are rejected.",
+      "Protected restore requires isolated candidates and explicit publication for solver states. Ordinary mpi_mixed_native --direct-resume stages all coupled states before publication. Unsupported backends are rejected before loading. For explicitly requested non-atomic custom LOAD operations use execute_checkpoint(operation=\"restore\", atomic=False); it does not preserve original states on failure. No automatic fallback is performed.",
+      "On handled stage failure AtomicRestoreError.original_preserved is true; cleanup_errors separately reports discarded-candidate failures. discard_restore is invoked with candidate or None on all relevant subgroup ranks and must complete group collectives. Fatal process/MPI failure or isolation-violating calculation implementations are outside the contract.",
+      "CheckpointSchedule is disabled by default. Clock starts at construction. Call after_step on every rank at the same completed step; rank0 decides using its monotonic clock. Callers must break on True and close resources. Reserve time for one whole step, checkpoint I/O and cleanup.",
+      "Timed direct saves in mpi_mixed_native resume with --direct-resume, not --resume. mixed_hse_models uses --resume for its direct bundles; molecular_feedback is the function feedback_steps (checkpoint/resume arguments, no command-line options). Use identical inputs, capacity, runtime and supported MPI layout; choose a new output directory. If the run finishes before the deadline, no timed final save occurs.",
+      "Before starting SOC TDDFT from a retained GS, remove any SCF auxiliary spin field with state.set_scf_spin_field([0., 0., 0.]), continue SCF at zero field, and review convergence, residuals and magnetization changes. gs.tddft_model rejects a nonzero auxiliary field; zeroing the field alone is not convergence.",
+      "For general user backends, bind your own format and callbacks with CheckpointCapability/CheckpointTarget; protected restoration keeps live states in CheckpointState and takes independent candidate factories through CheckpointTarget(stage_restore=...) into restore_checkpoint. The existing direct-state marker is not a public archive schema or a generic plugin ABI.",
+      "required_files/available_files are a names-only declaration inventory: common admission does not read the filesystem, check existence/permissions or authenticate hashes. Selected backend loaders own payload decoding and verification. Passing metadata admission does not restore numerical state.",
+      "PointState point-checkpoint/1 wraps managed TDDFT replay and recomputes accepted history; do not call it direct restart. MolecularFeedback, MolecularFeedbackStepper/feedback_steps and the local-grid molecular demo have different bundles and layout-change rules. Choose the matching restart-entry table in CHECKPOINTING before binding callbacks."
+    ]
+  },
+  "contracts": [
+    "salmonpy.field-substeps-history/1",
+    "salmonpy.coupled-checkpoint-index/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.field-substeps-history/1": [
+      {
+        "api": "salmonpy.checkpointing.save_checkpoint_bundle",
+        "checks": [
+          "salmonpy/checkpointing.py:_bundle_history"
+        ],
+        "scope": "scheduler history admission before sealing an index; payload selection remains the caller responsibility"
+      },
+      {
+        "api": "salmonpy.checkpointing.read_checkpoint_bundle",
+        "checks": [
+          "salmonpy/checkpointing.py:_bundle_history"
+        ],
+        "scope": "scheduler history structure; not an independent physical-state restart"
+      }
+    ],
+    "salmonpy.coupled-checkpoint-index/1": [
+      {
+        "api": "salmonpy.checkpointing.read_checkpoint_bundle",
+        "checks": [
+          "salmonpy/checkpointing.py:read_checkpoint_bundle"
+        ],
+        "scope": "index/history/payload integrity without loading backend states"
+      }
+    ]
+  },
+  "order": 430
+}

@@ -1,0 +1,118 @@
+{
+  "id": "shared_fast_hse",
+  "intent": "同じ物質から独立したハイブリッド汎関数（HSE06／PBE0）計算を複数作り、保存・再開する",
+  "intent_i18n": {
+    "ja": "同じ物質から独立したハイブリッド汎関数（HSE06／PBE0）計算を複数作り、保存・再開する",
+    "en": "Create independent fast hybrid-functional (HSE06/PBE0) calculations for the same material and save/restart them"
+  },
+  "keywords": [
+    "HSE",
+    "shared",
+    "model",
+    "open_model",
+    "new_state",
+    "multiple states",
+    "MPI",
+    "共有モデル",
+    "独立状態",
+    "複数状態",
+    "保存",
+    "復元",
+    "lease",
+    "points_per_group",
+    "shared_model",
+    "混在",
+    "LD",
+    "SBE",
+    "PBE",
+    "FDTD",
+    "aggregate restart",
+    "symmetry",
+    "reduced k",
+    "縮約k点",
+    "対称性",
+    "shared_symmetry_protocol",
+    "MPI resource",
+    "retirement",
+    "context_mpi_protocol",
+    "communicator",
+    "資源解放",
+    "directory scope2",
+    "no host chdir",
+    "TDDFT作業場所分離",
+    "同じ物質を複数点で計算",
+    "異なる物質のHSE",
+    "波形ごとに独立した計算",
+    "orbital MPI",
+    "軌道並列",
+    "decomposition",
+    "ordinary ACE",
+    "学習ACE 空間並列",
+    "learned ACE spatial MPI",
+    "学習ACE 空間分割変更 再開",
+    "learned ACE spatial repartition restart",
+    "学習ACE 軌道 空間 混合並列",
+    "learned ACE orbital spatial mixed MPI",
+    "学習ACE 混合分割変更 再開",
+    "learned ACE mixed repartition restart",
+    "hybrid",
+    "PBE0",
+    "ハイブリッド"
+  ],
+  "api": [
+    "salmonpy.fast_hse_mpi.NativeFastHSEBackend.open_model",
+    "salmonpy.fast_hse_mpi.NativeFastHSEModel.new_state",
+    "salmonpy.layers.assemble_native_layers",
+    "salmonpy.material_response.ResponseSession",
+    "salmonpy.fast_hse_mpi.NativeFastHSEBackend.open_registry"
+  ],
+  "guide": "SHARED_HSE.md",
+  "guides": {
+    "ja": "SHARED_HSE.md",
+    "en": "SHARED_HSE.en.md"
+  },
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution_requires": "Matching explicit MPI managed by the calling program HSE runtime with handle protocol1 and model protocol1; caller initializes MPI; verified local full-k GS/PP inputs; shared work directory; main thread; shared reduced-k requires shared_symmetry_protocol1 and explicit allow_symmetry=True"
+  },
+  "external_input_source": "salmon-inputs",
+  "inputs": "Prepared FastHSEMaterialProvider initial state, default dt, caller context, per-state point ID/dt/capacity and A/c; optional explicit (k, orbital, x, y, z) decomposition",
+  "outputs": "One verified model work copy and MPI lease; independent state A/j/energy/clock/output streams; direct restoration without propagation replay",
+  "examples": [
+    "from salmonpy.fast_hse import FastHSEMaterialProvider\nfrom salmonpy.fast_hse_mpi import NativeFastHSEBackend\n\ninitial = FastHSEMaterialProvider(gs_directory, max_steps=100).prepare(context)\nmodel = NativeFastHSEBackend(build_json, work_root).open_model(initial, .001, context)\nstates = []\ntry:\n    with model:\n        a = model.new_state('point-a')\n        states.append(a)\n        b = model.new_state('point-b', dt=.002, capacity=100)\n        states.append(b)\n        ja = a.step([0., 0., 1e-4])\n        jb = b.step([1e-4, 0., 0.])\n        # Use a distinct shared filename for each MPI rank.\n        a.checkpoint(rank_checkpoint_path, False)\n        restored = model.new_state('point-a')\n        states.append(restored)\n        restored.checkpoint(rank_checkpoint_path, True)\n        j_next = restored.step([0., 0., 2e-4])\nfinally:\n    for state in reversed(states):\n        state.close()\n    model.close()\n"
+  ],
+  "example_files": [
+    "examples/shared_fast_hse.py",
+    "examples/mpi_mixed_native.py",
+    "examples/mixed_shared_hse_layers.json",
+    "examples/mixed_shared_tddft_hse_layers.json"
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "SHARED_HSE.md",
+      "en": "SHARED_HSE.en.md"
+    },
+    "notes": [
+      "open_model shares one immutable material/cell/k/symmetry model among independent states on the same MPI subgroup (any size for default k ownership within the k points; an explicit decomposition uses the product of its counts). Same-symmetry reduced-k sharing requires explicit allow_symmetry=True and shared_symmetry_protocol1. Different input/symmetry models use the separate explicit open_registry route with sp_fast_hse_registry_protocol()==1; each registered model owns its inputs and states, under the same subgroup/main-thread collective order. This does not permit concurrent threaded entry or automatic MPI rank reassignment. Explicit changed-layout combined restart follows the supported ordinary/learned ownership routes below; registries are not admitted.",
+      "open_model prepares/copies/attaches; first new_state initializes the solver model. Later states start from original GS, not the excitation of a sibling. No hidden numerical template or per-state GS directory copy.",
+      "model.close prevents creation but preserves live state leases until the last state.close. Always close states in finally; GC performs no MPI cleanup. Empty open model can allocate fresh states after all previous states close.",
+      "dt/capacity are per-state settings fixed at creation; Aold equals accepted endpoint. A is Cartesian A/c atomic units, j charge-current density atomic units = minus SALMON matter current, energy Hartree.",
+      "checkpoint save/load is direct, with fresh compatible target state and authenticated same binary/GS/input/partition. calling program preserves point IDs and config. New text logs have new labels; numeric checkpoint does not merge historical logs.",
+      "Use existing protected-step factory for explicit live shared HSE states; journals cover only owner streams. Known recoverable failures preserve that state; unknown MPI/process/initialization failures do not establish a general retry guarantee. With context_mpi_protocol1 initialization children retire at owner close; unscoped/model children remain until detach.",
+      "Memory/CPU/convergence advice remains warning-only; do not silently change inputs or compile/download on import.",
+      "Normal MPI sessions opt in with shared_model=True and points_per_group={material_id:N}. Preserve every point and ID; ranks_per_point is group width. Optional open_group(initial,dt,context) returns a session-owned new_state(point_id)/close factory, or None for create_state fallback. Multi-binary aggregate checkpoints use solver-direct/4 with per-point filenames; same topology required. Default one-point plans unchanged.",
+      "Normal shared reduced-k example adds --hse-symmetry --hse-reference-bundle FULL_GS and passes the reduced HSE bundle. Keep actual-field little-group checks; incompatible A is rejected without changing the accepted state. Density tables rebuild synchronously; only context_mpi_protocol1 retires initialization children; unscoped/model children still live until detach.",
+      "Symmetry must preserve actual local FDTD A at every step, not only the incident polarization. Supplied LD/SBE/two-reduced-HSE fixture verified128 steps/split63; longer256-step test rejects after145. Non-symmetric PBE mixtures may reject earlier. Keep refusal; use explicitly prepared full-k input, not projection, threshold relaxation or silent shortening.",
+      "New explicitly built context_mpi_protocol1 tags rt_open initialization child communicators by unique owner; state.close releases its children after request/XC/FFT cleanup. Registry slots reused with nonreused owner tags. sp_fast_hse_mpi_resources reports tracked live children/slots only, not process memory or arbitrary MPI resources. calling program parent and sibling states stay live. Different-input ownership, unscoped groups and initialization/MPI/allocation failure recovery remain separate.",
+      "For ordinary mixed-layer placement of different HSE inputs, explicitly select registry_model=True and model_groups. Keep the HSE group size, calculation library, work root and symmetry permission compatible. Standard TDDFT and HSE use separate solver groups; no implicit registry selection or input conversion. See SHARED_HSE.md / SHARED_HSE.en.md.",
+      "Hybrid functionals: HSE06, PBE0 and screened PBE0 (pbe0 with pbe0_rsh_file) share one exact-exchange/ACE implementation and the fast_hse/HSE API names. Differences: HSE06 allows hse_taylor4, hse_taylor4_full and hse_ptcn, factor off/learned for orbital/spatial MPI, Gamma-only packed-ACE orbital routes and reduced-k symmetry; PBE0 uses Taylor4, factor off, and screened PBE0 factor learned with the matching RSH record. PBE0 needs the functional-matching GS and data_for_restart/hybrid_gs.bin (never an HSE06 GS) and the PBE0 response/parallel protocols. See the functional table in SHARED_HSE.",
+      "Orbital/spatial MPI: explicit decomposition=(1,N_ob,NX,NY,NZ) selects orbital, spatial x/y/z or orbital×spatial ownership for any functional above; group size is the product, counts are limited only by states and grid, and layouts beyond the old one/two-rank range need protocol 2. Keep k ownership one, full k mesh, fixed occupations, scalar fixed-ion states, hse_taylor4, axis-aligned cell, CPU exchange and pair screening off. Capabilities are checked before work copies/attachment; other groups are never widened; symmetry, heterogeneous registry, k×spatial and direct full exchange are separate routes; bundle symlinks are rejected. Same-layout combined save/restore uses repartition=False; changed layouts need repartition=True on both save and restore with receivers prepared from the identical original GS bundle, physics, library, dt/ratio, learning settings and total capacity (not the remaining count). Values transfer by spatial rows and orbital columns without interpolation, SCF, elapsed propagation or retraining; replicated densities must agree and are not summed twice. Failed candidate/read restore preserves state/output for retry; propagation-error recovery is not guaranteed. execution_mode=performance is chosen for the electronic state and kept across save/restore. Full-grid/full-orbital exact-refresh scratch remains: no peak-memory or speed guarantee.",
+      "Hybrid orbital/spatial validation records (software comparisons, FDTD checked): HSE06 orbital one/two ranks with ordinary/learned ACE and orbital 1↔2 restart; HSE06 spatial x/y/z two-rank splits with 1↔2 and x→y/z restart (12 cases per mode); HSE06 orbital×spatial one/two/four ranks with four-rank x→y/z (27 cases per mode); PBE0/off and screened-PBE0/learned with two nonuniform CP field ranks covering 1↔orbital2, 1↔spatial2, x→y/z and 1↔mixed4 (54 Mac/Python3.14 installed-wheel cases, including the normal FastHSEMaterialProvider → NativeFastHSEBackend(shared_model=True) → ResponseSession path). Checkpoints at update 47/188 resume only the remaining 17/68 updates; candidate/read failures after 37 accepted updates preserve state and permit retry; checked/performance exchange/learning payloads are byte-identical. Larger layouts are accepted but not yet compared; physical convergence and memory/speed are not established."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 490
+}

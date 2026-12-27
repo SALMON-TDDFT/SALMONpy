@@ -1,0 +1,98 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "convergence_plan",
+  "parameters": {
+    "cell_angstrom": [
+      [
+        5.43,
+        0,
+        0
+      ],
+      [
+        0,
+        5.43,
+        0
+      ],
+      [
+        0,
+        0,
+        5.43
+      ]
+    ],
+    "material_id": "example-only",
+    "radii": {
+      "example": {
+        "radius_angstrom": 1.2,
+        "definition": "illustrative explicit cutoff; replace with actual PP channel",
+        "pp_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "metadata": {
+      "illustrative_only": true,
+      "xc": "pz",
+      "kpoints": [
+        2,
+        2,
+        2
+      ]
+    },
+    "impulse": [
+      0.0001,
+      0.0,
+      0.0
+    ],
+    "grid_scan": {
+      "refinement": "count-increment",
+      "refine_axes": [
+        true,
+        true,
+        true
+      ],
+      "multiples": [
+        2,
+        2,
+        2
+      ],
+      "lower_spacing": 0.1
+    },
+    "k_scan": {
+      "kmeshes": [
+        [
+          2,
+          2,
+          2
+        ],
+        [
+          4,
+          4,
+          4
+        ],
+        [
+          6,
+          6,
+          6
+        ]
+      ],
+      "directions": [
+        true,
+        true,
+        true
+      ],
+      "single_k_axes": [
+        false,
+        false,
+        false
+      ],
+      "fixed_settings": {
+        "grid": [
+          16,
+          16,
+          16
+        ],
+        "dt_au": 0.02,
+        "xc": "pz",
+        "pp_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    }
+  }
+}

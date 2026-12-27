@@ -1,0 +1,8 @@
+{
+  "batch_directory": "saved-results",
+  "manifest_sha256": null,
+  "item_ids": null,
+  "title": "Independent TDDFT responses",
+  "dpi": 150,
+  "observable": "current"
+}

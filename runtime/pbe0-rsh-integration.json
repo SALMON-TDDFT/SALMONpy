@@ -1,0 +1,128 @@
+{
+  "schema": "salmonpy.source-integration/1",
+  "upstream_commit": "6759afc602b76f05587d8e9f5f4927d06f791524",
+  "upstream_branch": "kli-sic-static",
+  "scope": "Selective RSH parameter reader, owned exchange kernel/configuration, semilocal terms and scalar dense-k RT owners; preserve SALMONpy MPI, stability and recovery changes.",
+  "upstream_files": {
+    "src/xc/rsh_parameters.f90": "fdae7916fd69e3df459a67819c7275c068e6097d36707095898f3a2506541847",
+    "src/xc/exx_functional.f90": "265fd8efbffd0b968a72a00486c229bc0846f83c5ed01a5d3618670c02e43223",
+    "src/xc/exx_gs_metadata.f90": "1217693adcf1b4a0416cd5483168dbd83f1e306dc24dd6ed488aaa3a3d59752d",
+    "src/xc/exx_k_exchange.f90": "ceff7882a07715460a3b0c0e4fb911a1508c64ecdc0b8d5806b3b7acea6a57c9",
+    "src/xc/exx_native.f90": "a5b6c801b45932f6f5603e72056951631acb3f44f600b99a27d9aec349b71d8c",
+    "src/xc/hybrid_semilocal.f90": "1d25e236ecd8b8da742f437ae4b332da71b676cdea762c570cde5c1fe5860d56",
+    "src/xc/salmon_xc.f90": "0311ab0adc5b9bb2dc7f43dec94a114c95b69ecb53cf65aacfe6360522ae0eaf",
+    "src/io/inputoutput.f90": "85b0eb7ae371175bd57605e02e061b883b5259358c124cf65fcde012c5fff930",
+    "src/io/salmon_global.f90": "85dac040845548ee5c950e97e184f5889ee1d846a69dfc26c85d6a152935c0b0"
+  },
+  "pending": [
+    "Self-contained separate-process TDDFT restart; orbital/spatial SCF repartition and initial-guess transfer",
+    "Computed-W generation (hsex modules)",
+    "User-guide integration at SALMON-DOCS 58a1aac"
+  ],
+  "gs_connection": {
+    "python_entry": "NativeGSBackend session.run",
+    "protocol": "sp_gs_pbe0_protocol/1",
+    "scope": "scalar full multi-k, k-only MPI, no temperature broadening",
+    "synthetic_exchange_cases": 56,
+    "live_library_query_passed": true,
+    "real_SCF_comparison": {
+      "passed": true,
+      "ranks": [
+        1,
+        2
+      ],
+      "library": "OpenBLAS with GNU Fortran",
+      "independent_max_errors": 0.0,
+      "memory_restore_bit_exact": true,
+      "restore_SCF_iterations": 0,
+      "restore_initializations": 0,
+      "scope": "unconverged four-iteration software comparison within each MPI decomposition; no physical convergence claim",
+      "GS_arrays_saved": false,
+      "record": "evidence-d48fdc86a112c6cb4331"
+    },
+    "validation_tool": "tools/test_pbe0_gs.py",
+    "disk_restart_and_TDDFT": "not connected",
+    "wheel_suite": {
+      "tests": 789,
+      "skipped": 45,
+      "passed": true
+    }
+  },
+  "tddft_connection": {
+    "entry": "NativeGSState.tddft_model",
+    "protocol": "sp_fast_hse_pbe0_protocol/1",
+    "checkpoint_format": "salmonpy.fast-hse-kmpi-native/3",
+    "scope": "retained GS seed; scalar full-k, k-only MPI, Taylor4; same model and decomposition for direct restore",
+    "real_test_ranks": [
+      1,
+      2
+    ],
+    "independent_current_and_energy_max_error": 0.0,
+    "restored_current_byte_exact": true,
+    "restored_energy_equal": true,
+    "replayed_steps": 0,
+    "different_RSH_parameters_rejected": true,
+    "native_exchange_cases": 72,
+    "wheel_suite": {
+      "passed": true,
+      "tests": 790,
+      "skipped": 45
+    }
+  },
+  "scf_disk_connection": {
+    "implemented": true,
+    "scope": "same physical model; same-layout or explicit k-only MPI redistribution",
+    "real_validation": {
+      "passed": true,
+      "ranks": [
+        1,
+        2
+      ],
+      "separate_process": true,
+      "restored_iteration": 2,
+      "final_iteration": 4,
+      "SCF_iterations_before_restart_continuation": 0,
+      "arrays_bit_exact": true,
+      "energy_and_residual_equal": true,
+      "wrong_RSH_parameters_rejected": true,
+      "scope": "unconverged four-iteration software comparison, not physical convergence"
+    },
+    "validation_tool": "tools/test_pbe0_gs.py --scf-disk",
+    "repartition_and_initial_guess": "k-only MPI redistribution supported with protocol3; initial-guess transfer not connected",
+    "record": "evidence-aa93b50754174c18ef99",
+    "wheel_suite": {
+      "passed": true,
+      "tests": 791,
+      "skipped": 45
+    }
+  },
+  "scf_k_repartition": {
+    "protocol": 3,
+    "implemented": true,
+    "scope": "scalar full-k, k-only MPI, unchanged physical inputs/runtime; explicit repartition=True",
+    "real_Si_checks": [
+      "1->2",
+      "2->1"
+    ],
+    "restored_iteration": 2,
+    "final_iteration": 4,
+    "SCF_iterations_during_load": 0,
+    "rtol": 2e-10,
+    "atol": 2e-12,
+    "maximum_errors": {
+      "density": 5.551115123125783e-17,
+      "orbitals": 1.6782945342419286e-16,
+      "eigenvalues": 4.440892098500626e-16,
+      "energy_hartree": 1.7763568394002505e-15,
+      "residual": 1.1102230246251565e-16
+    },
+    "same_layout_byte_exact_preserved": true,
+    "wheel_suite": {
+      "passed": true,
+      "tests": 792,
+      "skipped": 45
+    },
+    "record": "evidence-f421852f5485fa42cf73",
+    "changed_RSH_asset_rejected_preserving_state": true
+  }
+}

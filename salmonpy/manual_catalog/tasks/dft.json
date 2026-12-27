@@ -1,0 +1,113 @@
+{
+  "id": "dft",
+  "intent": "ASE構造または配列から収束済みGSを作りバンドやTDDFTへ再利用する",
+  "keywords": [
+    "DFT",
+    "GS",
+    "基底状態",
+    "SCF",
+    "全エネルギー",
+    "初期状態作成",
+    "ground state",
+    "energy",
+    "save_restart",
+    "restart_saved",
+    "エネルギーだけ",
+    "力だけ",
+    "scalar-only GS",
+    "tbmbj",
+    "cval",
+    "dft_tbmbj",
+    "PBE0",
+    "RSH",
+    "pbe0_rsh_file",
+    "RSHParameters",
+    "SOC PBE0",
+    "HYB_GGA_XC",
+    "CAM-B3LYP",
+    "Yukawa"
+  ],
+  "api": [
+    "salmonpy.dft.Pseudopotential.from_file",
+    "salmonpy.dft.SCFSettings",
+    "salmonpy.dft.DFT",
+    "salmonpy.dft.DFT.run",
+    "salmonpy.ase.dft_from_atoms",
+    "salmonpy.dft.GroundStateResult.open",
+    "salmonpy.dft.GroundStateResult.band_initial_state",
+    "salmonpy.dft.GroundStateResult.tddft_initial_state",
+    "salmonpy.dft.RSHParameters.from_file",
+    "salmonpy.preparation.prepare_dft"
+  ],
+  "inputs": "Geometry, scalar pseudopotentials, explicit even valence electron count, states, real grid, k mesh, XC, audited executable and new directory",
+  "outputs": "GroundStateResult with explicit convergence/restart_saved flags, energy in Hartree, optional solver restart and requested force report; Terminal SCF nonconvergence retains data and raises SCFReviewRequired for residual-history review; intentional paused step budgets remain valid. Never automatically set allow_unconverged=True.",
+  "guide": "DFT.md",
+  "examples": [
+    "from ase.build import bulk\nfrom salmonpy.ase import dft_from_atoms\nfrom salmonpy.dft import Pseudopotential, SCFSettings\nfrom salmonpy.fdtd import SalmonExecutable\n\natoms = bulk('Si', 'diamond', a=5.43, cubic=True)\npseudo = Pseudopotential.from_file('Si_rps.dat', atomic_number=14, local_channel=2)\nmodel = dft_from_atoms(\n    atoms, pseudopotentials=[pseudo], electrons=32, states=32,\n    grid=(16, 16, 16), kmesh=(2, 2, 2), xc='pz',\n)\nengine = SalmonExecutable(executable_path, validated_sha256)\ngs = model.run(engine, 'new-gs',\n               scf=SCFSettings(max_iterations=300, tolerance=1e-9), threads=2)\nprint(gs.energy_hartree, gs.iterations)\n",
+    "from salmonpy.dft import GroundStateResult\nfrom salmonpy.bands import BandPath\n\ngs = GroundStateResult.open('new-gs')\nwith gs.band_initial_state(executable=engine) as initial:\n    result = initial.run(\n        BandPath([[0, 0, 0], [.5, 0, 0]], [10], ['Γ', 'X']),\n        'new-bands', bands=24,\n    )\n\nwith gs.tddft_initial_state(executable=engine, max_steps=1000) as initial:\n    with initial.new_state(dt=0.02) as state:\n        j = state.step([1e-4, 0., 0.])  # 新しい端点のA/c、原子単位\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "module_boundary": "salmonpy.dft has no ASE dependency; salmonpy.ase converts Atoms only",
+    "runtime": "Separate audited SALMON with SALMONPY_GS_V1 report; matching checkpoint-compatible executables for later consumers",
+    "validated": "macOS arm64 PZ Si end-to-end; other platforms and XC not verified in this workflow"
+  },
+  "parameter_lifetimes": {
+    "model": [
+      "geometry",
+      "pseudopotential bytes",
+      "electrons",
+      "states",
+      "grid",
+      "kmesh",
+      "xc"
+    ],
+    "per_run": [
+      "SCF settings",
+      "executable",
+      "new output directory",
+      "threads",
+      "timeout",
+      "save_restart (default True)"
+    ]
+  },
+  "sample_files": [
+    {
+      "path": "examples/dft_si.py",
+      "module": "salmonpy.examples.dft_si"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "ASE構造または配列から収束済みGSを作りバンドやTDDFTへ再利用する",
+    "en": "Calculate a ground state and forces"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "DFT.md",
+      "en": "DFT.en.md"
+    },
+    "notes": [
+      "For periodic SOC PBE0 or eligible Libxc hybrid GGAs, use a fresh CPU NativeGSBackend SCF, fully relativistic UPFs, states=electrons, integer occupations, a full multi-k mesh and k-only MPI. Nonorthogonal right-handed cells require GS protocol 2. Check DFT_CONFIG for functional eligibility. Do not infer propagation or checkpoint support.",
+      "Fixed ions, 3D periodic, unpolarized, one rank",
+      "Batch PZ/Libxc-PZ/Libxc-PBE; Libxc requires compatible build. HSE06 DFT descriptors use the separate retained_native_gs fast-compute entry, not batch DFT.run.",
+      "No implicit pseudopotential download or valence/XC inference",
+      "Check physical convergence separately",
+      "ASE Calculator and solver forces are in the separate ase_calculator task; no stress.",
+      "save_restart=False skips GS restart arrays; energy/forces remain readable. Band/TDDFT/warm-start/archive consumers require saved restart. If suppression is ignored, warn and record actual output; do not fail a completed calculation.",
+      "ASE dft_from_atoms can prepare SOC DFT inputs with spin_orbit=True, fully relativistic NC-UPFs for every element, spinor state counts (default twice the electron count), and explicit electronic_temperature_k. This does not imply SOC Calculator forces, SOC bands or SOC tddft_from_atoms. Use a supporting retained-GS calculation interface for actual SOC SCF.",
+      "DFT and ASE conversion do not implicitly download potentials. Explicit acquisition is available separately through salmonpy.pseudopotentials before calculation; see PSEUDOPOTENTIALS.md / PSEUDOPOTENTIALS.en.md.",
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: dft_si. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "PBE0/RSH: DFT(xc=\"pbe0\", rsh_parameters=RSHParameters.from_file(...)) prepares immutable assets. NativeGSBackend session.run requires an explicitly PBE0-capable library (sp_gs_pbe0_protocol=1), scalar full multi-k mesh, k-only MPI and no temperature broadening. No reduced-k/orbital/spatial route or initial-guess transfer in this entry. PBE0/RSH SCF save_scf/restart supports the same decomposition or explicit k-only rank redistribution with repartition=True (PBE0 repartition protocol3), with authenticated inputs, including a separate process without fresh SCF iterations. Retained GS -> PBE0/RSH TDDFT and direct electronic checkpoint restore are available on the explicitly PBE0-capable library; see DFT_CONFIG.md. The TDDFT checkpoint alone is not a self-contained separate-process restart. DFT.run batch execution is unsupported. Verified by short unconverged Si SCF/TDDFT software comparisons; physical convergence is not established. Same-live-owner SCF snapshot/restore includes mixing/exchange state with no SCF initialization or iterations during restore.",
+      "After every newly computed or changed GS, even if converged or part of an approved series, save the GS/output and residual history, show the residual plot and stop. The user decides on downstream use or further SCF. Wait for human review before starting the next calculation; series approval does not waive this pause. Do not automatically change mixing, enable allow_unconverged, repeat SCF or start TDDFT/bands. Reuse the saved result after the decision. This is research-agent guidance, not a solver-enforced approval lock.",
+      "TB-mBJ is prohibited for isolated atoms and molecules in GS and TDDFT, with automatic or fixed cval. DFT.molecule rejects it at model construction; pre-submission SalmonExecutable.check_input/runtime check-input rejects isolated TB-mBJ namelists without launching a solver. Periodic support does not imply isolated support."
+    ],
+    "unit_reference": "salmonpy.units/1"
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "guides": {
+    "ja": "DFT.md",
+    "en": "DFT.en.md"
+  },
+  "order": 120
+}

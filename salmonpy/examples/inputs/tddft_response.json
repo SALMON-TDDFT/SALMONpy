@@ -1,0 +1,22 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "tddft_response",
+  "parameters": {
+    "time": {
+      "dt": 0.02,
+      "steps": 20
+    },
+    "amplitudes": [
+      0.001,
+      0.002
+    ],
+    "pulse": {
+      "omega": 0.2,
+      "duration": 0.4
+    },
+    "cli": {
+      "threads": 1,
+      "execution_mode": "performance"
+    }
+  }
+}

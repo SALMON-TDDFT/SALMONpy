@@ -1,0 +1,268 @@
+module harness
+ use mpi
+ use ieee_arithmetic
+ use action_transport,only:exchange,share
+ use action_policy
+ use packed_action_tree_prototype
+ use packed_action_mask_prototype
+ implicit none
+ type s_exx_ace
+  integer::grid_rows,metric_order,metric_comm
+  real(8)::dv=1
+  logical::metric_distributed=.false.
+  integer,allocatable::offset(:),row(:),metric_rows(:),metric_cols(:)
+  complex(8),allocatable::values(:),metric_factor(:,:)
+ end type
+ interface salmon_all_finite
+  module procedure finite_real_1d,finite_real_2d,finite_real_3d
+ end interface
+ interface comm_bcast
+  module procedure send_count,send_panel
+ end interface
+ type(row_mask)::mask
+ integer::epoch,route,votes,deliveries
+ logical::checked,inject_skew=.false.,timed=.false.,force_dense=.false.
+contains
+ subroutine send_count(x,c,o)
+  integer::x,c,o,ierr
+  call MPI_Bcast(x,1,MPI_INTEGER,o,c,ierr)
+ end subroutine
+ subroutine send_panel(x,c,o)
+  complex(8)::x(:,:)
+  integer::c,o,ierr
+  call MPI_Bcast(x,size(x),MPI_DOUBLE_COMPLEX,o,c,ierr)
+ end subroutine
+ subroutine comm_get_groupinfo(c,r,p)
+  integer::c,r,p,ierr
+  call MPI_Comm_rank(c,r,ierr)
+  call MPI_Comm_size(c,p,ierr)
+ end subroutine
+ subroutine comm_get_max(x,c)
+  integer::x,c,ierr
+  call MPI_Allreduce(MPI_IN_PLACE,x,1,MPI_INTEGER,MPI_MAX,c,ierr)
+ end subroutine
+ subroutine orbital_check(x,r,o)
+  integer::x,r,o
+  votes=votes+1
+  call comm_get_max(x,r)
+  call comm_get_max(x,o)
+ end subroutine
+ logical function comm_hse_local(x,label)
+  integer::x,ierr
+  character(*)::label
+  comm_hse_local=.not.checked
+  if(x/=0.and..not.checked)call MPI_Abort(MPI_COMM_WORLD,71,ierr)
+ end function
+ subroutine comm_summation(x,y,n,c,dest)
+  integer::n,c,ierr
+  integer,optional::dest
+  complex(8)::x(:),y(:)
+  if(present(dest))then
+   call MPI_Reduce(x,y,n,MPI_DOUBLE_COMPLEX,MPI_SUM,dest,c,ierr)
+  else
+   call MPI_Allreduce(x,y,n,MPI_DOUBLE_COMPLEX,MPI_SUM,c,ierr)
+  endif
+ end subroutine
+ ! Synthetic identity metric only. Reject unintended distributed metric paths.
+ subroutine zgemv(op,m,n,alpha,a,lda,x,inc,beta,y,incy)
+  character(*)::op
+  integer::m,n,lda,inc,incy
+  complex(8)::alpha,a(:,:),x(:),beta,y(:)
+  y=x
+ end subroutine
+ logical function metric_pair_supported(p,n)
+  integer::p,n
+  metric_pair_supported=.false.
+  error stop 72
+ end function
+ subroutine distributed_metric_apply(a,x,y,z,w)
+  type(s_exx_ace)::a
+  complex(8)::x(:),y(:),z(:),w(:)
+  error stop 73
+ end subroutine
+ subroutine distributed_metric_apply_pair(a,x,y,z)
+  type(s_exx_ace)::a
+  complex(8)::x(:),y(:),z(:)
+  error stop 74
+ end subroutine
+! INSERT ROUTINES
+end module
+
+program synthetic_loop
+ use harness
+ implicit none
+ integer,parameter::g=8192,n=16,tests(6)=[1,410,819,820,2048,8192]
+ type(s_exx_ace)::ace
+ integer::rank,p,nt,nf,u,j,k,l,first,s,ierr,mode,step,refvotes,local,expected,err,allerr
+ integer::counts(0:15),factors(0:15),run,trial,slot,path,ways,case_id
+ real(8)::started,elapsed,slow
+ character(16)::arg
+ complex(8),allocatable::t(:,:,:),ref(:,:,:),out(:,:,:)
+ call MPI_Init(ierr)
+ call comm_get_groupinfo(MPI_COMM_WORLD,rank,p)
+ if(p/=16)call MPI_Abort(MPI_COMM_WORLD,75,ierr)
+ run=0
+ if(command_argument_count()>0)then
+  call get_command_argument(1,arg)
+  read(arg,*)run
+  if(run<1.or.run>3)call MPI_Abort(MPI_COMM_WORLD,85,ierr)
+ endif
+ counts=2;counts(:3)=[0,3,1,4]
+ factors=1;factors(:1)=[0,2]
+ nf=factors(rank)
+ ace%grid_rows=g
+ allocate(ace%metric_factor(n,n))
+ ace%metric_factor=0
+ do j=1,n
+  ace%metric_factor(j,j)=1
+ enddo
+ do case_id=1,size(tests)
+  epoch=case_id
+  if(run==2)epoch=size(tests)+1-case_id
+  if(run==3)epoch=1+mod(case_id-1+size(tests)/2,size(tests))
+  u=tests(epoch)
+  local=merge(u,max(1,u/4),rank==1)
+  allocate(ace%offset(nf+1),ace%row(local*nf),ace%values(local*nf))
+  do j=1,nf
+   ace%offset(j)=1+(j-1)*local
+   do k=1,local
+    l=(j-1)*local+k
+    ace%row(l)=1+(k-1)*g/u
+    ace%values(l)=cmplx((-1)**rank*(rank+j),mod(k,3)-1,8)/16d0
+   enddo
+  enddo
+  ace%offset(nf+1)=1+local*nf
+  call MPI_Barrier(MPI_COMM_WORLD,ierr)
+  started=MPI_Wtime()
+  call mask%prepare(g,n,p,epoch,1,ace%row,s)
+  if(s/=0)call MPI_Abort(MPI_COMM_WORLD,76,ierr)
+  call mask%share(share,s)
+  if(s/=0.or.mask%width(g,n,p,epoch,1)/=u)call MPI_Abort(MPI_COMM_WORLD,77,ierr)
+  elapsed=MPI_Wtime()-started
+  call MPI_Reduce(elapsed,slow,1,MPI_DOUBLE_PRECISION,MPI_MAX,0,MPI_COMM_WORLD,ierr)
+  if(rank==0)print *, 'setup',u,slow
+  do step=1,2
+   counts=2;counts(:3)=[0,3,1,4]
+   counts=cshift(counts,step)
+   nt=counts(rank);first=sum(counts(:rank-1))
+   allocate(t(g,nt,1),ref(g,nt,1),out(g,nt,1))
+   do j=1,nt
+    do k=1,g
+     t(k,j,1)=cmplx(first+j,mod(k,5)-2,8)/32d0
+    enddo
+   enddo
+   do mode=0,1
+    checked=mode==1
+    votes=0
+    call reference_apply(ace,t,ref,MPI_COMM_SELF,MPI_COMM_WORLD,s)
+    if(s/=0)call MPI_Abort(MPI_COMM_WORLD,78,ierr)
+    refvotes=votes;votes=0;deliveries=0;route=-1
+    call packed_ace_apply(ace,t,out,MPI_COMM_SELF,MPI_COMM_WORLD,s)
+    if(s/=0.or.votes/=refvotes)call MPI_Abort(MPI_COMM_WORLD,79,ierr)
+    expected=merge(1,merge(5,4,u<=819),checked)
+    if(route/=expected.or.deliveries/=merge(0,sum((counts+1)/2),checked))call MPI_Abort(MPI_COMM_WORLD,80,ierr)
+    err=0
+    do j=1,nt
+     do k=1,g
+      if(any(transfer(out(k,j,1),[0_8])/=transfer(ref(k,j,1),[0_8])))err=err+1
+     enddo
+    enddo
+    call MPI_Allreduce(err,allerr,1,MPI_INTEGER,MPI_SUM,MPI_COMM_WORLD,ierr)
+    if(rank==0)print *, 'compare',u,step,mode,route,deliveries,votes,allerr
+    if(allerr/=0)call MPI_Abort(MPI_COMM_WORLD,81,ierr)
+    if(run==0)cycle
+    ! The untimed calls above checked the route on all ranks. The inputs,
+    ! mask and layout remain unchanged throughout each timed block.
+    ways=merge(3,2,.not.checked.and.expected==masked_pair)
+    timed=.true.
+    do trial=0,12
+     do slot=1,ways
+      path=mod(slot+trial+run-2,ways)
+      force_dense=path==2
+      votes=0;deliveries=0;route=-1
+      call MPI_Barrier(MPI_COMM_WORLD,ierr)
+      started=MPI_Wtime()
+      if(path==0)then
+       call reference_apply(ace,t,out,MPI_COMM_SELF,MPI_COMM_WORLD,s)
+      else
+       call packed_ace_apply(ace,t,out,MPI_COMM_SELF,MPI_COMM_WORLD,s)
+      endif
+      elapsed=MPI_Wtime()-started
+      call MPI_Reduce(elapsed,slow,1,MPI_DOUBLE_PRECISION,MPI_MAX,0,MPI_COMM_WORLD,ierr)
+      if(s/=0.or.votes/=refvotes)call MPI_Abort(MPI_COMM_WORLD,86,ierr)
+      if(path/=0.and.route/=merge(fixed_pair,expected,force_dense))call MPI_Abort(MPI_COMM_WORLD,87,ierr)
+      if(deliveries/=merge(0,sum((counts+1)/2),checked.or.path==0))call MPI_Abort(MPI_COMM_WORLD,88,ierr)
+      err=0
+      do j=1,nt
+       do k=1,g
+        if(any(transfer(out(k,j,1),[0_8])/=transfer(ref(k,j,1),[0_8])))err=err+1
+       enddo
+      enddo
+      call MPI_Allreduce(err,allerr,1,MPI_INTEGER,MPI_SUM,MPI_COMM_WORLD,ierr)
+      if(allerr/=0)call MPI_Abort(MPI_COMM_WORLD,89,ierr)
+      if(rank==0.and.trial>0)print *, 'seconds',u,step,mode,trial,path,slow,allerr
+     enddo
+    enddo
+    timed=.false.;force_dense=.false.
+   enddo
+   if(epoch==3)then
+    do mode=0,1
+     checked=mode==1;inject_skew=.not.checked
+     if(checked.and.rank==4)t(1,1,1)=ieee_value(0d0,ieee_quiet_nan)
+     deliveries=0;votes=0;route=-1
+     call packed_ace_apply(ace,t,out,MPI_COMM_SELF,MPI_COMM_WORLD,s)
+     err=merge(1,0,s/=0.and.deliveries==0.and.all(out==0))
+     call MPI_Allreduce(err,allerr,1,MPI_INTEGER,MPI_SUM,MPI_COMM_WORLD,ierr)
+     if(allerr/=p)call MPI_Abort(MPI_COMM_WORLD,84,ierr)
+     if(rank==0)print *, 'rejected',step,mode,allerr
+     inject_skew=.false.
+    enddo
+   endif
+   deallocate(t,ref,out)
+  enddo
+  deallocate(ace%offset,ace%row,ace%values)
+ enddo
+ call MPI_Finalize(ierr)
+end program
+! INSERT BLOCK
+    used=mask%width(ng,n,np,epoch,1)
+    route=select_action(ng,used,checked)
+    if(inject_skew.and.rank==4)route=fixed_pair
+    ! Test-only agreement guard before the first route-dependent operation.
+    if(force_dense.and..not.checked)route=fixed_pair
+    if(.not.timed)then
+    block
+      integer :: choices(2,16),mine(2)
+      mine=[route,used]
+      call MPI_Allgather(mine,2,MPI_INTEGER,choices,2,MPI_INTEGER,comm_o,ierr)
+      if(any(choices(1,:)/=route).or.any(choices(2,:)/=used).or.route==0)return
+    end block
+    endif
+    if(route==fixed_pair)used=ng
+    if(route/=baseline.and.batch==2.and.any(target_counts>=2))then
+      call reserve_tail(max(0,2*used-ng),n,tail,bad,.false.)
+      if(bad/=0)call MPI_Abort(comm_o,82,abort_err)
+    endif
+! INSERT BLOCK
+          if(route/=baseline)then
+            panel(:,result_lane)=partial_action
+            if(result_lane<width)cycle
+            deliveries=deliveries+1
+            flat(1:ng*batch)=>panel
+            if(route==masked_pair)call mask%compact(flat,width)
+            if(width==2)then
+              call deliver_action(rank,np,owner,flat(:2*used),partial_action,exchange,bad,overlap,overlap_r,coeff,rotated,tail)
+            else
+              call deliver_action(rank,np,owner,flat(:used),partial_action(:used),exchange,bad)
+            endif
+            if(bad/=0)call MPI_Abort(comm_o,83,abort_err)
+            if(rank==owner)then
+              if(width==1)flat(:used)=partial_action(:used)
+              if(route==masked_pair)then
+                call mask%expand(flat(:width*used),action(:,i-width+1:i,1))
+              else
+                action(:,i-width+1:i,1)=panel(:,:width)
+              endif
+            endif
+            cycle
+          endif

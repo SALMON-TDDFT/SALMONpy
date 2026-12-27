@@ -1,0 +1,53 @@
+{
+ "material": "au-johnson-1972",
+ "template": "D+3CP free phase",
+ "weighting": "im_rel",
+ "fit_band_eV": [
+  1.5099768412296328,
+  5.980906822641831
+ ],
+ "units": "atomic_gaussian",
+ "epsilon_infinity": 0.0010000000000000022,
+ "terms_au": [
+  {
+   "a": 0.10380273927968514,
+   "resonance": 0.0,
+   "damping": 0.004603572081983204,
+   "b": 0.0
+  },
+  {
+   "a": 0.003948524160955088,
+   "resonance": 0.09822956222648502,
+   "damping": 0.022074328794028444,
+   "b": 0.029700673199108196
+  },
+  {
+   "a": 0.047404194271317195,
+   "resonance": 0.10473014420082566,
+   "damping": 0.12855244314990152,
+   "b": 1.0414420700259455
+  },
+  {
+   "a": -0.020109154753380615,
+   "resonance": 0.18974017613294997,
+   "damping": 0.0817025342950098,
+   "b": -0.0656801272248218
+  }
+ ],
+ "metrics": {
+  "relative_rms_error": 0.02960913833113019,
+  "pointwise_weighted_max": 0.07651311944549982,
+  "im_rel_max": 0.06948776457123,
+  "im_rel_rms": 0.035404097709407556,
+  "n_rel_max": 0.07570477690357813,
+  "k_rel_max": 0.043981651692248214,
+  "min_im_eps_wide_1e-6_200au": 0.005027312776790218,
+  "narrowest_damping_eV": 0.6006730869352425,
+  "passive_verified": true
+ },
+ "provenance": {
+  "file": "evidence-07432b4028372e75eaa1",
+  "sha256": "0eb8bee108e0afe1682a709c2b01a90799c1bd6afb71344214527723514c2193",
+  "note": "measured points are read from the in-repo catalog (load_material); this file holds only reference coefficients and metrics"
+ }
+}

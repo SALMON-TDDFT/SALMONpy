@@ -1,0 +1,103 @@
+{
+  "id": "public_api",
+  "intent": "公開API・版・例外・互換性を確認する",
+  "intent_i18n": {
+    "ja": "公開API・版・例外・互換性を確認する",
+    "en": "Inspect public APIs, version, exceptions and compatibility"
+  },
+  "keywords": [
+    "public API",
+    "version",
+    "exception",
+    "公開API",
+    "版",
+    "例外",
+    "互換性",
+    "PZ fixture",
+    "native_host",
+    "host ABI",
+    "build.json",
+    "unit_contract",
+    "units",
+    "Hartree",
+    "bohr",
+    "単位",
+    "換算",
+    "task discovery",
+    "タスク検索",
+    "選択した詳細"
+  ],
+  "api": [
+    "salmonpy.api.PUBLIC_API",
+    "salmonpy.errors.SalmonpyError",
+    "salmonpy.api.native_contract",
+    "salmonpy.doctor.probe_native_protocols",
+    "salmonpy.api.unit_contract",
+    "salmonpy.manual.search",
+    "salmonpy.manual.task_details"
+  ],
+  "inputs": "Existing lightweight model/state with fixed dt; known memory budget",
+  "outputs": "Public contracts or an opaque immutable in-memory state token; no persistent restart",
+  "guide": "API.md",
+  "guides": {
+    "ja": "API.md",
+    "en": "API.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "LD/SBE steps require explicitly prepared calculation routines; field numerical updates also use the matching bundled Fortran library (not an additional full SALMON executable)",
+    "scope": "Same-process exact-version, same-model fixed-dt snapshots; no TDDFT/EH/MPI checkpoint or adaptive dt"
+  },
+  "native_contract_policy": {
+    "purpose": "Declared built-in interface/ownership/current-sign contract; not a live capability probe.",
+    "example": "native_contract('fast_hse', route='shared')",
+    "guarantees": "No library/MPI loading, compilation, execution, warnings or added calculation restrictions. Independent returned dictionaries.",
+    "unknown": "Custom component/route returns known=false and status=unverified; the user-written calculation code owns its contract.",
+    "stability": "solver C ABI remains experimental; runtime_verified is always false; use actual runtime/checkpoint queries separately."
+  },
+  "native_protocol_probe": {
+    "explicit_only": "Separate optional diagnostic for a trusted audited build record. Not part of static check_job.",
+    "behavior": "Check library SHA256, load in isolated child, call known zero-argument protocol queries. No solver state, MPI initialization/attachment, build or calculation requested. Loader constructors can run: never probe untrusted code.",
+    "unknown": "Custom/unknown route stays unverified without record access/loading; missing/newer protocols do not impose execution restrictions.",
+    "scope": "protocol_match is selected versions only; runtime_ready remains unverified. No full ABI/physics/checkpoint compatibility certificate."
+  },
+  "guide_section": {
+    "ja": "公開範囲",
+    "en": "Public boundary"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "API.md",
+      "en": "API.en.md"
+    },
+    "notes": [
+      "Use the published API inventory and version to select supported functions. Catch SalmonpyError subclasses to distinguish input, numerical and runtime failures. Importing the package does not build, download or initialize MPI."
+    ],
+    "unit_reference": "salmonpy.units/1"
+  },
+  "contracts": [
+    "salmonpy.manual/3"
+  ],
+  "contract_bindings": {
+    "salmonpy.manual/3": [
+      {
+        "api": "salmonpy.manual.search",
+        "checks": [
+          "salmonpy/manual.py:_validate_catalog"
+        ],
+        "scope": "catalog references to reviewed contracts and labelled advisory guidance"
+      },
+      {
+        "api": "salmonpy.manual.task_details",
+        "checks": [
+          "salmonpy/manual.py:_validate_catalog"
+        ],
+        "scope": "catalog references to reviewed contracts and labelled advisory guidance"
+      }
+    ]
+  },
+  "order": 240
+}

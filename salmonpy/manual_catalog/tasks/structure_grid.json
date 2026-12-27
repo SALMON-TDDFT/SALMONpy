@@ -1,0 +1,62 @@
+{
+  "id": "structure_grid",
+  "intent": "構造ファイルとASE Atomsから物質ごとの格子幅を解決して入力を準備する",
+  "intent_i18n": {
+    "ja": "構造・スーパーセルと格子幅から採用点数を決める",
+    "en": "Read local structures and resolve maximum grid spacing"
+  },
+  "keywords": [
+    "structure",
+    "supercell",
+    "CIF",
+    "extxyz",
+    "grid spacing",
+    "格子幅",
+    "スーパーセル",
+    "構造ファイル",
+    "ASE Atoms"
+  ],
+  "api": [
+    "salmonpy.structure.StructureInput",
+    "salmonpy.structure.grid_from_spacing",
+    "salmonpy.structure.StructureInput.from_materials_project",
+    "salmonpy.structure.StructureInput.from_pymatgen",
+    "salmonpy.structure.StructureInput.to_pymatgen",
+    "salmonpy.structure.StructureInput.to_atoms",
+    "salmonpy.structure.StructureInput.write"
+  ],
+  "inputs": "StructureInput: local explicit CIF/extxyz/pymatgen-json frame or ASE/pymatgen object. grid_from_spacing: positive axis-aligned orthogonal cell in angstrom and maximum spacing with explicit units.",
+  "outputs": "Detached structure, file hash, adopted grid and actual spacing; optional offline input bundle",
+  "guide": "STRUCTURE.md",
+  "guides": {
+    "ja": "STRUCTURE.md",
+    "en": "STRUCTURE.en.md"
+  },
+  "sample_files": [
+    "examples/prepare_structure.py"
+  ],
+  "external_input_source": "salmon-inputs",
+  "examples": [],
+  "environment": {
+    "import_requires": [
+      "numpy",
+      "ase"
+    ],
+    "native": "None for preparation; existing DFT/TDDFT runtime requirements unchanged",
+    "scope": "No implicit supercell expansion, solver run, physical convergence, MPI decomposition or automatic dependency resolution."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "STRUCTURE.md",
+      "en": "STRUCTURE.en.md"
+    },
+    "notes": [
+      "Structure I/O retains cell/positions/periodicity without silent orthogonalization or wrapping, including nonorthogonal structures. The grid_from_spacing helper, separately, requires positive axis-aligned orthogonal cells. Reading a structure does not establish that a chosen DFT backend accepts it.",
+      "For the periodic-material convergence procedure, explicitly choose even Nr (for example multiples=(2,2,2)) and the reviewed shifted-even Nk mesh; the generic grid helper default multiples=(1,1,1) does not impose this research policy. Counts are not convergence or memory certification.",
+      "pymatgen-json preserves supported pymatgen-origin properties; CIF/extxyz retain only what their writers support. No supercell expansion or format fallback is implicit. Reject partial occupancy rather than selecting a dominant species."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 310
+}

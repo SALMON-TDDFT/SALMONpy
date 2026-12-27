@@ -1,0 +1,57 @@
+{
+  "id": "protected_step",
+  "intent": "場・物質の混在ステップを明示的な完全退避仕様で保護し、途中失敗後に再試行する",
+  "intent_i18n": {
+    "ja": "明示した状態全体の混在ステップ巻戻し",
+    "en": "Protect a mixed step with explicit complete calculation implementation rollback contracts"
+  },
+  "keywords": [
+    "protected step",
+    "atomic step",
+    "rollback",
+    "retry",
+    "StepTarget",
+    "StepRecoveryError",
+    "guarded_step",
+    "自作バックエンド",
+    "混在ステップ",
+    "巻戻し",
+    "再試行"
+  ],
+  "api": [
+    "salmonpy.stepping.StepTarget",
+    "salmonpy.stepping.StepRecoveryError",
+    "salmonpy.stepping.guarded_step",
+    "salmonpy.coupled.CoupledStepper.step_protected"
+  ],
+  "guide": "STEPPING.md",
+  "guides": {
+    "ja": "STEPPING.md",
+    "en": "STEPPING.en.md"
+  },
+  "inputs": "Explicit per-local-owner capture/rollback/release callbacks; healthy quiescent serial operation or MPI ParallelContext",
+  "outputs": "Operation result, or collective StepRecoveryError with original_preserved/rollback_errors/cleanup_errors",
+  "examples": [
+    "from salmonpy.stepping import StepTarget, StepRecoveryError, guarded_step\n# See examples/mpi_protected_step.py for the complete six-rank LD/SBE/custom workflow."
+  ],
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "No external solver for metadata/serial sample. MPI calls require a live caller-owned communicator and matching MPI managed by the calling program. No implicit import/build/init/download."
+  },
+  "external_input_source": "salmon-inputs",
+  "advisory": {
+    "guides": {
+      "ja": "STEPPING.md",
+      "en": "STEPPING.en.md"
+    },
+    "notes": [
+      "Explicit contracts only; no opaque-token serialization, solver inference, automatic retry or dt changes. Rollback must include numerical state, wrapper clocks/latches/caches and external side effects.",
+      "Every group agrees target key order and release presence. Partial capture still calls release(None). Callbacks use group collectives only and every rank must return quiescently.",
+      "Audited solver E/H/TDDFT/HSE aggregate targets now use native_steps.native_step_targets and a separate whole-step ABI. Individual recovery/checkpoint protocols remain insufficient; missing local owners reject before stepping.",
+      "On incomplete rollback or cleanup CoupledStepper response is failed. Successful execution followed by cleanup failure may already have accepted a step. Process/MPI failure, solver STOP and allocation exhaustion excluded."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 450
+}

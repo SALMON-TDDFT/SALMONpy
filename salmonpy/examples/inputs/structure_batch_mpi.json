@@ -1,0 +1,7 @@
+{
+  "input_directory": "prepared-structures",
+  "manifest_sha256": null,
+  "group_sizes": [2, 2],
+  "item_ids": null,
+  "runner": "salmonpy.examples.structure_batch_mpi:ld_response"
+}

@@ -1,0 +1,9 @@
+--- a/src/mod_gen_lo.f90
++++ b/src/mod_gen_lo.f90
+@@ -71,5 +71,5 @@
+     do is = 1, nspecies
+         nr = nrmt(is)
+-        r_inv(1:nr) = spr(1:nr, is)
++        r_inv(1:nr) = 1/spr(1:nr, is)
+         do ia = 1, natoms(is)
+             ias = idxas(ia, is)

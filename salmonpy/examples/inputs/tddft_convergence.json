@@ -1,0 +1,178 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "tddft_convergence",
+  "parameters": {
+    "material_id": "silicon",
+    "mode": "dt",
+    "material": {
+      "numbers": [
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14,
+        14
+      ],
+      "cell": [
+        [
+          10.26,
+          0,
+          0
+        ],
+        [
+          0,
+          10.26,
+          0
+        ],
+        [
+          0,
+          0,
+          10.26
+        ]
+      ],
+      "fractional_positions": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0.5,
+          0.5
+        ],
+        [
+          0.5,
+          0,
+          0.5
+        ],
+        [
+          0.5,
+          0.5,
+          0
+        ],
+        [
+          0.25,
+          0.25,
+          0.25
+        ],
+        [
+          0.25,
+          0.75,
+          0.75
+        ],
+        [
+          0.75,
+          0.25,
+          0.75
+        ],
+        [
+          0.75,
+          0.75,
+          0.25
+        ]
+      ],
+      "electrons": 32,
+      "states": 32,
+      "grid": [
+        12,
+        12,
+        12
+      ],
+      "kmesh": [
+        2,
+        2,
+        2
+      ],
+      "xc": "pz"
+    },
+    "pseudopotentials": [
+      {
+        "example_file": "Si_rps.dat",
+        "atomic_number": 14,
+        "local_channel": 2,
+        "sha256": "8c51fbf4341de256a868ab446bdb3ed19eef1d1dcc3813cfe5214c07213b8c7c"
+      }
+    ],
+    "single_k_axes": [
+      false,
+      false,
+      false
+    ],
+    "decomposition": [
+      1,
+      2,
+      1,
+      1,
+      1
+    ],
+    "scf": {
+      "max_iterations": 300,
+      "tolerance": 1e-09,
+      "mixing_rate": 0.3
+    },
+    "allow_unconverged": false,
+    "dt_scan": {
+      "duration_fs": 0.2,
+      "initial_dt": 0.04,
+      "levels": 3,
+      "impulse": [
+        0.0001,
+        0,
+        0
+      ]
+    },
+    "grid_scan": {
+      "radii": null,
+      "lower_spacing": 0.1,
+      "refine_axes": [
+        true,
+        true,
+        true
+      ]
+    },
+    "k_scan": {
+      "kmeshes": [
+        [
+          2,
+          2,
+          2
+        ],
+        [
+          4,
+          4,
+          4
+        ],
+        [
+          6,
+          6,
+          6
+        ]
+      ],
+      "directions": [
+        true,
+        true,
+        true
+      ]
+    },
+    "norm_tolerances": {
+      "norm_atol": 0.0,
+      "norm_rtol": 1e-05
+    },
+    "current_comparison": {
+      "rtol": 0.05,
+      "atol": 0.0,
+      "stop_when_converged": true
+    },
+    "gs_source": {
+      "mode": "compute"
+    },
+    "spectrum_options": {
+      "window": "hann",
+      "time_range_au": null,
+      "frequency_range_au": null
+    }
+  }
+}

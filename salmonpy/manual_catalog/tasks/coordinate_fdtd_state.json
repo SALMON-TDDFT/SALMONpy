@@ -1,0 +1,256 @@
+{
+  "id": "coordinate_fdtd_state",
+  "keywords": [
+    "nonuniform",
+    "local grid",
+    "coordinate grid",
+    "非一様格子",
+    "不均一格子",
+    "LD",
+    "tensor",
+    "PML",
+    "FDTD state",
+    "入力準備",
+    "MPI repartition",
+    "分割変更",
+    "ランク数変更",
+    "local initialization",
+    "初期係数",
+    "memory",
+    "メモリ使用量",
+    "distributed input",
+    "領域別読込み",
+    "prepared arrays",
+    "sample_fields",
+    "off-grid field",
+    "指定位置",
+    "E/H補間",
+    "FDTDFieldStream",
+    "非一様格子から分子",
+    "nonuniform molecular stream",
+    "joint field molecule endpoint checkpoint",
+    "分子端点一括保存",
+    "protected candidate restore",
+    "方向別の格子幅",
+    "方向別",
+    "格子幅",
+    "細幅",
+    "粗幅",
+    "fine_spacing",
+    "coarse_spacing",
+    "reference_grid",
+    "fixed fine grid",
+    "anisotropic mesh",
+    "PML thickness",
+    "吸収層の厚み",
+    "pml_thickness",
+    "分子電流を格子へ",
+    "非一様格子の双極子電流",
+    "dipole_current",
+    "step(current=...)",
+    "CoordinateEHField",
+    "CP TDDFT coupling",
+    "非一様格子 結晶TDDFT",
+    "TiO2 CP",
+    "crystal field MPI",
+    "結晶結合の場側MPI",
+    "crystal field repartition",
+    "結晶結合の場側分割変更",
+    "learned ACE CP FDTD",
+    "学習ACE CP結合",
+    "CP learned ACE orbital restart",
+    "CP 学習ACE 軌道分割変更",
+    "CP learned ACE spatial restart",
+    "CP 学習ACE 電子空間分割変更",
+    "CP learned ACE mixed restart",
+    "CP 学習ACE 軌道空間混合"
+  ],
+  "api": [
+    "salmonpy.geometry.Grid.from_local_plan",
+    "salmonpy.fdtd.CurrentSource",
+    "salmonpy.fdtd.FDTD",
+    "salmonpy.fdtd.FDTD.new_state",
+    "salmonpy.fdtd.FDTD.from_input",
+    "salmonpy.preparation.prepare_fdtd",
+    "salmonpy.fdtd.FDTDState.save_checkpoint",
+    "salmonpy.fdtd.FDTDState.from_checkpoint",
+    "salmonpy.fdtd.FDTDState.restore_checkpoint",
+    "salmonpy.fdtd.MPIFDTDState",
+    "salmonpy.fdtd.MPIFDTDState.gather_fields",
+    "salmonpy.fdtd.MPIFDTDState.numerical_state_bytes",
+    "salmonpy.fdtd.FDTDState.numerical_state_bytes",
+    "salmonpy.fdtd.PreparedFDTD",
+    "salmonpy.fdtd.MPIFDTDState.from_input",
+    "salmonpy.fdtd.FDTDState.sample_fields",
+    "salmonpy.fdtd.MPIFDTDState.sample_fields",
+    "salmonpy.near_field.FDTDFieldStream",
+    "salmonpy.near_field.FDTDFieldStream.from_checkpoint",
+    "salmonpy.near_field.FDTDMolecularState",
+    "salmonpy.near_field.FDTDMolecularState.checkpoint_target",
+    "salmonpy.fdtd.CurrentSource.from_plane_wave",
+    "salmonpy.fdtd.FDTDState.dipole_current",
+    "salmonpy.fdtd.MPIFDTDState.dipole_current",
+    "salmonpy.fdtd.FDTDState.step",
+    "salmonpy.fdtd.MPIFDTDState.step",
+    "salmonpy.coupled.CoordinateEHField",
+    "salmonpy.coupled.FieldSubcycledStepper",
+    "salmonpy.coupled.CoordinateEHField.gather_fields",
+    "salmonpy.coupled.CoordinateEHField.gather_work"
+  ],
+  "examples": [
+    "# Prepare only, no field initialization:\nfrom salmonpy.examples.fdtd_local_materials import calculation\n# report=calculation().prepare(\"NEW_INPUT_DIRECTORY\")\n# Run separately inside allocated resources:\nfrom salmonpy.fdtd import FDTD\n# loaded=FDTD.from_input(\"NEW_INPUT_DIRECTORY/fdtd.json\")\n# with loaded.new_state() as state:\n#     for _ in range(loaded.steps): state.step()",
+    "# serial coordinate state or collective MPI root:\n# values=state.sample_fields([[0.1,0.2,0.3]])\n# MPI: all ranks call; nonroot passes None, root receives E/H arrays at integer step n.",
+    "# See COUPLED.md / COUPLED.en.md: CoordinateEHField connects coordinate FDTD to crystal TDDFT.\n# Propose conditions and comparison plan; wait for human confirmation before executing.",
+    "# CoordinateEHField: grid=(px,py,pz) matches field subgroup size.\n# Call gather_fields()/gather_work() explicitly on all field ranks; field rank0 receives data.\n# See COUPLED.md for same-layout joint restart; propose conditions before execution.",
+    "# See COUPLED.md / COUPLED.en.md for changed field MPI ownership:\n# coupled.save_checkpoint(NEW, comm=world, repartition=True)\n# In a new job with the new field group/grid:\n# coupled.restore_checkpoint(SAVED, comm=world, repartition=True)"
+  ],
+  "intent": "座標を持つ格子で独立した直列／MPIE/H状態を作る。入力準備と実行を分離し、各更新でLD・テンソル物質・真空PMLを進める。",
+  "intent_i18n": {
+    "ja": "座標を持つ格子で独立した直列／MPIE/H状態を作る。入力準備と実行を分離し、各更新でLD・テンソル物質・真空PMLを進める。",
+    "en": "Independent serial/MPI FDTD states on explicit nonuniform coordinates, with LD, reciprocal tensors and vacuum PML; prepare inputs separately from execution."
+  },
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "inputs": "local-grid plan, materials, component-specific IDs, current profile (3,nz,ny,nx), steps current samples, dt, paired physical PML thickness",
+  "outputs": "prepared fdtd.json and hash inventory without calculation, or independent FDTDState with fields_split/history/material_history/source_history/balance_history; explicit direct disk checkpoint/restart including observations and full field/material/PML state",
+  "external_input_source": "packaged-examples",
+  "sample_files": [
+    "examples/fdtd_local_materials.py",
+    "examples/nonuniform_molecular_stream.py",
+    {
+      "path": "examples/local_fdtd_grid.py",
+      "module": "salmonpy.examples.local_fdtd_grid"
+    }
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution_requires": "matching bundled Fortran calculation library",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "optional_execution_requires": [
+      "mpi4py for caller-owned spatial MPI"
+    ]
+  },
+  "guide_section": {
+    "ja": "座標を指定した格子でFDTD状態を使う",
+    "en": "Run an FDTD state on explicit cell coordinates"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "Serial or caller-owned mpi4py spatial decomposition. FDTDFieldStream remains one-way. Added dipole-current injection is available separately; the source-distribution tip/C2H2 demo explicitly combines full and vacuum-reference fields for structure-mediated feedback.",
+      "Zero initial field; explicit CurrentSource profile (3,nz,ny,nx) and one sample per step.",
+      "E[n] and stored H[n+1/2]; probe H centered at n. One probe each update.",
+      "PML is paired on each selected axis, vacuum outside material and tensor support.",
+      "Prepare and from_input never run a solver. Run only after explicit allocation; never pass this JSON to the uniform-grid executable.",
+      "Checked updates hold an independent candidate state; additional memory/copy cost.",
+      "Direct restart requires matching library SHA256 and same input/source; MPI accepts an explicit new process grid. Loading never propagates saved steps.",
+      "MPI: initialize mpi4py in the caller, pass comm and grid explicitly; all ranks call step/save/load/close in identical order. Histories are on rank0; gather_fields is collective.",
+      "Coefficients/fields are initialized only on owned cells plus one halo. Prepared inputs retain only owned-cell/halo maps; coordinate/material/time metadata remain replicated. Use MPIFDTDState.from_input for once-on-rank0 hash verification. Multi-node scaling is not validated; explicit MPI repartitioning is supported with the same calculation library.",
+      "MPIFDTDState.from_checkpoint(directory, comm=comm, grid=(px,py,pz)) can change ranks/axis decomposition without initialization, interpolation or replay. Each rank needs one owned cell per direction.",
+      "Fortran copies saved owned cells and material/PML internals. Prior global heat/work are carried once, not interpreted as local absorption densities. Reduction order may change roundoff after continuation.",
+      "numerical_state_bytes counts local allocated Fortran arrays only, not peak RSS, Python inputs or communication memory. Initial input hashing avoids full-grid JSON/list temporaries.",
+      "prepare writes fdtd.json plus fdtd-material-ids.npy and fdtd-source-profile.npy: transfer the whole directory. FDTD.from_input returns PreparedFDTD without global maps; serial new_state explicitly loads all cells. Input files must remain unchanged. MPI direct checkpoint format is salmonpy.coordinate-fdtd-mpi-direct/2, no old-format conversion.",
+      "sample_fields accepts finite positions (n,3), in bohr, within the domain. Fortran interpolates each Yee component; E[n] and (H[n-1/2]+H[n+1/2])/2 are returned at step n. Read-only arrays and state preservation; sample_fields itself does not advance electrons: FDTDFieldStream supplies one-way molecular driving; no conservative source feedback in that stream.",
+      "MPI sampling is collective: root alone supplies positions; only root receives arrays, other ranks return None. Only point results are gathered, never the full field. All ranks must use the same root and operation order. Direct restart restores old H for identical time centering.",
+      "FDTDFieldStream is one-way: integer q optical steps per electronic step; prime frame1, then target n uses frames n,n+1. After target n, optical index is field_step_origin+(n+1)*q. No molecular source return.",
+      "Sampling patch must cover the electronic grid plus stencil halo and nonlocal paths. Live transfer uses two frames; current molecular preparation/worker capacity still needs N+2 frames. Endpoint save is separate from field and molecular direct checkpoints; restore all three explicitly, no replay or atomic-bundle claim.",
+      "The stream consumes sampled E/H on field root before the sampling result agreement. Three outer field-group collectives per electronic update; no separate stream error agreement. This excludes numerical FDTD and molecular internal communication. Consumer failure retains stream endpoint; backend recovery remains backend-owned.",
+      "CurrentSource.from_plane_wave explicitly prepares a two-sided electric sheet in Fortran, matching the downstream vacuum waveform. It is not an implicit conversion or a one-way injection boundary. Keep the sheet outside materials/PML and validate the incident vacuum field. Use local fine regions around curved interfaces and molecular probes; distant cells remain coarse. Coordinate planes extend beyond the fine box, unlike block AMR.",
+      "PlaneMonitor and automatic plane archives are not connected to coordinate grids. Use sample_fields for explicit spatial sampling; standard history has one probe. Do not apply the uniform-grid plane acquisition instructions to this route.",
+      "CP and LD can coexist here, but CP sets energy_balance_applicable=False and affected balance columns to NaN because CP stored energy/dissipation are not tracked. E/H and direct restart remain available. Review required diagnostics before preparing a research run.",
+      "Before cost estimates or extending duration, compare an all-fine grid with region-specific material/interface, vacuum, transition and PML widths. Read the explicit-cell-coordinate guide section for cell counts, minimum-width dt, global CP capacity and source/probe accuracy controls. Use local_fdtd_grid for preparation only; human confirmation precedes trial runs. No blanket vacuum-coarsening rule or unmeasured speedup claim.",
+      "Short connection tests with existing Si orbitals also confirmed field 2-to-1-rank joint direct restart, state preservation after staged restore failure and successful retry for automatic-c TB-mBJ, Libxc-PZ/PBE and ordinary-ACE HSE06. The electronic group remained at one rank. Electronic/field steps were 0.04/0.01 au for ordinary XC and 0.01/0.0025 au for HSE06. These are not XC-equilibrated GS or material-property comparisons. Learned-ACE HSE06 was also checked with full k points, fixed occupations, Taylor4, one electronic rank and one/two field ranks. A 64-update connection test using existing Si orbitals restored an active-prediction checkpoint at update47 with field2→1 ownership; field-side and electronic-side candidate failures preserved accepted states before successful retry. Electronic/field dt were 0.01/0.0025 au. This is not material-convergence evidence. Joint direct restart was also checked while keeping two field ranks and changing electronic orbital MPI ownership1↔2. It redistributes the learned state saved at update47 and continues without replay. A rank-local restore-candidate failure after37 accepted receiver updates preserves original state/output and permits explicit retry. The scope remains full-k, fixed-occupation learned-ACE HSE06/Taylor4. With two field ranks fixed, direct restart was also checked for electronic spatial1↔2 (x/y/z) and x→y/z ownership changes. Specify electronic layout separately from field grid, for example `NativeFastHSEBackend(..., decomposition=(1,1,2,1,1), shared_model=True)`, and explicitly use `repartition=True` at save/restore. The learned state at update47 is redistributed directly; only17 remaining updates run. Rank-local candidate or read failures after37 accepted receiver updates preserve original state/output and permit retry. Learned-ACE HSE06 orbital2×spatial2 mixed MPI is also verified with nonuniform CP FDTD and two fixed field ranks: electronic1/2/4 changes, mixed x→y/z, direct learned-state restart at47, rank-local late failure/read-error preservation and retry. Use explicit decomposition and repartition=True at save/restore. Elapsed propagation is not replayed. Simultaneous changes between field2/electronic mixed4 and field1/electronic1 were also checked in both directions: update47 direct restart, zero replay and state/output retention after candidate failure at receiver update37 followed by retry. Electronic k ownership1↔2 was also checked with two field ranks and the unchanged2×2×2 physical k mesh: decomposition=(2,1,1,1,1), direct learned-state restart at47, no replay, candidate/read-error state/output retention and retry after37 accepted receiver updates. PBE0/full-k Taylor and screened-PBE0/full-k learned Taylor were also checked with nonuniform CP FDTD at two field ranks and electronic k1↔2: functional-matching saved GS and hybrid_gs.bin (plus the same local RSH file when used), direct restart at47 without replay, candidate-stage failure preserving accepted state/output and retry. Electronic and outer-coupling performance mode (NativeFastHSEBackend and ResponseSession execution_mode=performance together) also matches checked runs for learned HSE06 serial/k2/orbital2/spatial2/mixed4 and PBE0/RSH k1/k2, including the checked direct-repartition and explicit retry cases. CoordinateEHField(execution_mode=performance) now also matches checked runs, including field1↔2 direct restart and staged-failure preservation/retry. Use a calculation library declaring crystal performance protocol1. Defaults remain checked; setup and checkpoint mode agreement are enforced, with no silent fallback. The field omits full-state backup and the outer per-update validation agreement; internal solver safety/halo work remains. The same scope also passed in an installed Mac/Python3.14 wheel, with source-run fields/currents/physical arrays elementwise equal. Propagation automatic recovery, cross-mode restart and measured speedup are not established. PBE0 orbital/spatial/mixed changes are covered by the installed-wheel checked/performance extension described below. These are short existing-Si software comparisons, not physical convergence or scaling guarantees.",
+      "CP work-based budget is available through coordinate_work_balance(times, values), FDTDState/MPIFDTDState.work_balance_history and explicit CoordinateEHField.gather_energy_balance(). Material work includes reversible storage plus dissipation, not heat alone. See FDTD_MATERIALS: separate stored-energy/heat columns remain inapplicable/NaN for CP. The work residual does not certify material convergence or positivity of individual CP residues.",
+      "Source checked-mode validation also covers full-k scalar fixed-occupation PBE0/off and screened-PBE0/learned orbital2, spatial2 x/y/z and orbital2×spatial2 mixed MPI with two nonuniform CP field ranks. Require a matching PBE0-parallel-capable library, the functional-matching GS/hybrid_gs.bin and identical RSH file when applicable. Set repartition=True on both save/restore for electronic1↔orbital2, 1↔spatial2, spatial x→y/z and 1↔mixed4. Update47 and accepted learned histories restore with zero elapsed propagation replay. Candidate/read failures preserve state/output after37 accepted receiver updates and permit retry. The installed-wheel checked/performance extension below confirms this PBE0 parallel scope; physical convergence and memory/speed remain unestablished. See the PBE0 orbital/spatial section in SHARED_HSE.",
+      "The Mac/Python3.14 installed wheel also verifies full-k fixed-occupation scalar PBE0/off and screened-PBE0/learned serial/orbital2/spatial2 x,y,z/mixed4 with two nonuniform CP field ranks. Checked/performance electronic, field and outer coupling modes agree. Direct repartition restores update47 without replay, continues17 updates, and preserves accepted state/output after candidate or rank-local read failures at receiver update37 before retry. The same-mode results agree elementwise with source controls; exchange/learning payloads are byte-identical. Use matching functional GS/hybrid_gs.bin and RSH file, a PBE0-parallel-capable library, and repartition=True on both save/restore. No cross-mode restart, automatic propagation-error recovery, physical convergence or memory/speed guarantee. The normal FastHSEMaterialProvider → NativeFastHSEBackend(shared_model=True) → ResponseSession path also passes the same 54 installed-wheel cases, including actual independent work copies. Prepare regular input files/directories: bundle symlinks are rejected. Original/prepared GS and copied GS/PP/RSH bytes remain unchanged; this does not imply unrestricted initialization or reentrancy. See SHARED_HSE for supported conditions."
+    ]
+  },
+  "contracts": [
+    "salmonpy.fdtd-coordinate-input/1",
+    "salmonpy.fdtd-coordinates/1",
+    "salmonpy.coordinate-fdtd-direct/1",
+    "salmonpy.fdtd-field-stream/1",
+    "salmonpy.local-grid-plan/1",
+    "salmonpy.fdtd-molecule-stream/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.fdtd-coordinate-input/1": [
+      {
+        "api": "salmonpy.fdtd.FDTD.from_input",
+        "checks": [
+          "salmonpy/fdtd.py:PreparedFDTD._from_packet",
+          "salmonpy/fdtd.py:PreparedFDTD._verify"
+        ],
+        "scope": "prepared file/array admission before a field state is created"
+      }
+    ],
+    "salmonpy.fdtd-coordinates/1": [
+      {
+        "api": "salmonpy.fdtd.FDTD.from_input",
+        "checks": [
+          "salmonpy/fdtd.py:FDTD._from_coordinate_data"
+        ],
+        "scope": "embedded coordinate/material/source settings, distinct from the external input envelope"
+      }
+    ],
+    "salmonpy.coordinate-fdtd-direct/1": [
+      {
+        "api": "salmonpy.fdtd.FDTDState.from_checkpoint",
+        "checks": [
+          "salmonpy/fdtd.py:FDTDState._load_checkpoint"
+        ],
+        "scope": "new serial candidate loaded from arrays with matching library, steps and observations; no replay"
+      },
+      {
+        "api": "salmonpy.fdtd.FDTDState.restore_checkpoint",
+        "checks": [
+          "salmonpy/fdtd.py:FDTDState._load_checkpoint",
+          "salmonpy/fdtd.py:FDTDState.restore_checkpoint"
+        ],
+        "scope": "handled rejected candidate preserves the existing serial state"
+      }
+    ],
+    "salmonpy.fdtd-field-stream/1": [
+      {
+        "api": "salmonpy.near_field.FDTDFieldStream.from_checkpoint",
+        "checks": [
+          "salmonpy/near_field.py:FDTDFieldStream.from_checkpoint"
+        ],
+        "scope": "streamed E/H endpoint read only; actual field identity is rechecked before use"
+      }
+    ],
+    "salmonpy.local-grid-plan/1": [
+      {
+        "api": "salmonpy.geometry.Grid.from_local_plan",
+        "checks": [
+          "salmonpy/geometry.py:Grid.from_local_plan",
+          "salmonpy/geometry.py:Grid.__post_init__"
+        ],
+        "scope": "Coordinate-vector validity and independent ownership; cached plan diagnostics and physical convergence are outside this reader scope."
+      }
+    ],
+    "salmonpy.fdtd-molecule-stream/1": [
+      {
+        "api": "salmonpy.near_field.FDTDMolecularState.checkpoint_target",
+        "checks": [
+          "salmonpy/near_field.py:FDTDMolecularState.checkpoint_target"
+        ],
+        "scope": "Independent one-way field/molecule/stream candidate admission, clock checks and failure preservation; tested with compiled FDTD and synthetic molecule, not new real MPI/molecular validation."
+      }
+    ]
+  },
+  "order": 760,
+  "coordinate_crystal_coupling_guide": {
+    "status": "advisory",
+    "ja": "COUPLED.md#非一様格子cp材料と結晶tddft",
+    "en": "COUPLED.en.md#coordinate-grid-cp-materials-coupled-to-crystal-tddft"
+  }
+}

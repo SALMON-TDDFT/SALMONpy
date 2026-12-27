@@ -1,0 +1,105 @@
+{
+  "id": "field_input",
+  "intent": "A・E・Hを単位・時刻・位置付きの共通入力で渡す",
+  "intent_i18n": {
+    "ja": "共通A/E/H場入力とゲージ要求",
+    "en": "Validate common A/E/H local fields and gauge requirements"
+  },
+  "keywords": [
+    "A E H",
+    "length gauge",
+    "長さゲージ",
+    "FieldPacket",
+    "step_fields",
+    "field input",
+    "MPI",
+    "field_contracts",
+    "interpolation",
+    "補間",
+    "sample_packet",
+    "packet coupling",
+    "feedback",
+    "半ステップ",
+    "temporal gauge",
+    "E to A",
+    "EからA",
+    "ElectricToVectorPotential",
+    "台形積分",
+    "midpoint integration"
+  ],
+  "api": [
+    "salmonpy.field_input.FieldValue",
+    "salmonpy.field_input.FieldPacket",
+    "salmonpy.field_input.FieldContract",
+    "salmonpy.field_input.FieldAdapter",
+    "salmonpy.field_sampling.SampledField",
+    "salmonpy.field_sampling.sample_packet",
+    "salmonpy.coupled.PacketCoupledStepper",
+    "salmonpy.field_input.ElectricToVectorPotential"
+  ],
+  "inputs": "Explicit local fields, TimeSpec ports, unit labels, gauge, model position and accepted step index",
+  "outputs": "Validated point-field A/E calls or custom multiport step_fields calls; explicit local E-to-A/c converter available separately",
+  "guide": "FIELD_INPUT.md",
+  "guides": {
+    "ja": "FIELD_INPUT.md",
+    "en": "FIELD_INPUT.en.md"
+  },
+  "sample_files": [
+    "examples/field_inputs.py",
+    "examples/mpi_field_inputs.py",
+    "examples/field_sampling.py",
+    "examples/mpi_packet_coupling.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "No solver requirement for contracts; LD wheel for example",
+    "scope": "Local field contracts plus explicitly selected Fortran temporal E-to-A/c integration; no implicit gauge/unit conversion or MPI transport"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FIELD_INPUT.md",
+      "en": "FIELD_INPUT.en.md"
+    },
+    "notes": [
+      "Local ElectricToVectorPotential integration with scalar potential zero is not a spatial molecular gauge transformation. GridFieldSeries maps r_TDDFT to molecule_position+r_TDDFT-center; component origins are separate. Direct E/H histories are time-centered; from_yee_* centers explicitly bracketed raw H once. from_yee_samples requires spatially collocated points; arrays may declare separate component origins. Record electronic and field frame indices separately; see the molecular guide before assembling near-field input."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2",
+    "salmonpy.packet-coupling/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.field_input.FieldContract",
+        "checks": [
+          "salmonpy/field_input.py:FieldContract.__post_init__",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "point units/axes/sampling and A Hamiltonian gauge declaration"
+      },
+      {
+        "api": "salmonpy.coupled.PacketCoupledStepper",
+        "checks": [
+          "salmonpy/coupled.py:PacketCoupledStepper.__init__",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "point-packet feedback current declarations"
+      }
+    ],
+    "salmonpy.packet-coupling/1": [
+      {
+        "api": "salmonpy.coupled.PacketCoupledStepper",
+        "checks": [
+          "salmonpy/coupled.py:PacketCoupledStepper.__init__"
+        ],
+        "scope": "Declared position/clock/unit/current and fresh-state admission; tests cover Multiscale1D, not new native-E/H or arbitrary external-solver validation. Point-evaluated fields, not spatial molecular E/H."
+      }
+    ]
+  },
+  "order": 400
+}

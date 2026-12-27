@@ -1,0 +1,81 @@
+{
+  "id": "fdtd_mpi",
+  "intent": "既存FDTDをMPI空間分割し、各ランク内で複数材料のLDを更新する",
+  "intent_i18n": {
+    "ja": "FDTDのMPI並列と多数のLD材料",
+    "en": "Existing MPI FDTD with many rank-local LD material states"
+  },
+  "keywords": [
+    "MPI",
+    "FDTD",
+    "LD",
+    "Drude",
+    "Lorentz",
+    "並列",
+    "多物質",
+    "空間分割"
+  ],
+  "api": [
+    "salmonpy.fdtd.FDTDMPI",
+    "salmonpy.fdtd.SalmonExecutable.from_mpi_build"
+  ],
+  "inputs": "Audited completed MPI build.json, FDTD materials/geometry, process grid, threads/rank and memory budget",
+  "outputs": "Observations plus launcher/process-grid/rank-count provenance",
+  "guide": "FDTD_MATERIALS.md",
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "examples": [
+    "from salmonpy.fdtd import FDTDMPI\nparallel = FDTDMPI((2, 2, 1))\nassert parallel.ranks == 4"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct",
+    "requires_mpi4py": false,
+    "mpi_launcher_scope": "macOS/Linux; MPI managed by the calling program executable and launcher required"
+  },
+  "sample_modules": [
+    "salmonpy.examples.fdtd_mpi_layers"
+  ],
+  "sample_files": [
+    {
+      "path": "examples/fdtd_mpi_layers.py",
+      "module": "salmonpy.examples.fdtd_mpi_layers"
+    }
+  ],
+  "execution_contract": {
+    "controller": "fresh serial Python; must not initialize mpi4py",
+    "example_mpi_ranks": 4,
+    "example_process_grid": [
+      2,
+      2,
+      1
+    ],
+    "example_threads_per_rank": 1,
+    "material_state_owner": "local FDTD rank; multiple LD states",
+    "field_evolution": "solver E/LD/H semi-implicit update",
+    "memory": "unmeasured; ask budget first"
+  },
+  "offdiagonal_scope": "reciprocal symmetric SPD background + PSD pole strengths in FDTD updates of E and H, all spatial geometries; tensor_rtol/tensor_maxiter; finite budget exhaustion warns; no nonzero Bloch phase; export input_assets too",
+  "guide_section": {
+    "ja": "MPI FDTDの各ランク内で多数のLDを管理",
+    "en": "MPI FDTD with many local LD states"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: fdtd_mpi_layers. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 170
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "resource_projection",
+  "parameters": {
+    "reference": {
+      "id": "reference",
+      "profile": {},
+      "ranks": null,
+      "threads": null,
+      "elapsed_seconds": null,
+      "aggregate_peak_bytes": null,
+      "source": {
+        "record": null
+      }
+    },
+    "candidates": [
+      {
+        "id": "candidate",
+        "profile": {},
+        "ranks": null,
+        "threads": null,
+        "time_scale": null,
+        "memory_scale": null,
+        "basis": ""
+      }
+    ],
+    "memory_budget_bytes": null,
+    "core_budget": null,
+    "warn": true,
+    "reference_record": null
+  }
+}

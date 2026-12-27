@@ -1,0 +1,342 @@
+{
+  "id": "retained_native_gs",
+  "intent": "異なる入力のGSを独立保持し、既存GS読み込み・TDDFT接続・通常k点メッシュのポータブル保存を行う",
+  "intent_i18n": {
+    "ja": "保持GSハンドルとPython接続",
+    "en": "Retain independent computed/imported GS owners and connect ordinary or fast-HSE TDDFT"
+  },
+  "keywords": [
+    "GS",
+    "ground state",
+    "retained GS",
+    "NativeGSBackend",
+    "NativeGSState",
+    "GSハンドル",
+    "基底状態",
+    "メモリ保持",
+    "density",
+    "orbitals",
+    "占有数",
+    "export_archive",
+    "GS/2",
+    "portable GS",
+    "GS保存",
+    "GS export",
+    "file_kw",
+    "external k table",
+    "外部k点表",
+    "input_metadata",
+    "GSInputMetadata",
+    "declared input",
+    "GS入力メタデータ",
+    "load_archive",
+    "portable GS to native",
+    "GS配列読み込み",
+    "archive_origin",
+    "GS reexport",
+    "reexport",
+    "再保存",
+    "retained-gs-reexport/1",
+    "fast GS",
+    "gs_abi",
+    "高速GS読み込み",
+    "memory_rt",
+    "retained GS to HSE",
+    "保持GSからHSE",
+    "ordinary_rt_abi",
+    "HSE無効通常XC",
+    "ordinary TDDFT",
+    "HSE GS",
+    "HSE06 SCF",
+    "computed fast GS",
+    "HSE基底状態",
+    "fast NLCC",
+    "NLCC core force",
+    "V2 core support",
+    "timing_seconds",
+    "GS timer",
+    "状態ごとの計算時間",
+    "output file ownership",
+    "I/O単位切替",
+    "ファイル番号",
+    "output unit conversion",
+    "native directory scope",
+    "host working directory",
+    "作業ディレクトリ分離",
+    "no chdir",
+    "directory scope2",
+    "no host chdir",
+    "TDDFT作業場所分離",
+    "initial_guess",
+    "retained GS",
+    "fast HSE",
+    "初期推定",
+    "保持GS",
+    "GSInitialGuess",
+    "array initial guess",
+    "自作reader",
+    "アーカイブ初期推定",
+    "PBE0",
+    "RSH",
+    "pbe0_rsh_file",
+    "保持GSから分子TDDFT"
+  ],
+  "api": [
+    "salmonpy.native_gs.NativeGSBackend",
+    "salmonpy.native_gs.NativeGSSession.run",
+    "salmonpy.native_gs.NativeGSState.array",
+    "salmonpy.native_gs.NativeGSSession.load",
+    "salmonpy.native_gs.NativeGSState.tddft_model",
+    "salmonpy.native_gs.NativeGSState.export_archive",
+    "salmonpy.gs_archive.GroundStateArchive.open",
+    "salmonpy.native_gs.NativeGSState.input_metadata",
+    "salmonpy.gs_input.GSInputMetadata",
+    "salmonpy.gs_input.describe_gs_input",
+    "salmonpy.native_gs.NativeGSSession.load_archive",
+    "salmonpy.native_gs.NativeGSState.archive_origin",
+    "salmonpy.gs_initial_guess.GSInitialGuess.from_arrays",
+    "salmonpy.gs_initial_guess.GSInitialGuess.from_archive",
+    "salmonpy.gs_initial_guess.GSInitialGuess.from_provider",
+    "salmonpy.native_gs.NativeGSState.run_molecular_mpi"
+  ],
+  "guide": "NATIVE_GS.md",
+  "guides": {
+    "ja": "NATIVE_GS.md",
+    "en": "NATIVE_GS.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "inputs": "Immutable DFT objects, SCFSettings, material IDs, verified protocol1 runtime, MPI managed by the calling program communicator and shared work root; fast computed GS requires explicit gs_abi.modes containing run; memory HSE handoff requires gs_abi.memory_rt=1; initial_guess=live NativeGSState starts fresh SCF with independent copied wavefunctions/occupations; same session/model/layout except atomic positions",
+  "outputs": "Independent retained GS handles, exact solver convergence metadata and explicitly requested read-only array copies; explicit collective regular-mesh DFT-owned GS/2 portable array export with material identity and convergence provenance; immutable declared input snapshots with unit-normalized supported geometry, explicit mesh/XC/potential data, unknowns and provenance limits; fast imports provide density/occupations/orbitals and None for uncomputed energy/residual/tolerance/convergence",
+  "example_files": [
+    "examples/retained_gs.py",
+    "native_adapters/standard_gs.h",
+    "_runtime_source/tools/test_retained_gs_archive_mpi.py",
+    "_runtime_source/tools/test_memory_gs_mpi.py",
+    "examples/memory_gs.py",
+    "examples/portable_gs.py"
+  ],
+  "examples": [],
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "Explicit matching retained-GS standard runtime or fast runtime declaring gs_abi/1 (memory_rt=1 for HSE06 handoff), compatible mpi4py/MPI, shared writable work directory and local pseudopotentials; no internet required during execution"
+  },
+  "backend_profiles": {
+    "standard": {
+      "record_schema": "salmonpy.embedded-tddft/1",
+      "methods": [
+        "run",
+        "load",
+        "load_archive",
+        "array",
+        "info",
+        "tddft_model",
+        "export_archive",
+        "close"
+      ]
+    },
+    "fast_import": {
+      "record_schema": "salmonpy.fast-hse-mpi/1",
+      "required_gs_abi_protocol": 1,
+      "methods": [
+        "load",
+        "array",
+        "info",
+        "resources",
+        "close"
+      ],
+      "arrays": [
+        "density",
+        "occupations",
+        "orbitals"
+      ],
+      "uncomputed_info_fields": [
+        "energy_hartree",
+        "residual",
+        "tolerance",
+        "converged"
+      ],
+      "unsupported_methods": [
+        "run",
+        "tddft_model",
+        "export_archive"
+      ],
+      "unverified_methods": [
+        "load_archive"
+      ],
+      "scope": "Base gs_abi/1 import capability only; tddft_model is additionally enabled by the fast_memory_rt configuration."
+    },
+    "fast_memory_rt": {
+      "record_schema": "salmonpy.fast-hse-mpi/1",
+      "required_gs_abi_protocol": 1,
+      "required_memory_rt": 1,
+      "compiled_protocol": "sp_fast_hse_memory_gs_protocol()==1",
+      "methods": [
+        "load",
+        "array",
+        "info",
+        "resources",
+        "tddft_model",
+        "close"
+      ],
+      "constraints": [
+        "HSE06; atomic units; scalar periodic GS; k-only internal MPI (nproc_k <= k points)",
+        "Model owns initial orbitals/occupations; source GS may close; session and communicator outlive RT states",
+        "No GS restart files, SCF or accepted-step replay; direct checkpoint uses same runtime/topology"
+      ],
+      "unsupported_methods": [
+        "run",
+        "export_archive"
+      ]
+    },
+    "fast_ordinary_rt": {
+      "record_schema": "salmonpy.embedded-tddft/1",
+      "source_profile": "fast-pr",
+      "ordinary_rt_abi": 1,
+      "methods": [
+        "load",
+        "array",
+        "info",
+        "resources",
+        "tddft_model",
+        "close"
+      ],
+      "constraints": [
+        "USE_HSE=OFF; PZ/TB-mBJ/Libxc-PZ/PBE; scalar periodic full-k fixed ions; middlepoint; A/c input and charge-current j",
+        "Imported GS metadata is None. Computed operations additionally require gs_abi.modes containing run.",
+        "calling program-owned MPI; collective main-thread calls; k/orbital/spatial MPI2 tested; same-runtime/topology direct RT restart; no replay",
+        "No combined ordinary/HSE registry on one GS session; source tree consolidation remains unfinished"
+      ],
+      "required_gs_abi_protocol": 1,
+      "compute_requires": {
+        "gs_abi_modes": [
+          "run"
+        ]
+      },
+      "computed_methods": [
+        "run",
+        "array",
+        "info",
+        "tddft_model",
+        "export_archive",
+        "close"
+      ]
+    },
+    "fast_compute": {
+      "record_schema": "salmonpy.fast-hse-mpi/1",
+      "required_gs_abi_protocol": 1,
+      "required_gs_abi_modes": [
+        "import",
+        "run"
+      ],
+      "required_memory_rt": 1,
+      "methods": [
+        "run",
+        "load",
+        "array",
+        "info",
+        "resources",
+        "tddft_model",
+        "export_archive",
+        "close"
+      ],
+      "arrays": [
+        "density",
+        "occupations",
+        "orbitals",
+        "eigenvalues",
+        "forces"
+      ],
+      "constraints": [
+        "HSE06 computed GS: periodic full-k unpolarized fixed-ion; k-only internal MPI (nproc_k <= k points); no conventional-HSE fallback",
+        "DFT HSE inputs explicitly disable PBE warmup; Terminal SCF nonconvergence retains data and raises SCFReviewRequired for residual-history review; intentional paused step budgets remain valid. Never automatically set allow_unconverged=True.",
+        "Imported owners retain unknown metadata and cannot export computed results",
+        "Computed export array assembly validated in RAM; no new GS archive dataset collected in this validation",
+        "Source GS may close after model creation; RT direct restart uses the same runtime and MPI topology",
+        "Batch DFT.run HSE output reports and one-session combined ordinary/HSE registry remain unconnected"
+      ],
+      "sample_command": "mpiexec -n 2 python -m salmonpy.examples.retained_gs BUILD_JSON NEW_OUTPUT --xc hse06 --current-steps 16"
+    }
+  },
+  "guide_section": {
+    "ja": "次に行う操作を選ぶ",
+    "en": "Choose the next operation"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "NATIVE_GS.md",
+      "en": "NATIVE_GS.en.md"
+    },
+    "notes": [
+      "Standard configuration: periodic full-k unpolarized fixed-ion PZ/Libxc-PZ/PBE. Fast import: compatible existing scalar periodic full/reduced GS; HSE/PZ/TB-mBJ/Libxc. All subgroup ranks enter matching main-thread operations; decomposition product matches group size.",
+      "One solver electronic attachment lifetime per process; multiple independent GS owners within that session; close all states before MPI managed by the calling program finalization.",
+      "Terminal SCF nonconvergence retains data and raises SCFReviewRequired for residual-history review; intentional paused step budgets remain valid. Never automatically set allow_unconverged=True. Normal DFT.run stays separate-process. No implicit compilation/download or GS restart bundle output.",
+      "Density/orbitals are rank-local solver arrays and may include halos. Eigen/occupation/force are replicated. Copies retain solver axis order/lower bounds and survive close; do not double-count MPI replicas.",
+      "Darwin uses explicit BLAS binding and shared MPI COMMON sentinel conventions. Fortran calling program probes use the same mpi_link_command. Linux link mode is preserved; other environments remain to validate.",
+      "Existing-GS import and retained GS-to-TDDFT seeds support sequential GS/RT interleaving. save_scf and run(restart=...) support direct SCF continuation including mixing history. CPU full-k fixed-ion SOC follows the NATIVE_GS conditions (fully relativistic potentials for every species, spinor states >= electrons, matching runtime); the recorded Ni validation (18 electrons/36 states, 300 K, 2x2x2) is evidence, not a condition. SOC disk restart requires the same compatible runtime and MPI layout. +U/DC GS, threaded concurrency and general process/MPI failure recovery are not implied.",
+      "export_archive is opt-in, MPI subgroup collective: computed DFT owners use regular full meshes; load_archive owners retain their exact source sampling, including irregular/nonuniform tables. Reconstructs density from orbitals, preserves last unconverged iterate with warning, and does not serialize mixing history/solver state identifiers/forces. Actual solver export/readback/current parity is verified with synthetic arrays; real-material physical convergence is not certified. GroundStateArchive.open reads arrays, not a solver GS handle. No automatic GS collection.",
+      "Retained export supports immutable DFT-generated unshifted non-Gamma-centered full meshes; solver x-fastest k order and uniform weights. Synthetic 2/3/6/8-point parity verified; Gamma archive files byte-identical to b66b97fd. Custom/reduced-k retained export and solver GS handle restoration remain separate. Importer restrictions remain independent of export support.",
+      "MPI export validates exact physical k/band/grid coverage and replicated occupations/eigenvalues. All subgroup ranks call matching export_archive; only subgroup root writes and returns GroundStateArchive, workers return None. Root needs full global wavefunction plus local/tile/density/writer buffers. Root allocation/write failures propagate collectively, leave owners unchanged, clean newly incomplete output; existing output is preserved. No automatic memory cutoff. Synthetic real-MPI4 validation only, not actual solver GS/SCF/RT physics or changed-topology solver restore.",
+      "Existing-GS import preserves file_kw k-point tables and nested relative paths as input assets, with per-rank content checks and memory-GS handoff. Missing referenced assets reject before solver initialization without changing accepted GS/RT states. Quoted ! is a filename character. Imported calculation remains None; canonical physical model metadata/raw legacy GS model binding/complete SCF handle restore remain future work.",
+      "input_metadata is optional local analysis using f90nml (metadata extra), without native/MPI/file reads or SCF. Valid after close; as_dict is detached JSON. Source ID fingerprints captured input/assets, not physical equivalence, binary provenance or restore compatibility. Missing defaults/unsupported geometry remain unknown; imported convergence/provenance remain unknown, calculation stays None and uncomputed forces stay unavailable. Install extras before offline compute use.",
+      "load_archive collectively converts GS/2 once on subgroup root via explicit probed Gamma/SerialRestartConverter + paired serial engine + matching potentials, then invokes existing solver GS import with compatible k/orbital/spatial MPI. Requires shared new converted destination, not shared source archive. Existing outputs preserved, incomplete conversions cleaned; completed bundle remains caller-owned. No implicit build/download/SCF. Initialize arrays, not archived energy/eigenvalues/mixing/in-progress SCF caches; imported convergence stays None, forces unavailable. Inherit archived material ID unless explicitly overridden; retain source hashes/lineage via archive_origin. Known record marker/integer width mismatch rejects; missing compiler/source attestation warns, not blanket stops. Other solver recovery/platform/converter restrictions remain.",
+      "Gamma retained initialization stages an equivalent explicit Gamma k table so solver DFT uses complex allocation and preserves GS/2 imaginary components; table hash is recorded. This changes neither coordinates nor physical Gamma sampling. Synthetic solver Gamma orbital/spatial MPI readback/current/independence/resume tests pass.",
+      "load_archive captures small immutable source metadata/geometry/eigenvalue/sampling arrays, not source wavefunctions. A live GS/2-imported owner can export_archive even after source removal: solver orbitals/occupations, source-weight reconstructed density; carried source energy/eigenvalues/model/k data labelled in retained-gs-reexport/1 provenance with source manifest SHA. Current convergence stays None; inherited claim is separate. New reader required for new provenance, old provenance unchanged. Raw legacy-load owners with unknown model remain unsupported. Does not transfer existing RT checkpoint identities or restore SCF mixing/caches. Complex reads preserve bits without arithmetic and reject NaN/Inf collectively.",
+      "Fast gs_abi/1 configuration is import-only: session.load preserves material IDs, density/occupations/orbitals and independent lifetime. Base import capability does not authorize computed operations; session.run needs the declared run mode; HSE06 tddft_model additionally requires the memory-RT capability below. None metadata is not physical zero. RT factor-learning/pre-SCF flags are disabled only for GS import; XC/screening preserved.",
+      "Fast retained GS→TDDFT: only HSE06/au scalar periodic, k-only subgroup (ranks <= k points), matching compiled memory GS protocol1 (gs_abi.memory_rt=1). Model owns initial orbitals/occupations; no GS file copy, SCF or accepted-step replay. Source GS may close; keep session/comm alive until RT states close. Sequential later GS imports park/restore RT settings. Full-k allows arbitrary A/c; reduced symmetry must preserve actual drive. Direct checkpoint uses existing same-topology calculation-library requirements. Computed operations additionally require a declared compute-capable runtime; ordinary PZ/TB-mBJ/Libxc RT uses the separate HSE-disabled fast_ordinary_rt configuration. Sample retained_gs --import-bundle ... --current-steps 16.",
+      "The fast HSE-disabled source configuration with ordinary_rt_abi=1 now supports ordinary-XC NativeTDDFTBackend and NativeGSState.tddft_model for PZ/TB-mBJ/Libxc-PZ/PBE. Existing GS imports preserve unknown metadata. New run-capable builds also compute GS and expose energy/eigenvalues/forces and explicit export assembly. Material IDs, GS-close independent RT owners and direct no-replay RT restart are preserved. Inherited standard memory/registry ABI is shared at source level; fast numerical contexts own XC/stencil scratch. Different old binaries use explicit numerical tolerance; resume/independence remain exact.",
+      "Computed HSE06: declared HSE run capability, scalar periodic full-k fixed ions and k-only MPI (nproc_k <= k points). New DFT HSE descriptors set exx_pre_scf_threshold=0; nonconvergence warns. No conventional-HSE fallback. Forces still require independent physical convergence validation.",
+      "NLCC force use requires a compatible runtime with the corresponding validation receipt. Local XC/core tests do not certify physical force convergence or every XC/GPU combination. Check NATIVE_GS and the runtime feature declaration before requesting forces.",
+      "Same live session and model/layout except atomic positions.",
+      "Copies wavefunctions and occupations only; fresh density, potentials, mixing and HSE resources.",
+      "Source may advance or close independently. Not exact SCF restart.",
+      "Existing unconverged-SCF review remains.",
+      "NLCC source identity refreshed only after local variation,2/4-rank×1/2-thread force and fixed Si PBE tests pass. Load the binary-bound receipt explicitly; new builds and GPU need separate evidence. No wavefunction/density/restart datasets retained.",
+      "Array initial guess: explicit source DFT metadata; GS/2 axes and reduced reciprocal sampling. Fortran requests local tiles and checks finite/sampling; no intermediate GS files, implicit interpolation or full-state gather. Provider sources live only through synchronous initialization. Normal SCF review remains.",
+      "Before starting SOC TDDFT from a retained GS, remove any SCF auxiliary spin field with state.set_scf_spin_field([0., 0., 0.]), continue SCF at zero field, and review convergence, residuals and magnetization changes. gs.tddft_model rejects a nonzero auxiliary field; zeroing the field alone is not convergence.",
+      "PBE0/RSH retained GS -> TDDFT: scalar full multi-k mesh, k-only MPI, Taylor4, explicit sp_fast_hse_pbe0_protocol=1. Same-model fresh-state electronic checkpoints include alpha/mu, without propagation replay. SCF disk restart supports the same decomposition or explicit k-only rank redistribution through save_scf/session.run(restart=..., repartition=True). This retained-GS TDDFT checkpoint is not self-contained. Separately, matching certified raw-GS bundles support full-k Taylor PBE0/RSH joint FDTD restart and internal k1↔2 redistribution through FastHSEMaterialProvider/NativeFastHSEBackend; see COUPLED.md. PBE0 PT-CN, reduced symmetry and orbital/spatial repartition are not covered. GS closed after model creation is supported. See DFT_CONFIG.md / DFT_CONFIG.en.md.",
+      "For retained molecular B3LYP/VWN GS, use the E-driven run_molecular_mpi method and the external controller described in ISOLATED_TDDFT.md/en.md. The crystal A-driven tddft_model method rejects molecular GS. The memory-transfer profile uses the same orbital/spatial decomposition and communicator as the retained GS. SCF remains single-rank; existing GS can be imported across orbital and spatial ranks."
+    ],
+    "unit_reference": "salmonpy.units/1"
+  },
+  "contracts": [
+    "salmonpy.gs/2",
+    "salmonpy.retained-gs-import/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.gs/2": [
+      {
+        "api": "salmonpy.gs_archive.GroundStateArchive.open",
+        "checks": [
+          "salmonpy/gs_archive.py:GroundStateArchive.open"
+        ],
+        "scope": "portable array archive structure/integrity/finite values; not an SCF/RT restart by itself"
+      }
+    ],
+    "salmonpy.retained-gs-import/1": [
+      {
+        "api": "salmonpy.native_gs.NativeGSSession.load_archive",
+        "checks": [
+          "salmonpy/_gs_archive.py:load_archive"
+        ],
+        "scope": "Input/record-profile admission and immutable import lineage; inherited convergence separate from unknown new SCF convergence. Synthetic converter/native-load tests, not new numerical/MPI validation."
+      }
+    ]
+  },
+  "workflow_components": [
+    "GS",
+    "TDDFT"
+  ],
+  "workflow_required": [
+    "GS"
+  ],
+  "workflow_keywords": [
+    "保持",
+    "retained",
+    "から",
+    "直接",
+    "memory",
+    "in-memory",
+    "from"
+  ],
+  "order": 530
+}

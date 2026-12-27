@@ -1,0 +1,87 @@
+{
+  "id": "pseudopotentials",
+  "intent": "擬ポテンシャルを許可を得て取得する",
+  "intent_i18n": {
+    "ja": "擬ポテンシャルを許可を得て取得する",
+    "en": "Explicitly download a pinned pseudopotential"
+  },
+  "keywords": [
+    "擬ポテンシャル",
+    "取得",
+    "pseudopotential",
+    "download",
+    "license",
+    "SHA256",
+    "PseudoDojo",
+    "SOC",
+    "WSe2",
+    "fully relativistic",
+    "scalar relativistic"
+  ],
+  "api": [
+    "salmonpy.pseudopotentials.PseudopotentialReference",
+    "salmonpy.pseudopotentials.silicon_reference",
+    "salmonpy.pseudopotentials.download",
+    "salmonpy.pseudopotentials.list_references",
+    "salmonpy.pseudopotentials.catalog_reference",
+    "salmonpy.pseudopotentials.candidates_for_elements"
+  ],
+  "inputs": "Explicit user authorization, trusted HTTPS reference, expected SHA256, atomic number, license, provenance and a NEW directory. Parent must already exist.",
+  "outputs": "Verified local potential plus download.json; no calculation or implicit acquisition. Catalog metadata includes XC/version/relativity/valence/NLCC/SOC and source commit. FR download/input support is not end-to-end SOC validation.",
+  "guide": "PSEUDOPOTENTIALS.md",
+  "guides": {
+    "ja": "PSEUDOPOTENTIALS.md",
+    "en": "PSEUDOPOTENTIALS.en.md"
+  },
+  "examples": [
+    "from salmonpy.pseudopotentials import silicon_reference, download\n# Only after explicit user permission, on a connected preparation machine.\npath = download(silicon_reference(), 'NEW_DIRECTORY', allow_download=True)"
+  ],
+  "external_input_source": "packaged-examples",
+  "environment": {
+    "import_requires": [],
+    "execution_requires": [
+      "Internet for explicit HTTPS download; no compiler/MPI required"
+    ],
+    "validation": "File hash/provenance checks, not XC/format/convergence validation."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "PSEUDOPOTENTIALS.md",
+      "en": "PSEUDOPOTENTIALS.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [
+    "salmonpy.pseudopotential-catalog/1",
+    "salmonpy.pseudopotential-download/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.pseudopotential-catalog/1": [
+      {
+        "api": "salmonpy.pseudopotentials.list_references",
+        "checks": [
+          "salmonpy/pseudopotentials.py:list_references"
+        ],
+        "scope": "installed schema and explicit reference validation; offline filtering, not physical suitability or independent rights certification"
+      },
+      {
+        "api": "salmonpy.pseudopotentials.catalog_reference",
+        "checks": [
+          "salmonpy/pseudopotentials.py:catalog_reference",
+          "salmonpy/pseudopotentials.py:list_references"
+        ],
+        "scope": "exact unique ID selection with no fallback potential or acquisition"
+      }
+    ],
+    "salmonpy.pseudopotential-download/1": [
+      {
+        "api": "salmonpy.pseudopotentials.download",
+        "checks": [
+          "salmonpy/pseudopotentials.py:download"
+        ],
+        "scope": "explicit writer authorization, HTTPS/hash/size and conditional declared-UPF2 metadata checks before publication; mocked transport evidence, not receipt reader/restart or physical certification"
+      }
+    ]
+  },
+  "order": 660
+}

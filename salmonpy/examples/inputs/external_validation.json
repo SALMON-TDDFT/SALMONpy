@@ -1,0 +1,21 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "external_validation",
+  "parameters": {
+    "stages": [
+      "official_regression",
+      "ground_state",
+      "zero_field",
+      "weak_field",
+      "prescribed_live",
+      "bidirectional",
+      "energy"
+    ],
+    "criteria": {
+      "absolute_AJ_au": 1e-12,
+      "linearity_relative_L2": 0.02,
+      "transverse_relative": 0.01
+    },
+    "evidence": {}
+  }
+}

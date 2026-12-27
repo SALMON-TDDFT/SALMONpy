@@ -1,0 +1,71 @@
+{
+  "id": "ld_fit",
+  "intent": "Fit passive Lorentz-Drude coefficients from supplied epsilon or n/k with traceable data and calibrated band",
+  "keywords": [
+    "fit_lorentz_drude",
+    "fitting",
+    "nk",
+    "Lorentz Drude",
+    "材料フィット",
+    "来歴",
+    "適用帯域",
+    "fit",
+    "フィット",
+    "フィッティング",
+    "experimental fit",
+    "実験フィット"
+  ],
+  "api": [
+    "salmonpy.ld.fit_lorentz_drude",
+    "salmonpy.ld.FitReport",
+    "salmonpy.ld.LorentzDrude.from_config",
+    "salmonpy.ld.LorentzDrude.check_excitation"
+  ],
+  "inputs": "increasing nonnegative omega (positive for Drude) in Gaussian atomic units; epsilon or nk or dielectric OpticalSpectrum; pole count; supplied source/reference",
+  "outputs": "passive LDModelConfig or None, FitReport; warnings do not stop existing simulations",
+  "guide": "LD.md",
+  "examples": [
+    "from salmonpy.optical_materials import load_material\nfrom salmonpy.ld import fit_lorentz_drude, LorentzDrude\ndata = load_material(\"au-johnson-1972\")  # offline source data\n# Explicit refit; stored data.model() needs no fitting.\nmask = (data.energy_eV >= 1.5) & (data.energy_eV <= 6.0)\nconfig, report = fit_lorentz_drude(data.omega[mask], nk=data.nk[mask],\n    poles=6, drude=True, epsilon_infinity=True, units=\"atomic_gaussian\",\n    optimizer=\"native\", starts=2, max_iterations=50,\n    reference=data.metadata[\"doi\"], metadata={\"conditions\": data.metadata[\"conditions\"]})\nprint(report.as_dict())  # optimizer termination and residual acceptance differ\nif config is not None:\n    model = LorentzDrude.from_config(config)\n    epsilon = model.permittivity(data.omega[mask])\n# Plot both components and residuals over the intended band before choosing.\n"
+  ],
+  "external_input_source": "user-optical-data",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/ld_fit.py",
+      "module": "salmonpy.examples.ld_fit"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "与えられた誘電率またはn/kから受動的LDを当てはめ、来歴・適用帯域・残差を記録する",
+    "en": "Fit passive Lorentz-Drude coefficients from supplied epsilon or n/k with traceable data and calibrated band"
+  },
+  "guides": {
+    "ja": "LD.md",
+    "en": "LD.en.md"
+  },
+  "tensor_scope": "fit_lorentz_drude fits one explicitly chosen scalar component; no general tensor fitting",
+  "guide_section": {
+    "ja": "制約付きフィッティングと来歴",
+    "en": "Constrained fitting and provenance"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "LD.md",
+      "en": "LD.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: ld_fit. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "Use fit_lorentz_drude as the standard scalar LD fitting entry. See the LD guide for the shape-reference method and provenance. Plot measured-point and between-sample residuals and inspect transparent windows separately. Interpolation adds no independent experimental evidence; adopting the fitting method does not adopt every coefficient candidate.",
+      "This specialist task assumes the user has already chosen LD. If the material model is undecided, first retrieve optical_materials and use plan_optical_fit / optical_fit_selection to compare metal, gap-edge and transparent-band candidates. Review the actual cases and parameters before fitting, then show figures and obtain human adoption before a separate FDTD stage."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 560
+}

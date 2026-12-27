@@ -1,0 +1,157 @@
+{
+  "id": "coupled_timestep_check",
+  "intent": "TDDFT＋FDTDの結合で時間刻みを半分にし、電流・吸収エネルギー・六面収支と安定性を比較する",
+  "intent_i18n": {
+    "ja": "TDDFT＋FDTDの時間刻みとエネルギー授受を検証する",
+    "en": "Compare coupled TDDFT/FDTD timesteps, absorption and energy balance"
+  },
+  "keywords": [
+    "結合時間刻み",
+    "半分のdt",
+    "coupled timestep",
+    "temporal coupling",
+    "吸収エネルギー",
+    "エネルギー収支",
+    "電流比較",
+    "光の刻み",
+    "電子の刻み",
+    "field substeps",
+    "電流保持",
+    "predictor corrector",
+    "予測子修正子",
+    "電流外挿"
+  ],
+  "api": [
+    "salmonpy.coupled.CoupledStepper",
+    "salmonpy.coupled.NativeEHField.energy_observer",
+    "salmonpy.coupled.FieldSubcycledStepper"
+  ],
+  "guide": "COUPLED.md",
+  "guides": {
+    "ja": "COUPLED.md",
+    "en": "COUPLED.en.md"
+  },
+  "inputs": "Saved periodic ground state, compatible MPI calculation library, material and field configuration, independently chosen electronic/field steps and a common final time",
+  "outputs": "Current histories, absorption from the actual FDTD J·E time integral, field energy and surface flux balance, electron-number loss",
+  "examples": [],
+  "primary_absorption": "sum(dt_field * macro_volume * dot(J_used_by_FDTD, mean(E_before,E_after))); compare electronic energy gain minus this work as a primary coupling-time-accuracy diagnostic. Spatial transfer and propagation also contribute; physical success remains the user decision.",
+  "fixed_electronic_dt_field_scan": {
+    "electronic_dt_au": 0.04,
+    "field_dt_au": [
+      0.01,
+      0.005,
+      0.0025
+    ],
+    "field_steps_per_electronic_step": [
+      4,
+      8,
+      16
+    ],
+    "duration_au": 20,
+    "taylor_order": 4,
+    "absorption_Ha": [
+      7.276524715301669e-05,
+      7.131660034668124e-05,
+      7.059185061702105e-05
+    ],
+    "adjacent_current_relative_rms": [
+      0.000231353037102779,
+      0.00011446934561986536
+    ],
+    "adjacent_absorption_relative_difference": [
+      0.020312897688523436,
+      0.010266762003338684
+    ],
+    "max_electron_loss_fraction": 3.5e-13,
+    "max_discrete_field_balance_absolute_residual_Ha": 3e-14,
+    "assessment": "adjacent differences below5% screening target; fixed electronic dt/grid/k and short weak one-point study only",
+    "current_policy": "hold-last-accepted",
+    "predictor_corrector": "n",
+    "role": "comparison baseline, not standard extrapolation or complete coupled convergence"
+  },
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct",
+    "optional_dependencies": [
+      "mpi4py>=4,<5",
+      "MPI managed by the calling program launcher"
+    ],
+    "import_requires": [
+      "numpy"
+    ],
+    "runtime_profile": "explicit MPI managed by the calling program in-process shared library"
+  },
+  "external_input_source": "salmon-inputs",
+  "guide_section": {
+    "ja": "TDDFT＋FDTDの時間刻みを選ぶ",
+    "en": "Choose TDDFT + FDTD timesteps"
+  },
+  "electronic_dt_predictor_corrector_scan": {
+    "current_policy": "linear-extrapolation",
+    "predictor_corrector": "y",
+    "electronic_dt_au": [
+      0.04,
+      0.02,
+      0.01
+    ],
+    "field_steps_per_electronic_step": 4,
+    "duration_au": 16,
+    "field_work_Ha": [
+      8.189276715033568e-05,
+      8.188855693595634e-05,
+      8.188586664865767e-05
+    ],
+    "energy_work_defect_Ha": [
+      -3.2038711336005474e-08,
+      -9.892970924274959e-09,
+      -2.708795729578937e-09
+    ],
+    "work_defect_orders": [
+      1.6953403787216048,
+      1.868752232929907
+    ],
+    "current_difference_orders": [
+      1.994052418903672
+    ],
+    "absorption_difference_order": 0.646133447599038,
+    "assessment": "User judged present temporal accuracy sufficient; no further refinement. Explicit-input Si/PZ only; not spatial/k/long-time or universal second-order certification."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "COUPLED.md",
+      "en": "COUPLED.en.md"
+    },
+    "notes": [
+      "FieldSubcycledStepper accepts explicit initial_current=response.initial_current on all ranks to seed a fresh run with known physical currents. The mapping covers every plan point; unavailable currents must not be guessed. Omitting it retains zero initialization. This is not the LMC transport or a restore operation; see the bilingual COUPLED guide.",
+      "FieldSubcycledStepper current_policy defaults to linear-extrapolation: past accepted currents and trapezoidal electronic A with origin zero. hold-last-accepted is an explicit comparison option with electronic origin field_dt/2. Without predictor/corrector the measured electronic refinement is near first order. Explicit Si/PZ RT inputs with predictor/corrector y give current order 1.99 and work-defect orders 1.70/1.87; this is not uniform second-order certification for every observable or initialization route. No per-optical-step global collective is added. export_history/restore_history carry preceding J but are not a whole field/electron checkpoint or atomic unequal-step restart. Compare Delta E_el - integral J_charge dot E as a primary time-accuracy diagnostic, refining both steps separately; no second-order guarantee without measurements.",
+      "Unobserved FieldSubcycledStepper blocks require sp_eh_substeps: one field-group A/E point-value reduction per electronic update. Any optical callback preserves per-optical-step collection; a field-only routing vote occurs once per electronic update. Halo exchanges and error agreements are not included in this count. Frames distinguish A_electronic_over_c (actual drive) from A_field_integral_over_c/field.A (right-endpoint field integral). Detached history is not hash-bound to physical checkpoints; atomic unequal-step checkpoint bundles remain unsupported."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.coupled.CoupledStepper",
+        "checks": [
+          "salmonpy/timing.py:check_loop",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "per-point field/matter declarations during setup"
+      },
+      {
+        "api": "salmonpy.coupled.FieldSubcycledStepper",
+        "checks": [
+          "salmonpy/timing.py:check_loop",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "electronic interface declarations at subcycled setup, not proof of time-integration accuracy"
+      }
+    ]
+  },
+  "order": 690
+}

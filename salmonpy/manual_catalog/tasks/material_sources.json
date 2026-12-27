@@ -1,0 +1,85 @@
+{
+  "id": "material_sources",
+  "intent": "Materials ProjectまたはASE構造と全元素のPP候補を確認し、選択した資料をオフライン用に準備する",
+  "intent_i18n": {
+    "ja": "構造・PP候補の確認と明示的取得",
+    "en": "Acquire chosen structure/PP sources for offline preparation"
+  },
+  "keywords": [
+    "Materials Project",
+    "mp-api",
+    "pymatgen",
+    "ASE",
+    "PseudoDojo",
+    "構造取得",
+    "擬ポテンシャル",
+    "全元素",
+    "API key",
+    "オフライン",
+    "material sources"
+  ],
+  "api": [
+    "salmonpy.structure.StructureInput.from_materials_project",
+    "salmonpy.pseudopotentials.candidates_for_elements",
+    "salmonpy.preparation.prepare_material_sources",
+    "salmonpy.preparation.verify_material_sources"
+  ],
+  "guide": "PREPARATION.md",
+  "guides": {
+    "ja": "PREPARATION.md",
+    "en": "PREPARATION.en.md"
+  },
+  "guide_section": {
+    "ja": "構造と擬ポテンシャルの取得準備",
+    "en": "Acquire structure and potential sources"
+  },
+  "inputs": "Exact reviewed MP ID or local ASE/CIF structure, material_id, XC/relativity, optional exact PP catalog selections and explicit acquisition authorization; new destination. MP_API_KEY is environment-only, never stored.",
+  "outputs": "structure.extxyz, source provenance/raw MP structure, candidate/missing-element lists, selected PP receipts, source-file manifest; no GS/DFT execution.",
+  "examples": [
+    "from salmonpy.structure import StructureInput\nfrom salmonpy.preparation import prepare_material_sources\n# MP_API_KEY must be configured separately, after acquisition authorization.\n# structure = StructureInput.from_materials_project(\"mp-149\", allow_download=True)\n# Local alternative:\nstructure = StructureInput.from_file(\"reviewed.cif\", format=\"cif\")\nbundle = prepare_material_sources(structure, \"NEW_DIRECTORY\", material_id=\"sample\",\n    xc=\"PBE\", relativity=\"scalar-relativistic\")"
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "optional": "ASE for structure I/O; salmonpy[materials-project] with mp-api>=0.47.2 (tested with 0.47.x; the installed client version is recorded) for acquisition; current mp-api releases need Python>=3.12. Compute with local files can remain Python3.10.",
+    "execution": "Preparation only. No MPI, solver, build, job submission or implicit download."
+  },
+  "external_input_source": "materials-project",
+  "related_sources": [
+    "salmon-inputs",
+    "salmon-knowledge",
+    "pseudodojo"
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "PREPARATION.md",
+      "en": "PREPARATION.en.md"
+    },
+    "notes": [
+      "Select phase/cell/PP scientifically; do not silently substitute XC/SOC/occupancy.",
+      "allow_download gates acquisition; existing authorization persists, do not request it repeatedly.",
+      "Missing/unselected/pending PP entries remain explicit; DFT_input_ready=False.",
+      "Verify only declared file hashes after transfer; this does not certify source rights or physical suitability.",
+      "No API key in source records, JSON, job scripts or chat.",
+      "ASE/pymatgen exchange is available through StructureInput; see structure_grid. Saved research records and explicit structure-batch preparation/execution have separate existing APIs (outputs/structure_batch); they do not certify physical convergence.",
+      "candidates_for_elements searches the installed reference catalog, not the provider website. A missing element means no matching installed reference, not that PseudoDojo lacks a potential. Choose exact XC/relativity/catalog IDs explicitly; do not substitute automatically.",
+      "Preparing sources is not a complete DFT input. Verify structure, PP suitability, electron/state counts, cell/grid/k sampling and runtime capabilities separately before proposing execution."
+    ]
+  },
+  "contracts": [
+    "salmonpy.material-sources/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.material-sources/1": [
+      {
+        "api": "salmonpy.preparation.verify_material_sources",
+        "checks": [
+          "salmonpy/preparation.py:verify_material_sources"
+        ],
+        "scope": "source-bundle file integrity, not pseudopotential suitability or DFT readiness"
+      }
+    ]
+  },
+  "order": 830
+}

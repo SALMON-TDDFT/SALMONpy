@@ -1,0 +1,14 @@
+{
+  "qe_result_directory": "REPLACE_WITH_COMPLETED_QE_RESULT",
+  "frequency_tolerance_thz": 0.01,
+  "material_id": "Si",
+  "pseudopotentials": {
+    "Si": {"path": "Si.upf", "sha256": "REPLACE_WITH_SHA256", "local_channel": 0}
+  },
+  "dft_settings": {"states": 40, "grid": [32, 32, 32], "kmesh": [2, 2, 2], "xc": "libxc_pbe"},
+  "scf": {"max_iterations": 1000, "tolerance": 1e-9, "mixing_rate": 0.1},
+  "sampling": {
+    "thermal-300K": {"method": "harmonic", "parameters": {"temperature_k": 300, "quantum": true, "seed": 1234}}
+  },
+  "response": {"dt_au": 0.02, "response_steps": 1000, "impulse_A_over_c": 0.0001}
+}

@@ -1,0 +1,153 @@
+{
+  "id": "runtime",
+  "intent": "計算プログラムを取得・検証する。対応品がない場合だけ明示的に構築する",
+  "intent_i18n": {
+    "en": "Obtain and verify a prebuilt solver runtime; explicitly build only when unavailable",
+    "ja": "計算プログラムの取得・検証と明示的ビルド"
+  },
+  "keywords": [
+    "runtime",
+    "prebuilt",
+    "download",
+    "install",
+    "build",
+    "compile",
+    "ランタイム",
+    "配布",
+    "取得",
+    "ビルド",
+    "コンパイル",
+    "offline",
+    "air-gapped",
+    "オフライン",
+    "計算ノード",
+    "事前取得",
+    "転送",
+    "fast HSE checkpoint",
+    "HSE保存",
+    "HSE直接復元",
+    "計算プログラム",
+    "実行ファイル",
+    "ビルド済み",
+    "solver installation",
+    "NLCC",
+    "nlcc-forces",
+    "認証済み力",
+    "validated forces",
+    "source tree binding"
+  ],
+  "api": [
+    "salmonpy.runtime.inspect_runtime",
+    "salmonpy.runtime.install_runtime",
+    "salmonpy.runtime.load_runtime",
+    "salmonpy.runtime.build_runtime",
+    "salmonpy.runtime.load_validated_build"
+  ],
+  "inputs": "User memory/CPU budget and intent, platform, required features, trusted catalog or audited existing executable",
+  "outputs": "Verified SalmonExecutable; explicit build produces build.log/build.json with provenance and SHA256",
+  "guide": "RUNTIME.md",
+  "guides": {
+    "ja": "RUNTIME.md",
+    "en": "RUNTIME.en.md"
+  },
+  "examples": [
+    "from salmonpy.runtime import load_runtime\nengine = load_runtime('my-runtime', required=['tddft'])\n# DFT／TDDFT／バンドの入口へ executable=engine として渡す。\n# FDTDは engine.run(calculation, 'new-output', threads=2)。\n",
+    "import json\nfrom pathlib import Path\nfrom salmonpy.fdtd import SalmonExecutable\nrecord = json.loads(Path('NEW_BUILD/build.json').read_text())\nif record['status'] != 'built-and-audited':\n    raise RuntimeError('runtime build did not complete')\nengine = SalmonExecutable(record['executable'], record['sha256'])\n",
+    "from salmonpy.runtime import load_runtime\nengine = load_runtime('my-runtime', required=['tddft'])\n# Pass executable=engine to the existing DFT/TDDFT/band loaders.\n# For FDTD: engine.run(calculation, 'new-output', threads=2).\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "requires_full_salmon": false,
+    "validation_scope": "Own-repository CI 43554502676 passed on Linux x86_64 and macOS arm64/x86_64; local Mac Si current replay passed. Libxc force validation used a separate local build."
+  },
+  "decision_order": [
+    "reuse known memory/CPU budgets and intended workflow",
+    "reuse and verify existing audited runtime",
+    "select catalog artifact by interface, OS, CPU, OS/libc baseline and required features",
+    "install into new directory and verify hashes",
+    "if unavailable: explain toolchain and run explicit build only",
+    "validate relevant workflow before production"
+  ],
+  "forbidden": [
+    "compile or download on import",
+    "silently remove Libxc requirement",
+    "claim Windows full runtime support based on LD wheels",
+    "invent a public URL",
+    "treat hash-only audit as scientific validation"
+  ],
+  "publication_status": "Source candidate only. No hosted runtime archives registered.",
+  "guide_section": {
+    "ja": "使い方に合うものを選ぶ",
+    "en": "Choose by how the program will be called"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RUNTIME.md",
+      "en": "RUNTIME.en.md"
+    },
+    "notes": [
+      "HSE internal serial Fortran context supports direct numeric-state checkpoint via rt_checkpoint; validate runtime/adapter/GS/input/archive hashes and same configuration. This is not the MPI managed by the calling program E/H coupler or a stable Python/C API. See RUNTIME guides. Conventional HSE is not an execution engine.",
+      "Before submission use python -m salmonpy.runtime check-input --executable PATH --sha256 RECORDED_SHA256 --input SALMON_NAMELIST to compare requested XC and compiled Libxc branch without execution. Linked-library presence is insufficient; this check does not certify all functional IDs or shared-library backends."
+    ]
+  },
+  "contracts": [
+    "salmonpy.runtimes/1",
+    "salmonpy.runtime/1",
+    "salmonpy.nlcc-forces/1",
+    "salmonpy.nlcc-native-validation/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.runtimes/1": [
+      {
+        "api": "salmonpy.runtime.inspect_runtime",
+        "checks": [
+          "salmonpy/runtime.py:_catalog"
+        ],
+        "scope": "catalog schema/list and candidate filtering only; no downloaded-file or publisher validation"
+      }
+    ],
+    "salmonpy.runtime/1": [
+      {
+        "api": "salmonpy.runtime.load_runtime",
+        "checks": [
+          "salmonpy/runtime.py:_manifest"
+        ],
+        "scope": "selected bundle metadata and full file integrity verification; no numerical execution or physical certification"
+      }
+    ],
+    "salmonpy.nlcc-forces/1": [
+      {
+        "api": "salmonpy.runtime.load_runtime",
+        "checks": [
+          "salmonpy/_runtime_capabilities.py:validate_nlcc_receipt"
+        ],
+        "scope": "matching binary/source/scope and bounded native/application/reference evidence; no solver execution, independent evidence authentication or material convergence certification"
+      },
+      {
+        "api": "salmonpy.runtime.load_validated_build",
+        "checks": [
+          "salmonpy/_runtime_capabilities.py:validate_nlcc_receipt"
+        ],
+        "scope": "matching binary/source/scope and bounded native/application/reference evidence; no solver execution, independent evidence authentication or material convergence certification"
+      }
+    ],
+    "salmonpy.nlcc-native-validation/1": [
+      {
+        "api": "salmonpy.runtime.load_runtime",
+        "checks": [
+          "salmonpy/_runtime_capabilities.py:validate_nlcc_receipt"
+        ],
+        "scope": "nested XC/core and present MPI metadata admitted only within a matching outer receipt; MPI-linked build requires separate matching MPI evidence"
+      },
+      {
+        "api": "salmonpy.runtime.load_validated_build",
+        "checks": [
+          "salmonpy/_runtime_capabilities.py:validate_nlcc_receipt"
+        ],
+        "scope": "nested XC/core and present MPI metadata admitted only within a matching outer receipt; MPI-linked build requires separate matching MPI evidence"
+      }
+    ]
+  },
+  "order": 10
+}

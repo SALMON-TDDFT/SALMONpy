@@ -1,0 +1,70 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "molecular_scf",
+  "parameters": {
+    "material_id": "C2H2",
+    "numbers": [
+      6,
+      1,
+      6,
+      1
+    ],
+    "positions_bohr": [
+      [
+        0,
+        0,
+        1.1332252977
+      ],
+      [
+        0,
+        0,
+        3.1412104518
+      ],
+      [
+        0,
+        0,
+        -1.1332252977
+      ],
+      [
+        0,
+        0,
+        -3.1412104518
+      ]
+    ],
+    "box_bohr": [
+      12,
+      12,
+      16
+    ],
+    "pseudopotentials": [
+      {
+        "file": "C_rps.dat",
+        "atomic_number": 6,
+        "local_channel": 1
+      },
+      {
+        "file": "H_rps.dat",
+        "atomic_number": 1,
+        "local_channel": 0
+      }
+    ],
+    "electrons": 10,
+    "states": 6,
+    "grid": [
+      24,
+      24,
+      32
+    ],
+    "xc": "b3lyp",
+    "scf": {
+      "max_iterations": 400,
+      "tolerance": 1e-07,
+      "mixing_method": "broyden",
+      "mixing_rate": 0.15,
+      "initial_wavefunction": "gauss",
+      "random_seed": 123
+    },
+    "steps": 46,
+    "continue_steps": 4
+  }
+}

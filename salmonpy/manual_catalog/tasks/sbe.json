@@ -1,0 +1,85 @@
+{
+  "id": "sbe",
+  "intent": "SBEでAからJを計算する",
+  "keywords": [
+    "SBE",
+    "結晶",
+    "A→J",
+    "電子の動き",
+    "レーザー",
+    "電子ダイナミクス",
+    "laser induced current",
+    "laser",
+    "current",
+    "electron dynamics"
+  ],
+  "api": [
+    "salmonpy.sbe.SBEInitialState.from_salmon",
+    "salmonpy.crystal.respond"
+  ],
+  "inputs": "eigen/k/tm files and model parameters; A/c samples",
+  "outputs": "electric (charge) current density j; SALMON matter current = -j (state.matter_current)",
+  "guide": "SBE.md",
+  "examples": [
+    "import numpy as np\nfrom salmonpy.sbe import SBEInitialState\nfrom salmonpy.crystal import respond\nfrom salmonpy.fields import AcosPulse\n\ninitial = SBEInitialState.from_salmon(\n    'gs_export', 'Si', bands=32, kpoints=512, electrons=32,\n    lattice=np.diag([10.26]*3), active_bands=32,\n    correction_order=0, nonlocal_correction=False)\ndrive = AcosPulse(amplitude=0.01, omega=0.056, duration=100.).sample(\n    np.arange(2001)*0.05)\nresult = respond(initial, drive)\n# Independent repeat: no excitation history is carried over.\nrepeat = respond(initial, drive)\na = initial.new_state(dt=0.05, initial_A=drive.values[0])\nb = initial.new_state(dt=0.05, initial_A=drive.values[0])\nJ = a.step(drive.values[1])  # b remains at its initial state\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/sbe_response.py",
+      "module": "salmonpy.examples.sbe_response"
+    },
+    {
+      "path": "examples/sbe_from_salmon.py",
+      "module": "salmonpy.examples.sbe_from_salmon"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "SBEでAからJを計算する",
+    "en": "Compute crystalline A-to-J response with SBE"
+  },
+  "dimension_guidance": {
+    "status": "advisory",
+    "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+    "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+    "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+    "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+    "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+  },
+  "guides": {
+    "ja": "SBE.md",
+    "en": "SBE.en.md"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "SBE.md",
+      "en": "SBE.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: sbe_response, sbe_from_salmon. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.crystal.respond",
+        "checks": [
+          "salmonpy/crystal.py:respond",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "A/c waveform and physical-current declarations before observation/update"
+      }
+    ]
+  },
+  "order": 70
+}

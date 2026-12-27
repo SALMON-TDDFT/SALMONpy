@@ -1,0 +1,70 @@
+{
+  "id": "fast_hse_symmetry",
+  "intent": "HSE計算でk点の対称性を使い、外場と保存／再開の条件を確認する",
+  "intent_i18n": {
+    "ja": "HSE計算でk点の対称性を使い、外場と保存／再開の条件を確認する",
+    "en": "Use k-point symmetry in HSE calculations and check field and restart conditions"
+  },
+  "keywords": [
+    "HSE symmetry",
+    "HSE 対称性",
+    "HSE",
+    "orbit reuse",
+    "独立交換コア",
+    "HSE tiny gradient",
+    "Libxc cancellation",
+    "極小勾配",
+    "sym.dat",
+    "symmetry preflight",
+    "初期化 事前検査",
+    "cell grid atom preflight",
+    "セル 原子 格子 事前検査",
+    "general cell",
+    "一般セル",
+    "x y polarization",
+    "円偏光",
+    "circular polarization",
+    "symmetry learned",
+    "symmetry PT-CN",
+    "対称性 学習",
+    "history ready prediction"
+  ],
+  "api": [
+    "salmonpy.fast_hse_mpi.NativeFastHSEBackend"
+  ],
+  "guide": "FAST_HSE_SYMMETRY.md",
+  "guides": {
+    "ja": "FAST_HSE_SYMMETRY.md",
+    "en": "FAST_HSE_SYMMETRY.en.md"
+  },
+  "environment": {
+    "import_requires": [],
+    "native": "Hash-verified matching MPI managed by the calling program library with symmetry protocol1; no build/download on import. Matching Fortran modules are needed only to compile explicit solver probes. Group2 additionally requires sp_fast_hse_symmetry_kmpi_protocol()==1. General-cell symmetry additionally requires sp_fast_hse_general_cell_protocol()==1; retained groups not preserving Cartesian z require sp_fast_hse_symmetry_field_protocol()==1. New symmetry Taylor strict/learned and PT-CN modes require sp_fast_hse_symmetry_history_protocol()==1.",
+    "scope": "Explicit allow_symmetry=True: CPU scalar periodic full-q Taylor/PT-CN with matching history capability, internal k ranks up to the representative k count (one/two validated); group2 requires symmetry_kmpi_protocol 1 or 2 and larger groups protocol 2; one solver initialization per process. Default remains denied."
+  },
+  "external_input_source": "salmon-inputs",
+  "inputs": "Owned cell/grid/k representatives/weights/symmetry operations and source orbitals; fixed live model settings",
+  "outputs": "Bounded opt-in TDDFT current/energy, direct/protected resume and exchange-owner regression evidence; no general reduced internal-k MPI promise",
+  "examples": [
+    "from salmonpy.fast_hse_mpi import NativeFastHSEBackend\nbackend = NativeFastHSEBackend(build_record, work_root, allow_symmetry=True)\n# Explicit MPI subgroup size1/2; actual A must preserve retained group.",
+    "from importlib.resources import files\nprobe = files('salmonpy').joinpath('_runtime_source/tests/native/test_hse_symmetry_resources.f90')\n# Native probe source only; compile explicitly with matching HSE modules/library.",
+    "from importlib.resources import files\nprobe = files('salmonpy').joinpath('_runtime_source/tests/native/test_hse_symmetry_checkpoint.f90')\n# Compile explicitly; exchange core only, not symmetric TDDFT/FDTD resume.",
+    "from importlib.resources import files\nprobe = files('salmonpy').joinpath('_runtime_source/tests/native/test_hse_symmetry_tddft.f90')\n# Explicit compile against matching MPI HSE modules/library; internal opt-in only."
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "FAST_HSE_SYMMETRY.md",
+      "en": "FAST_HSE_SYMMETRY.en.md"
+    },
+    "notes": [
+      "The scalar symmetry interface does not enable SOC. The synthetic spinor k-point FFT benchmarks do not authorize allow_symmetry=True for SOC.",
+      "Supported: periodic fixed-ion unpolarized CPU HSE, k-point decomposition per electronic group with at most one rank per representative k point (one/two ranks validated; larger groups unvalidated). Requires a compatible library, GS and symmetry bundle.",
+      "Explicit allow_symmetry=True is required. Every retained operation must preserve the actual three-component A/c at every step, including circular polarization. No field projection or silent symmetry switch.",
+      "Taylor factor off/strict/learned and PT-CN off/learned require the documented library capabilities. Keep the same MPI decomposition for direct restart.",
+      "The mpi_mixed_native verification example requires --hse-symmetry and an equivalent full-k GS via --hse-reference-bundle; it is not automatic GS conversion. Small software comparisons do not replace physical convergence tests."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 470
+}

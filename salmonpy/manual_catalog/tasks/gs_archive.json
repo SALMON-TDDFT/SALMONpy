@@ -1,0 +1,148 @@
+{
+  "id": "gs_archive",
+  "intent": "明示的GS配列を可搬Zarr v3形式で保存・検証・部分読み出しする",
+  "keywords": [
+    "GS/2",
+    "Zarr",
+    "archive",
+    "GS配列",
+    "可搬",
+    "軌道ブロック",
+    "load_archive",
+    "portable GS to native",
+    "GS配列読み込み",
+    "archive_origin",
+    "GS reexport",
+    "reexport",
+    "再保存",
+    "retained-gs-reexport/1"
+  ],
+  "api": [
+    "salmonpy.gs_archive.save_ground_state",
+    "salmonpy.gs_archive.GroundStateArchive",
+    "salmonpy.gs_native.GammaRestartConverter",
+    "salmonpy.dft.GroundStateResult.export_archive",
+    "salmonpy.gs_native.SerialRestartConverter",
+    "salmonpy.native_gs.NativeGSSession.load_archive",
+    "salmonpy.native_gs.NativeGSState.archive_origin",
+    "salmonpy.gs_archive.GroundStateArchive.open",
+    "salmonpy.tddft.TDDFTInitialState.from_salmon"
+  ],
+  "inputs": "Caller-supplied periodic unpolarized arrays and explicit physical conventions; not solver GS/1 records",
+  "outputs": "Hash-verified Zarr v3 GS/2 archive, immutable metadata and lazy k/band reads",
+  "guide": "GS_ARCHIVE.md",
+  "guides": {
+    "ja": "GS_ARCHIVE.md",
+    "en": "GS_ARCHIVE.en.md"
+  },
+  "examples": [
+    "from salmonpy.gs_archive import GroundStateArchive\na = GroundStateArchive.open('existing-gs-array-archive')\nu = a.wavefunctions(0, 0, 1)\n"
+  ],
+  "environment": {
+    "requires_full_salmon": false,
+    "requires_zarr": false,
+    "native_import_requires": "explicit converter/paired serial engine, compatible standard shared runtime, MPI managed by the calling program, matching potentials; see retained-GS guide"
+  },
+  "limitations": [
+    "solver conversion is serial paired GNU/unpolarized; Gamma API unchanged, multi-k requires aligned orthogonal cell and new probed SerialRestartConverter",
+    "Export only strict DFT-generated regular meshes; GS/1 converter export stays serial; retained GS export/import has separate MPI paths; no spin/nonorthogonal/foreign compiler conversion or physical convergence certification",
+    "General k/current equality uses explicit tolerances because text precision and solver weight renormalization can alter rounding"
+  ],
+  "external_input_source": "zarr-specs",
+  "intent_i18n": {
+    "ja": "明示的GS配列を可搬Zarr v3形式で保存・検証・部分読み出しする",
+    "en": "Write, verify and partially read portable Zarr-v3 caller-supplied GS arrays"
+  },
+  "example_files": [
+    "examples/portable_gs.py"
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "GS_ARCHIVE.md",
+      "en": "GS_ARCHIVE.en.md"
+    },
+    "notes": [
+      "load_archive collectively converts GS/2 once on subgroup root via explicit probed Gamma/SerialRestartConverter + paired serial engine + matching potentials, then invokes existing solver GS import with compatible k/orbital/spatial MPI. Requires shared new converted destination, not shared source archive. Existing outputs preserved, incomplete conversions cleaned; completed bundle remains caller-owned. No implicit build/download/SCF. Initialize arrays, not archived energy/eigenvalues/mixing/in-progress SCF caches; imported convergence stays None, forces unavailable. Inherit archived material ID unless explicitly overridden; retain source hashes/lineage via archive_origin. Known record marker/integer width mismatch rejects; missing compiler/source attestation warns, not blanket stops. Other solver recovery/platform/converter restrictions remain.",
+      "Gamma retained initialization stages an equivalent explicit Gamma k table so solver DFT uses complex allocation and preserves GS/2 imaginary components; table hash is recorded. This changes neither coordinates nor physical Gamma sampling. Synthetic solver Gamma orbital/spatial MPI readback/current/independence/resume tests pass.",
+      "load_archive captures small immutable source metadata/geometry/eigenvalue/sampling arrays, not source wavefunctions. A live GS/2-imported owner can export_archive even after source removal: solver orbitals/occupations, source-weight reconstructed density; carried source energy/eigenvalues/model/k data labelled in retained-gs-reexport/1 provenance with source manifest SHA. Current convergence stays None; inherited claim is separate. New reader required for new provenance, old provenance unchanged. Raw legacy-load owners with unknown model remain unsupported. Does not transfer existing RT checkpoint identities or restore SCF mixing/caches. Complex reads preserve bits without arithmetic and reject NaN/Inf collectively."
+    ]
+  },
+  "contracts": [
+    "salmonpy.gs/2",
+    "salmonpy.gs-native-export/1",
+    "salmonpy.retained-gs-export/1",
+    "salmonpy.retained-gs-reexport/1",
+    "salmonpy.gs-gamma-bundle/1",
+    "salmonpy.gs-serial-bundle/1",
+    "salmonpy.retained-gs-import/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.gs/2": [
+      {
+        "api": "salmonpy.gs_archive.GroundStateArchive.open",
+        "checks": [
+          "salmonpy/gs_archive.py:GroundStateArchive.open"
+        ],
+        "scope": "archive schema/inventory/chunks/array metadata and read-time integrity checks; no automatic SCF or RT restart"
+      }
+    ],
+    "salmonpy.gs-native-export/1": [
+      {
+        "api": "salmonpy.gs_archive.save_ground_state",
+        "checks": [
+          "salmonpy/gs_archive.py:_export_provenance",
+          "salmonpy/gs_archive.py:_physical"
+        ],
+        "scope": "Export-origin metadata and local-channel species checks; not source authentication, independent restart data or physical convergence evidence."
+      }
+    ],
+    "salmonpy.retained-gs-export/1": [
+      {
+        "api": "salmonpy.gs_archive.save_ground_state",
+        "checks": [
+          "salmonpy/gs_archive.py:_export_provenance",
+          "salmonpy/gs_archive.py:_physical"
+        ],
+        "scope": "Export-origin metadata and local-channel species checks; not source authentication, independent restart data or physical convergence evidence."
+      }
+    ],
+    "salmonpy.retained-gs-reexport/1": [
+      {
+        "api": "salmonpy.gs_archive.save_ground_state",
+        "checks": [
+          "salmonpy/gs_archive.py:_export_provenance",
+          "salmonpy/gs_archive.py:_physical"
+        ],
+        "scope": "Export-origin metadata and local-channel species checks; not source authentication, independent restart data or physical convergence evidence."
+      }
+    ],
+    "salmonpy.gs-gamma-bundle/1": [
+      {
+        "api": "salmonpy.tddft.TDDFTInitialState.from_salmon",
+        "checks": [
+          "salmonpy/gs_native.py:_receipt_environment"
+        ],
+        "scope": "When conversion receipt exists, check runtime/environment/native file hashes and serial kpoint hash without spawning; absent receipt is ordinary input, not conversion proof."
+      }
+    ],
+    "salmonpy.gs-serial-bundle/1": [
+      {
+        "api": "salmonpy.tddft.TDDFTInitialState.from_salmon",
+        "checks": [
+          "salmonpy/gs_native.py:_receipt_environment"
+        ],
+        "scope": "When conversion receipt exists, check runtime/environment/native file hashes and serial kpoint hash without spawning; absent receipt is ordinary input, not conversion proof."
+      }
+    ],
+    "salmonpy.retained-gs-import/1": [
+      {
+        "api": "salmonpy.native_gs.NativeGSSession.load_archive",
+        "checks": [
+          "salmonpy/_gs_archive.py:load_archive"
+        ],
+        "scope": "Input/record-profile admission and immutable import lineage; inherited convergence separate from unknown new SCF convergence. Synthetic converter/native-load tests, not new numerical/MPI validation."
+      }
+    ]
+  },
+  "order": 280
+}

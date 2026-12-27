@@ -1,0 +1,50 @@
+{
+  "id": "ld_subpixel",
+  "intent": "LDの中心周波数に合わせてFDTD界面セルを平滑化する",
+  "intent_i18n": {
+    "en": "Prepare LD-only subpixel FDTD interface coefficients at the pulse carrier",
+    "ja": "LD専用の界面平滑化"
+  },
+  "keywords": [
+    "subpixel",
+    "界面平滑化",
+    "曲面",
+    "LD界面",
+    "reference frequency",
+    "smoothing"
+  ],
+  "api": [
+    "salmonpy.subpixel.SubpixelSmoothing",
+    "salmonpy.subpixel.effective_material"
+  ],
+  "guide": "FDTD_MATERIALS.md",
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "runtime": "matching explicitly built/prebuilt FDTD updates of E and H runtime; no implicit build or launch"
+  },
+  "examples": [
+    "from dataclasses import replace\nfrom salmonpy.subpixel import SubpixelSmoothing\nsmoothed = replace(calculation, smoothing=SubpixelSmoothing())"
+  ],
+  "outputs": "LD-only coefficient asset and solver reference/fallback summary; never transform SBE/TDDFT constitutive state",
+  "guide_section": {
+    "ja": "LD専用：中心周波数に合わせた界面平滑化",
+    "en": "LD-only reference-frequency subpixel smoothing"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 620
+}

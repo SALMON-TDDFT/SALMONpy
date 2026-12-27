@@ -1,0 +1,63 @@
+{
+  "id": "nonuniform_dielectric_grid_check",
+  "intent": "Explicit periodic 3-D E/H propagation with positive nondispersive diagonal permittivity",
+  "keywords": [
+    "nonuniform",
+    "dielectric",
+    "Yee",
+    "非一様格子",
+    "誘電率",
+    "電束",
+    "PML",
+    "boundary work",
+    "energy balance",
+    "吸収境界",
+    "境界仕事"
+  ],
+  "api": [
+    "salmonpy.convergence.run_dielectric_grid_check"
+  ],
+  "guide": "FDTD_MATERIALS.en.md",
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "inputs": "local-grid plan, dt, steps, epsilon: positive real scalar, diagonal triple or C-order (3,nz,ny,nx) at E Yee positions; optional source_profile, source_samples, initial_amplitude and vacuum-collar pml_thickness/pml_order/pml_reflection",
+  "outputs": "epsilon-weighted discrete energy drift, divergence D/H, material CFL bound and step-indexed probes; with source/PML, readonly balance_history and independent boundary-work/energy-budget diagnostics",
+  "examples": [
+    "from salmonpy.convergence import run_dielectric_grid_check\n# result = run_dielectric_grid_check(plan, epsilon=[2.,3.,4.], dt=0.005, steps=1000)"
+  ],
+  "external_input_source": "packaged-examples",
+  "sample_files": [
+    "examples/grid_propagation_check.py"
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution_requires": "matching bundled Fortran calculation library",
+    "requires_full_salmon": false
+  },
+  "guide_section": {
+    "ja": "正の非分散誘電率を与える",
+    "en": "Supply positive nondispersive permittivity"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "Explicit computation only where permitted; grid preparation does not launch it.",
+      "This entry is nondispersive only; use nonuniform_ld_grid_check for LD. Use nonuniform_tensor_grid_check for rotated nondispersive tensors. Vacuum-collar PML and sources are supported; MPI, molecule and restart remain unavailable.",
+      "No implicit cell-to-Yee averaging; provide each E component coefficient at its own position.",
+      "The uniform-grid executable namelist is unsupported; use coordinate_fdtd_state for serial owned states.",
+      "Use balance_history for stored field + material + material heat + external source work + independently accumulated PML boundary work minus initial stored energy. Energies in this history are Hartree; boundary work is not material heat.",
+      "PML itself must be vacuum. Keep actual constitutive contrast and its tensor support outside the absorber/walls. A vacuum-equivalent material ID is allowed. Material-internal PML is unsupported, not silently approximated.",
+      "Dark starts use measured peak energy/work normalization. Source work uses the final corrected E midpoint. With PML, tensor port and Gauss diagnostics use interior nodes. For serial FDTD-state integration use coordinate_fdtd_state. MPI and restart remain unavailable here."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 730
+}

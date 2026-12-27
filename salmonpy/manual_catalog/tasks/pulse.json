@@ -1,0 +1,59 @@
+{
+  "id": "pulse",
+  "intent": "光パルスを作る",
+  "keywords": [
+    "波形",
+    "パルス",
+    "pulse",
+    "laser pulse",
+    "waveform"
+  ],
+  "api": [
+    "salmonpy.fields.AcosPulse",
+    "salmonpy.fields.sample_pulses"
+  ],
+  "inputs": "pulse parameters; time grid",
+  "outputs": "FieldSamples: time and A/c",
+  "guide": "WORKFLOWS.ja.md",
+  "examples": [
+    "import numpy as np\nfrom salmonpy.fields import AcosPulse, sample_pulses\npulses = [AcosPulse(.01, .2, 100., start=10.),\n          AcosPulse(.01, .2, 100., start=130.)]\nA = sample_pulses(pulses, np.arange(0., 250., .1))\nE = A.electric_field()\n# A.write_salmon('new-pulse.data')  # four columns for ae_shape1='input', unit_system='au'\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/pulse_spectrum.py",
+      "module": "salmonpy.examples.pulse_spectrum"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "光パルスを作る",
+    "en": "Create optical pulses"
+  },
+  "guide_section": {
+    "ja": "計算を始めずに光パルスを作る",
+    "en": "Pulse creation independent of a solver"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "WORKFLOWS.ja.md",
+      "en": "WORKFLOWS.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: pulse_spectrum. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 60,
+  "guides": {
+    "ja": "WORKFLOWS.ja.md",
+    "en": "WORKFLOWS.md"
+  }
+}

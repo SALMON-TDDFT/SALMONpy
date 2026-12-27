@@ -1,0 +1,332 @@
+! Mock owner with solver ACE and history declarations supplied by the generator.
+module salmonpy_tddft_context
+ use exx_rt_state
+ use hse_checkpoint
+ use exx_ace
+ use exx_factor_history
+ implicit none
+ type grid
+  integer::num(3)=8,is(3)=1,ie(3)=8
+ end type
+ type layout
+  integer::isize_r=1,isize_o=1,isize_k=1,io_s=1,io_e=2,ik_s=1,ik_e=8,no=2,nk=8
+ end type
+ type clock
+  integer::accepted=47
+ end type
+ type tddft_context
+  type(grid)::lg,mg
+  type(layout)::info,system
+  type(s_exx_rt_state)::hse
+  type(numeric_payload),allocatable::pending_hse
+  type(clock),allocatable::pending
+  integer,allocatable::step_saved
+  logical::checkpoint_failed=.false.
+  integer::accepted=47
+ end type
+contains
+! INSERT_OBSERVER
+ subroutine fill(ace,hist,step)
+  type(s_exx_ace),intent(out)::ace
+  type(s_factor_history),allocatable,intent(out)::hist(:)
+  integer,intent(out)::step
+  integer::i,j,k,l,n
+  step=47
+  allocate(ace%factors(512,2,8),hist(8))
+  ace%dv=0.125d0
+  ace%condition=2.5d0
+  do k=1,8
+   associate(h=>hist(k))
+    allocate(h%x(512,2,3))
+    h%interval=2
+    h%n_teach=2
+    h%count=3
+    h%last=46
+    h%ready=.true.
+    h%teachers=20+k
+    h%g=reshape([(real(10*k+i,8),i=1,4)],[2,2])
+    h%b=[10*k+5,10*k+6]
+    h%coeff=[10*k+7,10*k+8]
+    do j=1,2
+     do i=1,512
+      n=i+1000*j+10000*k
+      ace%factors(i,j,k)=cmplx(n,-n,8)
+      do l=1,3
+       h%x(i,j,l)=cmplx(n+100000*l,-n-l,8)
+      enddo
+     enddo
+    enddo
+   end associate
+  enddo
+  ace%factors(1,1,1)=cmplx(1d0,-0d0,8)
+ end subroutine
+end module
+
+! INSERT_REGISTRY
+
+module mock_controls
+ use fixture_coverage,only:checkpoint_cover_tile,checkpoint_cover_complete
+ use exx_symmetry,only:s_exx_symmetry_map
+ use fixture
+ use salmonpy_tddft_context
+ implicit none
+ type(tddft_context),allocatable,target,save::ctx
+ integer(c_int64_t),save::install_count=0
+contains
+ subroutine mock_init() bind(C)
+  allocate(handles(1),ctx)
+  handles(1)%context=>ctx
+  handles(1)%generation=3
+ end subroutine
+ integer(c_int) function mock_discard() bind(C)
+  integer::stage,status
+  mock_discard=1
+  if(.not.allocated(ctx))return
+  stage=4
+  call discard_payload(stage,status)
+  mock_discard=status
+ contains
+  subroutine discard_payload(stage,status)
+   integer,intent(in)::stage
+   integer,intent(out)::status
+   status=1
+! INSERT_DISCARD
+  end subroutine
+ end function
+
+ integer(c_int) function mock_close() bind(C)
+  mock_close=1
+  if(.not.allocated(ctx))return
+  nullify(handles(1)%context)
+  deallocate(ctx)
+  mock_close=0
+ end function
+
+ integer(c_int) function mock_released() bind(C)
+  mock_released=merge(1,0,.not.allocated(ctx).and..not.associated(handles(1)%context))
+ end function
+
+ subroutine mock_event(mode,fault) bind(C)
+  integer(c_int),value::mode,fault
+  if(allocated(ctx%pending))deallocate(ctx%pending,ctx%pending_hse)
+  if(mode==2)then
+   allocate(ctx%pending,ctx%pending_hse)
+   call fill(ctx%pending_hse%ace,ctx%pending_hse%factor_history,ctx%pending_hse%factor_step)
+   if(fault==1)ctx%pending_hse%ace%factors(1,1,1)=cmplx(1d0,0d0,8)
+   if(fault==2)deallocate(ctx%pending_hse%factor_history(8)%x)
+  else if(mode==3)then
+   call fill(ctx%hse%ace,ctx%hse%factor_history,ctx%hse%factor_step)
+   if(fault==1)ctx%hse%factor_history(8)%x(512,2,3)=cmplx(0d0,0d0,8)
+   if(fault==2)ctx%hse%factor_history(4)%coeff(2)=-1d0
+  endif
+  call ace_observe_transition(1,mode,0)
+ end subroutine
+ ! Distinct transport sentinels, not a physical symmetry model.
+ subroutine fill_map(m,tag)
+  type(s_exx_symmetry_map),intent(out)::m
+  integer,intent(in)::tag
+  integer::i
+  m%nfull=4+tag
+  m%nrep=2+tag
+  m%nsym=3+tag
+  m%max_little=1+tag
+  m%n=[2,3,1]+tag
+  m%h=[0.25d0,0.5d0,0.75d0]+tag
+  m%cell=reshape([(i+tag,i=1,9)],[3,3])
+  m%inverse_cell=-m%cell
+  m%cached_first=2+tag
+  m%cached_count=3+tag
+  m%cart_rotation=reshape([(i+tag,i=1,27)],[3,3,3])
+  m%rotation=-m%cart_rotation
+  m%translation=reshape([(i+tag,i=1,9)],[3,3])
+  m%full_k=reshape([(i+tag,i=1,12)],[3,4])
+  m%rep_k=reshape([(i+tag,i=1,6)],[3,2])
+  m%first=[1,3,5]+tag
+  m%owner=[1,1,2,2]+tag
+  m%operations=reshape([(i+tag,i=1,12)],[3,4])
+  m%multiplicity=[1,2,3,1]+tag
+  m%grid=reshape([(i+tag,i=1,18)],[6,3])
+  m%phase_offset=[0,2,5,6]+tag
+  m%cached_phase=reshape([(cmplx(i+tag,-i,8),i=1,36)],[6,6])
+ end subroutine
+
+! INSERT_SYMMETRY_CHECKS
+
+ ! Test-only in-memory fixture. No file access, native solver or MPI.
+ subroutine mock_stage_buffers(factors,history,scalars,counts,stats) bind(C)
+  integer(c_int64_t),intent(in)::factors(2,512,2,8),history(2,512,2,3,8),scalars(2),stats(8,8)
+  integer(c_int32_t),intent(in)::counts(6,8)
+  if(allocated(ctx%pending).or.allocated(ctx%pending_hse))error stop 'candidate exists'
+  allocate(ctx%pending,ctx%pending_hse)
+  call populate(ctx%pending_hse,512,2,factors,history,scalars,counts,stats)
+  allocate(ctx%pending_hse%symmetry)
+  call fill_map(ctx%pending_hse%symmetry,0)
+  ctx%pending_hse%kernel_pair_fft_pairs=123
+  call ace_observe_transition(1,2,0)
+ end subroutine
+
+ subroutine populate(p,rows,cols,factors,history,scalars,counts,stats)
+   type(numeric_payload),intent(out)::p
+   integer,intent(in)::rows,cols
+   integer(c_int64_t),intent(in)::factors(2,rows,cols,8),history(2,rows,cols,3,8),scalars(2),stats(8,8)
+   integer(c_int32_t),intent(in)::counts(6,8)
+   integer::k
+   p%factor_step=47
+   allocate(p%ace%factors(rows,cols,8),p%factor_history(8))
+   p%ace%factors=reshape(transfer(factors,(0d0,0d0),rows*cols*8),[rows,cols,8])
+   p%ace%dv=transfer(scalars(1),0d0)
+   p%ace%condition=transfer(scalars(2),0d0)
+   do k=1,8
+    associate(h=>p%factor_history(k))
+     allocate(h%x(rows,cols,3))
+     h%x=reshape(transfer(history(:,:,:,:,k),(0d0,0d0),rows*cols*3),[rows,cols,3])
+     h%interval=counts(1,k)
+     h%n_teach=counts(2,k)
+     h%count=counts(3,k)
+     h%last=counts(4,k)
+     h%teachers=counts(5,k)
+     h%ready=counts(6,k)==1
+     h%g=reshape(transfer(stats(1:4,k),0d0,4),[2,2])
+     h%b=transfer(stats(5:6,k),0d0,2)
+     h%coeff=transfer(stats(7:8,k),0d0,2)
+    end associate
+   enddo
+ end subroutine
+
+ ! Four saved dense tiles only. Optionally hand the observed candidate to the diagnostic route.
+ integer(c_int) function mock_merge(retain,count,coverage,bounds,f,h,s,n,g,steps,fo,ho,so,no,go) bind(C)
+  integer(c_int),value::retain,count
+  integer(c_int64_t),intent(out)::coverage(5)
+  integer(c_int32_t),intent(in)::bounds(2,4,4),n(6,8,4)
+  integer(c_int64_t),intent(in)::f(2,256,1,8,4),h(2,256,1,3,8,4),s(2,4),g(8,8,4)
+  integer(c_int32_t),intent(out)::steps(2),no(6,8)
+  integer(c_int64_t),intent(out)::fo(2,512,2,8),ho(2,512,2,3,8),so(2),go(8,8)
+  type(tddft_context)::receiver
+  type(numeric_payload)::shard
+  integer::j,ios,lo(4),hi(4)
+  integer,parameter::lower(4)=[1,1,1,1],upper(4)=[8,8,8,2]
+  integer::boxes(4,2,4),used,outside
+  integer(8)::filled
+  logical::complete
+  mock_merge=11
+  coverage=0
+  if(count<0.or.count>4)return
+  ios=0
+  used=0
+  filled=0_8
+  outside=0
+  ! Check the entire layout before reading any donor buffers.
+  do j=1,count
+   lo=bounds(1,:,j)
+   hi=bounds(2,:,j)
+   if(any(lo<lower).or.any(hi>upper))outside=j
+   call checkpoint_cover_tile(boxes,used,filled,lo,hi,lower,upper,ios)
+   if(ios/=0)exit
+  enddo
+  complete=checkpoint_cover_complete(filled,lower,upper)
+  coverage=[int(used,8),filled,int(ios,8),int(outside,8),merge(1_8,0_8,complete)]
+  ! Native coverage clips tiles. This fixed fixture also requires in-grid donors.
+  if(ios/=0.or.outside/=0.or..not.complete)return
+  allocate(receiver%pending,receiver%pending_hse)
+  do j=1,count
+   lo=bounds(1,:,j)
+   hi=bounds(2,:,j)
+   if(product(hi(:3)-lo(:3)+1)/=256.or.hi(4)/=lo(4))return
+   call populate(shard,256,1,f(:,:,:,:,j),h(:,:,:,:,:,j),s(:,j),n(:,:,j),g(:,:,j))
+   call hse_merge_r_payload(receiver%pending_hse,shard,j==1,lo(:3),hi(:3),[1,1,1],[8,8,8],ios,[lo(4),hi(4)],[1,2])
+   if(ios/=0)then
+    mock_merge=ios
+    return
+   endif
+  enddo
+  call rt_observe_dense_ace(receiver,.true.,steps,fo,ho,so,no,go,ios)
+  mock_merge=ios
+  if(ios/=0.or.retain==0)return
+  if(allocated(ctx%pending).or.allocated(ctx%pending_hse))error stop 'candidate exists'
+  call move_alloc(receiver%pending,ctx%pending)
+  call move_alloc(receiver%pending_hse,ctx%pending_hse)
+  call ace_observe_transition(1,2,0)
+ end function
+
+ ! Independent readback of the live mock receiver, never the candidate.
+ integer(c_int) function mock_live(count,steps,f,h,s,n,g) bind(C)
+  integer(c_int64_t),intent(out)::count,f(2,512,2,8),h(2,512,2,3,8),s(2),g(8,8)
+  integer(c_int32_t),intent(out)::steps(2),n(6,8)
+  type(s_exx_symmetry_map)::expected
+  integer::ios
+  count=install_count
+  call rt_observe_dense_ace(ctx,.false.,steps,f,h,s,n,g,ios)
+  mock_live=ios
+  if(ios/=0)return
+  call fill_map(expected,100)
+  call check_symmetry(ctx%hse%native_symmetry,expected)
+  if(.not.allocated(ctx%hse%native_kernel))error stop 'lost receiver kernel'
+  if(ctx%hse%native_kernel%block/=17.or.ctx%hse%native_kernel%pair_fft_pairs/=0)error stop 'changed receiver kernel'
+ end function
+
+ ! Snapshot only ACE values while an uninstalled candidate may still exist.
+ integer(c_int) function mock_failure_snapshot(count,steps,f,h,s,n,g) bind(C)
+  integer(c_int64_t),intent(out)::count(2),f(2,512,2,8),h(2,512,2,3,8),s(2),g(8,8)
+  integer(c_int32_t),intent(out)::steps(2),n(6,8)
+  type(tddft_context)::view
+  integer::ios
+  if(allocated(ctx%pending).neqv.allocated(ctx%pending_hse))error stop 'partial pending holder'
+  count=[install_count,merge(1_c_int64_t,0_c_int64_t,allocated(ctx%pending_hse))]
+  view%accepted=ctx%accepted
+  view%hse%factor_step=ctx%hse%factor_step
+  view%hse%ace=ctx%hse%ace
+  view%hse%factor_history=ctx%hse%factor_history
+  call rt_observe_dense_ace(view,.false.,steps,f,h,s,n,g,ios)
+  mock_failure_snapshot=ios
+ end function
+
+ subroutine mock_publish(fault) bind(C)
+  integer(c_int),value::fault
+  integer(c_int64_t)::bits(2)
+  type(s_exx_symmetry_map)::expected
+  logical::has_map
+  integer(c_int64_t)::counter
+  if(.not.allocated(ctx%pending).or..not.allocated(ctx%pending_hse))error stop 'missing candidate'
+  ! Replace existing allocations, including a stale packed representation.
+  call fill(ctx%hse%ace,ctx%hse%factor_history,ctx%hse%factor_step)
+  ctx%hse%ace%packed=.true.
+  allocate(ctx%hse%ace%offset(1))
+  if(.not.allocated(ctx%hse%native_kernel))allocate(ctx%hse%native_kernel)
+  ctx%hse%native_kernel%block=17
+  ctx%hse%native_kernel%pair_fft_pairs=-1
+  ctx%hse%factor_step=-1
+  has_map=allocated(ctx%pending_hse%symmetry)
+  counter=ctx%pending_hse%kernel_pair_fft_pairs
+  call fill_map(ctx%hse%native_symmetry,100)
+  if(has_map)then
+   call fill_map(expected,0)
+   call check_symmetry(ctx%pending_hse%symmetry,expected)
+  else
+   ! V1 has no map. The pre-existing receiver map must remain unchanged.
+   call fill_map(expected,100)
+  endif
+  install_count=install_count+1
+  call hse_checkpoint_install(ctx%hse,ctx%pending_hse)
+  if(has_map)call check_symmetry(ctx%hse%native_symmetry,expected,ctx%pending_hse%symmetry)
+  if(ctx%hse%native_kernel%block/=17)error stop 'kernel owner overwritten'
+  if(ctx%hse%native_kernel%pair_fft_pairs/=counter)error stop 'counter not installed'
+  if(allocated(ctx%hse%ace%offset))error stop 'stale packed offsets'
+  if(.not.allocated(ctx%pending_hse%ace%factors))error stop 'missing copy source'
+  ctx%pending_hse%ace%factors(1,1,1)=(123d0,-456d0)
+  if(allocated(ctx%pending_hse%factor_history))error stop 'history still owned by candidate'
+  deallocate(ctx%pending,ctx%pending_hse)
+  call check_symmetry(ctx%hse%native_symmetry,expected)
+  associate(h=>ctx%hse%factor_history(8))
+   select case(fault)
+   case(1)
+    bits=transfer(h%x(512,2,3),bits)
+    bits(2)=ieor(bits(2),1_c_int64_t)
+    h%x(512,2,3)=transfer(bits,(0d0,0d0))
+   case(2)
+    h%coeff(2)=transfer(ieor(transfer(h%coeff(2),0_c_int64_t),1_c_int64_t),0d0)
+   end select
+  end associate
+  call ace_observe_transition(1,3,0)
+ end subroutine
+
+end module

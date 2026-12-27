@@ -1,0 +1,102 @@
+{
+  "id": "distributed_response",
+  "intent": "二階層MPIで独自物質のA→J応答を交換する（実験的）",
+  "intent_i18n": {
+    "ja": "二階層MPIの物質応答基盤",
+    "en": "Experimental two-level MPI with user-defined material responses"
+  },
+  "keywords": [
+    "MPI",
+    "communicator",
+    "distributed",
+    "custom",
+    "二階層",
+    "並列",
+    "独自物質"
+  ],
+  "api": [
+    "salmonpy.distributed.ParallelPlan",
+    "salmonpy.distributed.SolverGroup",
+    "salmonpy.distributed.ParallelContext",
+    "salmonpy.distributed.NativeParallelContext",
+    "salmonpy.material_response.MaterialBinding",
+    "salmonpy.material_response.ResponseSession",
+    "salmonpy.material_response.LDMaterialProvider",
+    "salmonpy.material_response.LDResponseBackend",
+    "salmonpy.material_response.TDDFTMaterialProvider",
+    "salmonpy.material_response.TDDFTResponseBackend",
+    "salmonpy.material_response.TDDFTPreparedState"
+  ],
+  "guide": "DISTRIBUTED.md",
+  "guides": {
+    "ja": "DISTRIBUTED.md",
+    "en": "DISTRIBUTED.en.md"
+  },
+  "examples": [
+    "from salmonpy.distributed import ParallelPlan, SolverGroup\nplan = ParallelPlan((SolverGroup(\"field\", (0,), role=\"field\"), SolverGroup(\"left\", (1, 2), point_ids=(10,)), SolverGroup(\"right\", (3, 4), point_ids=(20,))))\nplan.validate(5)"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct",
+    "optional_dependencies": [
+      "mpi4py>=4,<5",
+      "MPI managed by the calling program; GNU-compatible mpifort only for explicit solver bridge build"
+    ],
+    "import_requires": [
+      "numpy"
+    ]
+  },
+  "sample_modules": [
+    "salmonpy.examples.mpi_response"
+  ],
+  "sample_files": [
+    {
+      "path": "examples/mpi_response.py",
+      "module": "salmonpy.examples.mpi_response"
+    }
+  ],
+  "execution_contract": {
+    "controller": "MPI Python job",
+    "example_mpi_ranks": 5,
+    "example_material_groups": 2,
+    "ranks_per_material_group": 2,
+    "points_per_material_group": 1,
+    "field_evolution": "prescribed A only",
+    "inner_parallelism": "user callback on solver_comm",
+    "memory": "unmeasured; ask budget first"
+  },
+  "dimension_guidance": {
+    "status": "advisory",
+    "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+    "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+    "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+    "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+    "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+  },
+  "guide_section": {
+    "ja": "二階層MPI応答（実験的API）",
+    "en": "Two-level MPI response foundation (experimental)"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "DISTRIBUTED.md",
+      "en": "DISTRIBUTED.en.md"
+    },
+    "notes": [
+      "Response-service dispatch is separate from meshing and solver capability. A group may own several point IDs with independent state; shared-model and different-input electronic registration require explicit supported backends (shared_standard_tddft/shared_fast_hse/heterogeneous_tddft_models). Restart and recovery follow the selected backend/session contract, not a universal service guarantee.",
+      "A means A/c; results are physical charge-current density in atomic units at new dt endpoints. Initial A is zero. Do not negate user J.",
+      "LD endpoint adapter uses backward-difference E; not legacy semi-implicit FDTD coefficients/Q coupling.",
+      "Same material key requires same MaterialBinding instance. identity must include configuration/version.",
+      "A failed calculation implementation step invalidates all groups; no automatic global rollback.",
+      "The prescribed-A session entry is ResponseSession.step(A), collective on participating ranks; the field leader supplies A/c rows in plan.point_ids order. Response values are charge-current density j, already signed; do not convert them again using the raw SALMON electron-current sign.",
+      "Identified-session save_arrays outputs are analysis data, not restart payloads. Record time/step, units/conventions and point_axes explicitly; preserve the supplied ID order. Backend update failure and ordinary output failure have different session-state effects; follow DISTRIBUTED and MPI_IDENTITY."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 160
+}

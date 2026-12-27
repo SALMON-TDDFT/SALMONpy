@@ -1,0 +1,220 @@
+name: LD wheels
+on:
+  pull_request:
+concurrency:
+  # PR updates replace obsolete checks; ordinary pushes run no CI.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  wheels:
+    needs: [sdist]
+    # Distribution checks share one validated archive.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.os == 'macos-15' && 25 || 35 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Download the checked source distribution
+        uses: actions/download-artifact@v4
+        with:
+          name: ld-sdist
+          path: ${{ runner.temp }}/sdist
+      - name: Windows Fortran toolchain
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc-fortran mingw-w64-ucrt-x86_64-binutils mingw-w64-ucrt-x86_64-openblas
+          path-type: inherit
+      - name: Export Windows toolchain
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin" >> $env:GITHUB_PATH
+          "FC=${{ steps.msys2.outputs.msys2-location }}/ucrt64/bin/gfortran.exe" >> $env:GITHUB_ENV
+          "CMAKE_GENERATOR=Ninja" >> $env:GITHUB_ENV
+          "CMAKE_PREFIX_PATH=${{ steps.msys2.outputs.msys2-location }}/ucrt64" >> $env:GITHUB_ENV
+      - name: macOS Fortran toolchain
+        if: runner.os == 'macOS'
+        run: |
+          # macOS 15 runners already ship GNU Fortran 15 on ARM64.
+          fc="$(command -v gfortran-15)"
+          "$fc" --version
+          echo "FC=$fc" >> "$GITHUB_ENV"
+          echo "MACOSX_DEPLOYMENT_TARGET=15.0" >> "$GITHUB_ENV"
+      - name: Limit reviewed development edits to the full-suite interpreter
+        if: needs.sdist.outputs.single_python == 'true'
+        shell: bash
+        run: echo 'CIBW_BUILD=cp312-*' >> "$GITHUB_ENV"
+      - name: Build, bundle runtimes, install and test
+        uses: pypa/cibuildwheel@v3.4.0
+        with:
+          package-dir: ${{ runner.temp }}/sdist/${{ needs.sdist.outputs.archive }}
+        env:
+          CIBW_ENVIRONMENT_PASS_LINUX: FC
+      - name: Verify without optional dependencies
+        shell: bash
+        run: |
+          python -m venv "$RUNNER_TEMP/no-extras"
+          if [ "$RUNNER_OS" = Windows ]; then py="$RUNNER_TEMP/no-extras/Scripts/python.exe"; else py="$RUNNER_TEMP/no-extras/bin/python"; fi
+          "$py" -m pip install numpy
+          "$py" -m pip install --no-deps --no-index --find-links wheelhouse salmonpy
+          cd "$RUNNER_TEMP"
+          "$py" "$GITHUB_WORKSPACE/tools/test_installed_ld.py" "$GITHUB_WORKSPACE" --suite core
+      - uses: actions/upload-artifact@v4
+        with:
+          retention-days: 1
+          compression-level: 0
+          name: ld-wheels-${{ matrix.os }}
+          path: |
+            wheelhouse/*.whl
+            wheelhouse/*.whl.sha256
+          if-no-files-found: error
+  static:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    outputs:
+      python: ${{ steps.plan.outputs.python }}
+      wheels: ${{ steps.plan.outputs.wheels }}
+      single_python: ${{ steps.plan.outputs.single_python }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python tools/ci_plan.py
+      - run: python tools/test_ci_plan.py
+      - run: python -m pip install PyYAML numpy
+      - name: Check source line limits and explicit text encodings
+        run: python tools/check_source_portability.py
+      - name: Verify machine-readable contract registry (no solver)
+        run: |
+          python tools/build_contract_registry.py --check
+          python tools/check_manual_catalog.py
+      - name: Research harness and mixed-material admission (synthetic only)
+        if: steps.plan.outputs.harness == 'true'
+        run: |
+          python -m pip install psutil matplotlib ase f90nml seekpath
+          python -m unittest discover -s salmonpy/tests -p 'test_research*.py'
+      - name: Coupled recovery regression
+        if: steps.plan.outputs.recovery == 'true'
+        env:
+          OMP_NUM_THREADS: '1'
+          OPENBLAS_NUM_THREADS: '1'
+          PYTHONPATH: salmonpy/tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gfortran libopenblas-dev
+          python -m pip install psutil matplotlib ase f90nml seekpath
+          python -m salmonpy.build_native
+          python -m py_compile tools/test_research_recovery_mpi.py
+          python -m unittest salmonpy.tests.test_{direct_checkpoint,research_checkpoint_commit,research_attempts,research_status_summary,stepping,packet_coupling} \
+            salmonpy.tests.test_{skill,embedded_tddft,fast_hse_mpi,eh_recovery,research_report,checkpoint_save_hashes,checkpointing} \
+            salmonpy.tests.test_fdtd.FDTDTests.test_{coordinate_sampling_yee_positions_and_integer_step,raw_plane_and_yee_geometry_native_contract}
+      - name: Verify immutable starter input checkout
+        if: steps.plan.outputs.harness != 'true' && steps.plan.outputs.recovery != 'true'
+        run: python tools/test_si_intro_checkout.py
+      - name: Validate CI coverage and deduplication policy
+        run: python tools/test_ci_configuration.py
+      - run: python tools/test_ld_packaging.py
+        if: steps.plan.outputs.harness != 'true' && steps.plan.outputs.recovery != 'true'
+  python:
+    needs: static
+    if: needs.static.outputs.python != 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install numpy "psutil>=5.9,<8" "ase>=3.26,<4" "f90nml>=1.4,<2" "seekpath>=2,<3"
+      - run: python tools/run_source_regression.py
+  sdist:
+    needs: static
+    if: needs.static.outputs.wheels != 'false'
+    outputs:
+      archive: ${{ steps.archive.outputs.name }}
+      single_python: ${{ needs.static.outputs.single_python }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install build PyYAML numpy
+      - run: sudo apt-get update && sudo apt-get install -y gfortran libopenblas-dev
+      - run: python -m build
+      - name: Record shared sdist filename
+        id: archive
+        shell: bash
+        run: |
+          archive=(dist/*.tar.gz)
+          test "${#archive[@]}" -eq 1
+          test -f "${archive[0]}"
+          echo "name=$(basename "${archive[0]}")" >> "$GITHUB_OUTPUT"
+      - name: Verify source-built wheel before repair
+        shell: bash
+        run: |
+          python tools/test_wheel_native_hash.py dist/*.whl
+          python -m pip install dist/*.whl
+          python -I tools/test_installed_ld.py "$GITHUB_WORKSPACE" --suite core
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ld-sdist
+          retention-days: 1
+          compression-level: 0
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  coverage:
+    needs: [static, python, sdist, wheels]
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 2
+    steps:
+      - name: Check every selected job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          jobs = json.loads(os.environ['RESULTS'])
+          plan = jobs['static']['outputs']
+          expected = {'static': 'success'}
+          for job in ('python', 'wheels'):
+              expected[job] = {'false': 'skipped', 'true': 'success'}[plan[job]]
+          expected['sdist'] = expected['wheels']
+          actual = {job: value['result'] for job, value in jobs.items()}
+          if actual != expected:
+              raise SystemExit(f'Expected {expected}, got {actual}')
+          PY

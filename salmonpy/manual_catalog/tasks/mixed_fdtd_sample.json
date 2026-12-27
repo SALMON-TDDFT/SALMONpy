@@ -1,0 +1,223 @@
+{
+  "id": "mixed_fdtd_sample",
+  "intent": "LD領域・SBE・TDDFTを組み合わせた3次元FDTD代表例の入力、手順、条件、費用、直接保存と再開を確認する。",
+  "intent_i18n": {
+    "ja": "LD領域・SBE・TDDFTを組み合わせた3次元FDTD代表例の入力、手順、条件、費用、直接保存と再開を確認する。",
+    "en": "Walk through the representative 3D FDTD sample with LD regions, SBE and TDDFT."
+  },
+  "keywords": [
+    "LD TDDFT 代表サンプル",
+    "3次元 混在 代表例",
+    "mixed FDTD sample",
+    "representative LD TDDFT sample",
+    "混在 サンプル",
+    "混在",
+    "大部分",
+    "一部だけ",
+    "主体",
+    "dominant",
+    "few selected points",
+    "mixed sample",
+    "mixed"
+  ],
+  "api": [
+    "salmonpy.embedded_tddft.NativeTDDFTMaterialProvider",
+    "salmonpy.embedded_tddft.NativeTDDFTBackend",
+    "salmonpy.coupled.NativeEHField",
+    "salmonpy.coupled.CoupledStepper",
+    "salmonpy.coupled.CoupledStepper.from_multiscale",
+    "salmonpy.material_response.ResponseSession.communication_report",
+    "salmonpy.layers.assemble_native_layers",
+    "salmonpy.layers.NativeLayerAssembly.record",
+    "salmonpy.fast_hse.FastHSEMaterialProvider",
+    "salmonpy.fast_hse.FastHSEResponseBackend",
+    "salmonpy.fast_hse_mpi.NativeFastHSEBackend",
+    "salmonpy.coupled.FieldSubcycledStepper",
+    "salmonpy.coupled.FieldSubcycledStepper.save_checkpoint",
+    "salmonpy.coupled.FieldSubcycledStepper.restore_checkpoint"
+  ],
+  "guide": "COUPLED.md",
+  "guides": {
+    "ja": "SAMPLE_MIXED_FDTD.md",
+    "en": "SAMPLE_MIXED_FDTD.en.md"
+  },
+  "inputs": "Explicit MPI managed by the calling program library build record, unchanged supported GS/RT bundle, shared new output, rank/memory budget, one-to-one grid-cell point mapping",
+  "outputs": "response.json with A/c, E, old/new charge current and both clocks; solver field/material files and field manifest",
+  "examples": [
+    "from salmonpy.distributed import ParallelPlan, SolverGroup\nplan=ParallelPlan((SolverGroup(\"field\",(0,1),role=\"field\"),SolverGroup(\"left\",(2,3),point_ids=(1,)),SolverGroup(\"right\",(4,5),point_ids=(2,))))\nplan.validate(6)"
+  ],
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct",
+    "optional_dependencies": [
+      "mpi4py>=4,<5",
+      "MPI managed by the calling program launcher"
+    ],
+    "import_requires": [
+      "numpy"
+    ],
+    "runtime_profile": "explicit MPI managed by the calling program in-process shared library"
+  },
+  "external_input_source": "salmon-inputs",
+  "sample_files": [
+    {
+      "path": "examples/mpi_coupled_tddft.py",
+      "module": "salmonpy.examples.mpi_coupled_tddft"
+    },
+    {
+      "path": "examples/mpi_multiscale_tddft.py",
+      "module": "salmonpy.examples.mpi_multiscale_tddft"
+    },
+    {
+      "path": "examples/mpi_mixed_native.py",
+      "module": "salmonpy.examples.mpi_mixed_native"
+    },
+    {
+      "path": "examples/mixed_layers.json"
+    },
+    {
+      "path": "examples/mixed_hse_layers.json"
+    },
+    {
+      "path": "examples/inputs/mpi_mixed_native.json"
+    }
+  ],
+  "dimension_guidance": {
+    "status": "advisory",
+    "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+    "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+    "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+    "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+    "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+  },
+  "half_step_contract": {
+    "tick_unit": "dt/2 in FDTD clock",
+    "old_A_J_psi_H_raw": "2*n-1",
+    "E_and_centered_H": "2*n",
+    "new_A_J_psi_H_raw": "2*n+1",
+    "A_increment": "-dt*S(E_n)",
+    "scope": "equal-step CoupledStepper only; FieldSubcycledStepper records separate field/electronic dt and policy: held origin field_dt/2, linear-extrapolation origin zero"
+  },
+  "endpoint_observations": {
+    "quantity": "Cartesian A/c",
+    "propagation": "middlepoint: kinetic A and nonlocal phase both use mean(A[n-1],A[n])",
+    "observation": "before endpoint current/energy, set kinetic A and nonlocal phase together to A[n]",
+    "field_half_step_numbers": {
+      "E": "2*n",
+      "endpoint_A_psi_J": "2*n+1"
+    },
+    "sign": "charge current j = -(1/cell_volume)*dE/d(A/c) for a frozen state; legacy RT text retains electron-current sign",
+    "validation": "PZ, Libxc-PZ/PBE, TB-mBJ; fixed-ion prescribed-A software consistency, not physical convergence",
+    "effect": "fixed prescribed-A wavefunctions unchanged; corrected current/energy can change self-consistent field feedback",
+    "restart": "use matching library and inputs; no propagation replay during direct restore"
+  },
+  "subcycled_persistence": "All ranks call stepper.save_checkpoint(NEW_DIRECTORY, comm=world) after an accepted electronic step. Construct a matching runtime/input/capacity/current-policy job with new outputs, then n=stepper.restore_checkpoint(DIRECTORY, comm=world), and continue range(n,total_electronic_steps). Default restore keeps the saved MPI layout. For supported layout changes, explicitly use repartition=True on both save and restore: field repartition is supported under COUPLED guide conditions; ordinary periodic unpolarized TDDFT may also change internal k/orbital/spatial ownership with a compatible library. PZ, Libxc-PZ, automatic-c TB-mBJ and Libxc-PBE spatial1↔2 and x→y passed software restart checks; Libxc-PZ also passed k2×spatial2 mixed4↔1; other XC spatial layouts need separate validation. Full-mesh HSE k-only internal1↔2 repartition passed learned-Taylor and PT-CN direct-restart and failure/retry checks with a supporting library. Keep orbital/spatial ownership at one. Symmetry-reduced PT-CN also passed internal1↔2 with four representatives of eight full points: keep operations, representatives, weights and full-star membership fixed, and transfer phase caches directly. Packed HSE, HSE orbital/spatial changes and SOC repartition remain outside this profile. No elapsed-step replay or SCF rerun. Restored candidates include preceding J and initial E; retain prior observation outputs separately. Access states through stepper.response.states again after restore. PBE0/full-k Taylor and screened-PBE0/full-k learned Taylor also pass internal k1↔2 joint restart, late-stage/read-failure preservation and retry. Require a matching-functional/screening GS including hybrid_gs.bin, local pbe0_rsh_file if used, and a PBE0-capable calculation library. Separate-process HSE workers do not accept PBE0. PBE0 PT-CN, symmetry reduction and orbital/spatial repartition are not covered.",
+  "advisory": {
+    "guides": {
+      "ja": "SAMPLE_MIXED_FDTD.md",
+      "en": "SAMPLE_MIXED_FDTD.en.md"
+    },
+    "notes": [
+      "Representative connection test, not physical convergence. The guide records short-run wall times and simultaneous launcher/descendant RSS sums; shared pages can be counted more than once and short peaks can be missed. These measurements are not a prediction for other sizes or machines. Direct and replay restart are distinct; consult the guide.",
+      "Export editable LD/SBE, source, geometry and grid conditions with python -m salmonpy.examples.mpi_mixed_native --write-input NEW_CONDITIONS.json; this export starts no calculation. Read the guide before explicit MPI execution with --input NEW_CONDITIONS.json. CLI arguments override JSON CLI defaults."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2",
+    "salmonpy.native-direct/4",
+    "salmonpy.direct-state/1",
+    "salmonpy.native-layers/1",
+    "salmonpy.field-substeps-held-current/1",
+    "salmonpy.field-substeps-linear-current/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.coupled.CoupledStepper",
+        "checks": [
+          "salmonpy/timing.py:check_loop",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "per-point field/matter declarations during setup"
+      },
+      {
+        "api": "salmonpy.coupled.FieldSubcycledStepper",
+        "checks": [
+          "salmonpy/timing.py:check_loop",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "electronic interface declarations at subcycled setup, not proof of time-integration accuracy"
+      }
+    ],
+    "salmonpy.native-direct/4": [
+      {
+        "api": "salmonpy.coupled.FieldSubcycledStepper.restore_checkpoint",
+        "checks": [
+          "salmonpy/_coupled_checkpoint.py:_checkpoint",
+          "salmonpy/_coupled_checkpoint.py:_ordered_files",
+          "salmonpy/_coupled_checkpoint.py:_verify_shard"
+        ],
+        "scope": "outer /4 completion schema/signature, rank-file inventory and admission agreement; synthetic refusal evidence only, backend numerical payload and atomic candidate restoration require their own contracts"
+      }
+    ],
+    "salmonpy.direct-state/1": [
+      {
+        "api": "salmonpy.coupled.FieldSubcycledStepper.save_checkpoint",
+        "checks": [
+          "salmonpy/_coupled_checkpoint.py:_compatibility"
+        ],
+        "scope": "conditional admission for existing marked adapters only; callback and capability declarations, not a generic plugin ABI, numerical payload certification or arbitrary atomic restore"
+      }
+    ],
+    "salmonpy.native-layers/1": [
+      {
+        "api": "salmonpy.layers.assemble_native_layers",
+        "checks": [
+          "salmonpy/layers.py:assemble_native_layers"
+        ],
+        "scope": "Layout admission and rank planning without starting a solver; not backend numerical validation."
+      }
+    ],
+    "salmonpy.field-substeps-held-current/1": [
+      {
+        "api": "salmonpy.coupled.FieldSubcycledStepper",
+        "checks": [
+          "salmonpy/coupled.py:FieldSubcycledStepper.__init__"
+        ],
+        "scope": "Fresh-state, declared-port, point, policy and dt-ratio admission before updates; not proof of user numeric units/signs or convergence."
+      }
+    ],
+    "salmonpy.field-substeps-linear-current/1": [
+      {
+        "api": "salmonpy.coupled.FieldSubcycledStepper",
+        "checks": [
+          "salmonpy/coupled.py:FieldSubcycledStepper.__init__"
+        ],
+        "scope": "Fresh-state, declared-port, point, policy and dt-ratio admission before updates; not proof of user numeric units/signs or convergence."
+      }
+    ]
+  },
+  "example_layout": {
+    "controller": "one MPI Python job",
+    "example_mpi_ranks": 6,
+    "field_ranks": 2,
+    "material_groups": 2,
+    "ranks_per_material_group": 2,
+    "points_per_material_group": 1,
+    "field_evolution": "FDTD updates of E and H with previous charge current",
+    "memory": "unmeasured",
+    "multiscale1d": {
+      "field_ranks": 1,
+      "material_groups": 2,
+      "points_per_material_group": 1,
+      "electronic_clock_offset": 0,
+      "initial_material_A": "zero; checked before calculation state creation",
+      "point_mapping": "plan.point_ids order to material cells 1..N"
+    },
+    "scope": "Example allocation only; not a general state-count or rank limit. Use the selected backend and shared-model guide for other layouts."
+  },
+  "order": 790
+}

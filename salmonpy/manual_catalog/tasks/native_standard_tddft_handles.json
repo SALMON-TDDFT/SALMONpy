@@ -1,0 +1,84 @@
+{
+  "id": "native_standard_tddft_handles",
+  "intent": "標準TDDFTの同一物質から独立した計算処理複数状態をC/C++で呼ぶ",
+  "intent_i18n": {
+    "ja": "標準TDDFTの世代番号付き計算処理ハンドルと直接再開",
+    "en": "Use same-model standard TDDFT solver handles and direct restart"
+  },
+  "keywords": [
+    "TDDFT",
+    "PZ",
+    "TB-mBJ",
+    "Libxc",
+    "native",
+    "C",
+    "C++",
+    "MPI",
+    "multiple states",
+    "handle",
+    "standard",
+    "標準",
+    "複数状態",
+    "状態分離",
+    "直接再開",
+    "世代番号",
+    "sp_tddft_handle_protocol",
+    "sp_tddft_handle_init",
+    "sp_tddft_handle_step",
+    "sp_tddft_handle_info",
+    "sp_tddft_handle_checkpoint",
+    "sp_tddft_handle_transaction",
+    "sp_tddft_handle_label",
+    "sp_tddft_handle_close",
+    "sp_tddft_model_protocol",
+    "sp_tddft_model_new"
+  ],
+  "api": [],
+  "guide": "STANDARD_HANDLES.md",
+  "guides": {
+    "ja": "STANDARD_HANDLES.md",
+    "en": "STANDARD_HANDLES.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "inputs": "Explicit MPI managed by the calling program standard library/header, immutable full-k GS/PP/model, common dt/capacity/decomposition/initial A",
+  "outputs": "Opaque int64 state tokens, charge-current density, independent accepted endpoints/protection/staged checkpoint/output streams",
+  "examples": [],
+  "example_files": [
+    "native_adapters/standard_tddft_handles.h"
+  ],
+  "native_symbols": [
+    "sp_tddft_handle_protocol",
+    "sp_tddft_handle_init",
+    "sp_tddft_handle_step",
+    "sp_tddft_handle_info",
+    "sp_tddft_handle_checkpoint",
+    "sp_tddft_handle_transaction",
+    "sp_tddft_handle_label",
+    "sp_tddft_handle_close",
+    "sp_tddft_model_protocol",
+    "sp_tddft_model_new"
+  ],
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "Explicit matching standard CPU MPI managed by the calling program runtime with handle/model protocol1 and supported XC; MPI managed by the calling program initialization; immutable local verified GS/PP; shared workdir; main thread"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "STANDARD_HANDLES.md",
+      "en": "STANDARD_HANDLES.en.md"
+    },
+    "notes": [
+      "Use NativeTDDFTBackend.open_model for multiple independent states of the same material. See shared_standard_tddft for the Python interface and supported conditions.",
+      "One immutable non-symmetric periodic unpolarized fixed-ion semilocal model; common dt/capacity/decomposition/initial A, middlepoint transverse. This default open_model entry cannot mix other initializers. Explicit open_registry supports different inputs/dt within its documented configuration; threaded entry remains unsupported.",
+      "New handle calls return CHARGE j=-SALMON matter J, Cartesian A/c atomic units. Legacy sp_tddft_init/step retain matter J; avoid double sign conversion.",
+      "Each context owns accepted A, current/clock/wavefunction, XC, protection/output metadata, pending candidate and serialization bound. Pointer selection never copies owners. Registry generation rejects stale/mixed tokens.",
+      "calling program initializes MPI, attaches once, maintains immutable shared GS/workdir, closes all states before detach/finalization. Fresh model_new starts original GS and remains usable when model has no live states.",
+      "RT/current and energy streams only. Global-name optional analysis outputs reject rather than silently disappear or collide. Outer timers are model-owned; child MPI ownership retires per state.",
+      "Same binary/input/MPI direct restoration into fresh state without replay; caller authenticates archive and journals only owner streams. Numeric restore does not merge logs; no canonical portable archive or general initialization/MPI/process failure recovery.",
+      "Build explicitly with matching header and handle/model protocol1. No compile or download on import and no implicit fallback."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 500
+}

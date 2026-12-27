@@ -1,0 +1,89 @@
+{
+  "id": "distributed_tddft",
+  "intent": "二点のTDDFT A→J応答をMPIで配る（所定A、内部直列）",
+  "intent_i18n": {
+    "ja": "二点のTDDFT A→J応答をMPIで交換する",
+    "en": "Exchange prescribed-A TDDFT responses at two independent points"
+  },
+  "keywords": [
+    "TDDFT",
+    "MPI",
+    "二点",
+    "一群一点",
+    "分散応答",
+    "prepared GS",
+    "distributed TDDFT"
+  ],
+  "api": [
+    "salmonpy.material_response.TDDFTMaterialProvider",
+    "salmonpy.material_response.TDDFTResponseBackend",
+    "salmonpy.material_response.ResponseSession"
+  ],
+  "guide": "DISTRIBUTED.md",
+  "guides": {
+    "ja": "DISTRIBUTED.md",
+    "en": "DISTRIBUTED.en.md"
+  },
+  "inputs": "Managed serial TDDFT runtime; self-contained GS/RT bundle and input filename; dt, steps, resource budget",
+  "outputs": "JSON point_ids and history: atomic-unit time, A_over_c, J_charge; not a restart",
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct",
+    "optional_dependencies": [
+      "mpi4py>=4,<5",
+      "MPI managed by the calling program launcher"
+    ],
+    "import_requires": [
+      "numpy"
+    ]
+  },
+  "execution_contract": {
+    "controller": "MPI Python job",
+    "example_mpi_ranks": 3,
+    "example_material_groups": 2,
+    "ranks_per_material_group": 1,
+    "points_per_material_group": 1,
+    "serial_worker_processes": 2,
+    "field_evolution": "prescribed A only",
+    "inner_tddft_mpi": false,
+    "memory": "unmeasured; ask budget first"
+  },
+  "sample_files": [
+    {
+      "path": "examples/mpi_tddft.py",
+      "module": "salmonpy.examples.mpi_tddft"
+    }
+  ],
+  "dimension_guidance": {
+    "status": "advisory",
+    "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+    "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+    "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+    "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+    "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+  },
+  "guide_section": {
+    "ja": "プロセス分離型TDDFTの接続",
+    "en": "Process-isolated TDDFT adapter"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "DISTRIBUTED.md",
+      "en": "DISTRIBUTED.en.md"
+    },
+    "notes": [
+      "Supported periodic fixed-ion, unpolarized midpoint TDDFT only; see the tddft task for XC/potential restrictions.",
+      "The standard sample uses the same initial material at two independent points; user providers can differ.",
+      "Response JSON is not a restart. solver spatial outputs need separate selection; no automatic full-state export in this sample.",
+      "The standard example exchanges prescribed A/c through ResponseSession.step(A); it does not evolve FDTD. The returned charge-current density is already signed. Its JSON history is analysis output, not a restart archive. PointState replay and coupled direct restart have separate entry/identity requirements."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 180
+}

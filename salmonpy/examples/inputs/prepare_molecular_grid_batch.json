@@ -1,0 +1,29 @@
+{
+  "material_id": "my-molecule",
+  "gs": {
+    "directory": "saved-molecular-gs",
+    "input_file": "input.inp"
+  },
+  "runner_options": {
+    "build_record": "build.json",
+    "decomposition": "orbital"
+  },
+  "group_sizes": [
+    3,
+    3
+  ],
+  "cases": {
+    "near-a": {
+      "grid_file": "grid-a.dat",
+      "dt": 0.003
+    },
+    "near-b": {
+      "grid_file": "grid-b.dat",
+      "dt": 0.003
+    },
+    "repeat-a": {
+      "grid_file": "grid-a.dat",
+      "dt": 0.003
+    }
+  }
+}

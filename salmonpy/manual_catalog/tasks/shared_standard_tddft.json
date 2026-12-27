@@ -1,0 +1,100 @@
+{
+  "id": "shared_standard_tddft",
+  "intent": "同じ物質のTDDFTを複数点で独立に計算し、保存・再開する",
+  "intent_i18n": {
+    "ja": "同じ物質のTDDFTを複数点で独立に計算し、保存・再開する",
+    "en": "Run independent TDDFT calculations for the same material at multiple points and save/restart them"
+  },
+  "keywords": [
+    "TDDFT",
+    "shared_model",
+    "shared model",
+    "multiple points",
+    "標準TDDFT",
+    "共有モデル",
+    "複数点",
+    "保存",
+    "再開",
+    "PBE",
+    "TB-mBJ",
+    "MPI",
+    "different inputs",
+    "heterogeneous",
+    "物質別入力",
+    "異なる物質",
+    "tddft-materials",
+    "no host chdir",
+    "TDDFT作業場所分離",
+    "同じ物質を複数点で計算",
+    "同じ物質のTDDFT",
+    "orbital SOC",
+    "mixed SOC MPI",
+    "数値オーバーフロー",
+    "safe rejection",
+    "SOC spatial CPU",
+    "Pauli0 Jm",
+    "spin current O2 correction",
+    "空間SOCスピン流",
+    "擬ポテンシャル位相",
+    "電流の時刻",
+    "endpoint A",
+    "nonlocal phase"
+  ],
+  "api": [
+    "salmonpy.embedded_tddft.NativeTDDFTBackend.open_model",
+    "salmonpy.embedded_tddft.NativeTDDFTModel.new_state",
+    "salmonpy.layers.assemble_native_layers"
+  ],
+  "inputs": "Verified standard handle/model protocol1 runtime, immutable periodic full-k GS/input/PP, common dt/capacity/decomposition, per-point A; same restart topology",
+  "outputs": "Independent charge-current states and observation streams, direct rank-local checkpoints or protected aggregate resume under the documented model and MPI conditions.",
+  "guide": "SHARED_TDDFT.md",
+  "guides": {
+    "ja": "SHARED_TDDFT.md",
+    "en": "SHARED_TDDFT.en.md"
+  },
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "Explicit standard handle/model protocol1 CPU MPI managed by the calling program runtime; immutable local GS/PP; matching subgroup decomposition; main thread"
+  },
+  "example_files": [
+    "examples/mixed_shared_tddft_layers.json",
+    "examples/mixed_shared_tddft_hse_both_layers.json",
+    "examples/distinct_tddft_materials.json",
+    "examples/mixed_distinct_tddft_layers.json"
+  ],
+  "endpoint_observations": {
+    "quantity": "Cartesian A/c",
+    "propagation": "middlepoint: kinetic A and nonlocal phase both use mean(A[n-1],A[n])",
+    "observation": "before endpoint current/energy, set kinetic A and nonlocal phase together to A[n]",
+    "field_half_step_numbers": {
+      "E": "2*n",
+      "endpoint_A_psi_J": "2*n+1"
+    },
+    "sign": "charge current j = -(1/cell_volume)*dE/d(A/c) for a frozen state; legacy RT text retains electron-current sign",
+    "validation": "PZ, Libxc-PZ/PBE, TB-mBJ; fixed-ion prescribed-A software consistency, not physical convergence",
+    "effect": "fixed prescribed-A wavefunctions unchanged; corrected current/energy can change self-consistent field feedback",
+    "restart": "use matching library and inputs; no propagation replay during direct restore"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "SHARED_TDDFT.md",
+      "en": "SHARED_TDDFT.en.md"
+    },
+    "notes": [
+      "Immutable periodic full-k fixed-ion model: scalar PZ/Libxc-PZ/PBE/TB-mBJ, or SOC noncollinear PZ/Libxc-PZ/PBE. States of one model share dt/capacity/decomposition and start at A=0.",
+      "Charge current j is already converted; do not negate again.",
+      "Direct restore needs matching binary, inputs and topology; current metadata validated before staged publication.",
+      "Ordinary layouts default to separate MPI material groups; explicit model_groups plus registry_model=True shares supported standard TDDFT inputs. Optional salmonpy.native-tddft-materials/1 catalog selects bundle/input/decomposition/group width per material ID. Explicit open_registry now supports different-input models within one process; grouping is explicit and preserves material/point IDs.",
+      "Cell, atoms, grid, k points, XC and other initialization settings belong to each registered model. States retain independent wavefunctions, clock and checkpoint history. Use only the documented model and SOC configurations.",
+      "Input paths are relative to the calculation working directory. Reading another model does not carry omitted values or atom coordinates from the preceding input. Concurrent threaded calls are unsupported.",
+      "CPU spatial SOC requires orthogonal cells and sp_tddft_soc_spatial_protocol()=1 from the rebuilt library. GPU/undeclared binaries are rejected before initialization. Ni tests orbital2, k×orbital4, and x/y spatial2 layouts. Checked recovery from actual overflow and explicit performance rollback are distinct guarantees; no physical convergence claim.",
+      "Pauli0 matches native matter current Jm at matching times/units; Python charge current is j=-Jm. Keep magnetization/spin-current time axes and units explicit. For research results, check grid, k-point, timestep and duration convergence for the observable of interest.",
+      "Before starting SOC TDDFT from a retained GS, remove any SCF auxiliary spin field with state.set_scf_spin_field([0., 0., 0.]), continue SCF at zero field, and review convergence, residuals and magnetization changes. gs.tddft_model rejects a nonzero auxiliary field; zeroing the field alone is not convergence."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 510
+}

@@ -1,0 +1,5 @@
+{
+  "schema": "salmonpy.runtimes/1",
+  "artifacts": [],
+  "note": "Private SALMONpy Release: download with repository access; use --archive for local installation without CLI GitHub authentication."
+}

@@ -1,0 +1,348 @@
+{
+  "candidates": {
+    "Ag": [
+      "fcc"
+    ],
+    "Al": [
+      "fcc"
+    ],
+    "Al2O3": [
+      "corundum"
+    ],
+    "Au": [
+      "fcc"
+    ],
+    "Cr": [
+      "bcc"
+    ],
+    "Cu": [
+      "fcc"
+    ],
+    "GaAs": [
+      "zincblende"
+    ],
+    "HfO2": [
+      "monoclinic-hfo2",
+      "polar-hfo2",
+      "tetragonal-hfo2",
+      "fluorite"
+    ],
+    "ITO": [
+      "bixbyite-in2o3"
+    ],
+    "Ni": [
+      "fcc"
+    ],
+    "Pt": [
+      "fcc"
+    ],
+    "Si": [
+      "diamond",
+      "diamond-origin2"
+    ],
+    "SiN": [
+      "beta-si3n4"
+    ],
+    "SiO2": [
+      "quartz-p3121",
+      "quartz-p3221"
+    ],
+    "Ta2O5": [
+      "lambda-ta2o5"
+    ],
+    "Ti": [
+      "hcp"
+    ],
+    "TiN": [
+      "rocksalt"
+    ],
+    "TiO2": [
+      "rutile",
+      "anatase",
+      "anatase-origin2"
+    ],
+    "W": [
+      "bcc"
+    ]
+  },
+  "models": {
+    "ag-johnson-1972": "Ag",
+    "al-mcpeak-2015": "Al",
+    "al2o3-zhukovsky-2015": "Al2O3",
+    "au-johnson-1972": "Au",
+    "cr-johnson-1974": "Cr",
+    "cu-johnson-1972": "Cu",
+    "gaas-room-temperature-cp171": "GaAs",
+    "gaas-room-temperature-cp258": "GaAs",
+    "hfo2-franta-2015": "HfO2",
+    "ito-minenkov-2024": "ITO",
+    "ni-johnson-1974": "Ni",
+    "pt-tselin-2024": "Pt",
+    "si-aspnes-1983": "Si",
+    "sin-beliaev-2022": "SiN",
+    "sio2-rodriguez-2016": "SiO2",
+    "ta2o5-rodriguez-2016": "Ta2O5",
+    "ti-johnson-1974-longband-ld3": "Ti",
+    "ti-johnson-1974-shortband-ld5": "Ti",
+    "tin-beliaev-sputtering-2023": "TiN",
+    "tio2-siefke-2016": "TiO2",
+    "w-weaver-1975": "W"
+  },
+  "proxy_only": [
+    "ITO",
+    "SiN"
+  ],
+  "spglib": "2.8.0",
+  "templates": {
+    "anatase": {
+      "choice": "1",
+      "hall": 426,
+      "number": 141,
+      "retained": 32,
+      "sha256": "7fc5c366c23adee06b086e609b42b873b67e34aa1857d51ff325720c337dc60b",
+      "symbol": "I4_1/amd",
+      "total": 32,
+      "translations": 2
+    },
+    "anatase-origin2": {
+      "choice": "2",
+      "hall": 427,
+      "number": 141,
+      "retained": 32,
+      "sha256": "ce2f3cfb5f873e5a64161de29575108571a160468a37d4fe070bf7bcb03a27bb",
+      "symbol": "I4_1/amd",
+      "total": 32,
+      "translations": 2
+    },
+    "bcc": {
+      "choice": "",
+      "hall": 529,
+      "number": 229,
+      "retained": 96,
+      "sha256": "def3163b53fc5e5d1d18b3678ad53f4a33a03caa5cd24813b31963e97759281e",
+      "symbol": "Im-3m",
+      "total": 96,
+      "translations": 2
+    },
+    "beta-si3n4": {
+      "choice": "",
+      "hall": 470,
+      "number": 176,
+      "retained": 4,
+      "sha256": "42c5d8a0c1feb16442e5f32199791af01b4f0a36483e360f06e18da3b7eb5070",
+      "symbol": "P6_3/m",
+      "total": 12,
+      "translations": 1
+    },
+    "bixbyite-in2o3": {
+      "choice": "",
+      "hall": 502,
+      "number": 206,
+      "retained": 48,
+      "sha256": "d93afba62a8b2151b61c5b01bd551039b87317a44a4a12717934029cd46d6ced",
+      "symbol": "Ia-3",
+      "total": 48,
+      "translations": 2
+    },
+    "corundum": {
+      "choice": "H",
+      "hall": 460,
+      "number": 167,
+      "retained": 12,
+      "sha256": "8262c2b377e079ed35448d1a1dfd9f177ed0d8cdc008f73e949ffc9226c1cfb9",
+      "symbol": "R-3c",
+      "total": 36,
+      "translations": 3
+    },
+    "cubic-perovskite": {
+      "choice": "",
+      "hall": 517,
+      "number": 221,
+      "retained": 48,
+      "sha256": "8a6cba6c4b3684a74bb283a23c4f42ad7c3fd6c94bcb88b14220226ac22f0ca8",
+      "symbol": "Pm-3m",
+      "total": 48,
+      "translations": 1
+    },
+    "diamond": {
+      "choice": "1",
+      "hall": 525,
+      "number": 227,
+      "retained": 192,
+      "sha256": "1ec63b3688ccf30e14184938268aadc4a1048024c78460c5b587a004d2947561",
+      "symbol": "Fd-3m",
+      "total": 192,
+      "translations": 4
+    },
+    "diamond-origin2": {
+      "choice": "2",
+      "hall": 526,
+      "number": 227,
+      "retained": 192,
+      "sha256": "f88ebc0cd152d8e335e4647fa83b5aa959af122a641379513556f3845b8e3e86",
+      "symbol": "Fd-3m",
+      "total": 192,
+      "translations": 4
+    },
+    "fcc": {
+      "choice": "",
+      "hall": 523,
+      "number": 225,
+      "retained": 192,
+      "sha256": "b5d2e7c7bfbf48373050badf76fc6dc7c00052511c31789c69515214db8396d7",
+      "symbol": "Fm-3m",
+      "total": 192,
+      "translations": 4
+    },
+    "fluorite": {
+      "choice": "",
+      "hall": 523,
+      "number": 225,
+      "retained": 192,
+      "sha256": "b5d2e7c7bfbf48373050badf76fc6dc7c00052511c31789c69515214db8396d7",
+      "symbol": "Fm-3m",
+      "total": 192,
+      "translations": 4
+    },
+    "hcp": {
+      "choice": "",
+      "hall": 488,
+      "number": 194,
+      "retained": 8,
+      "sha256": "33ece5f4bf0610beedd269efda9c2ca1ef111b3c64985d923cd454254273f5b9",
+      "symbol": "P6_3/mmc",
+      "total": 24,
+      "translations": 1
+    },
+    "identity": {
+      "choice": "",
+      "hall": 1,
+      "number": 1,
+      "retained": 1,
+      "sha256": "a15780bbc269cd95312d67556023b7197a82e6f9652e746586c0f071c494ec85",
+      "symbol": "P1",
+      "total": 1,
+      "translations": 1
+    },
+    "lambda-ta2o5": {
+      "choice": "",
+      "hall": 263,
+      "number": 55,
+      "retained": 8,
+      "sha256": "6bae00d1e4ef8d0f48d28374d6ade8c44e167f0d1830412da765b81ca92bcf37",
+      "symbol": "Pbam",
+      "total": 8,
+      "translations": 1
+    },
+    "linbo3": {
+      "choice": "H",
+      "hall": 452,
+      "number": 161,
+      "retained": 6,
+      "sha256": "f69bac741340be46df0e4571c484cc4da65680c0ecd3843ab1e6589d9b43e0ed",
+      "symbol": "R3c",
+      "total": 18,
+      "translations": 3
+    },
+    "monoclinic-hfo2": {
+      "choice": "b1",
+      "hall": 81,
+      "number": 14,
+      "retained": 4,
+      "sha256": "abd0a0b1407be9000abb1853aaa1a26042b47221cda71922cf4ab09b803063b7",
+      "symbol": "P2_1/c",
+      "total": 4,
+      "translations": 1
+    },
+    "polar-hfo2": {
+      "choice": "",
+      "hall": 143,
+      "number": 29,
+      "retained": 4,
+      "sha256": "93c0e0a2f02c91702344f906d680bf41a6ef44c3ecdce274c1bfb124a99a4157",
+      "symbol": "Pca2_1",
+      "total": 4,
+      "translations": 1
+    },
+    "quartz-p3121": {
+      "choice": "",
+      "hall": 441,
+      "number": 152,
+      "retained": 2,
+      "sha256": "a5e851a7d6b88ae6eb5490e8d179f2e7427d72a1f37a6b2842e3c352dc17538b",
+      "symbol": "P3_121",
+      "total": 6,
+      "translations": 1
+    },
+    "quartz-p3221": {
+      "choice": "",
+      "hall": 443,
+      "number": 154,
+      "retained": 2,
+      "sha256": "a5e851a7d6b88ae6eb5490e8d179f2e7427d72a1f37a6b2842e3c352dc17538b",
+      "symbol": "P3_221",
+      "total": 6,
+      "translations": 1
+    },
+    "rocksalt": {
+      "choice": "",
+      "hall": 523,
+      "number": 225,
+      "retained": 192,
+      "sha256": "b5d2e7c7bfbf48373050badf76fc6dc7c00052511c31789c69515214db8396d7",
+      "symbol": "Fm-3m",
+      "total": 192,
+      "translations": 4
+    },
+    "rutile": {
+      "choice": "",
+      "hall": 419,
+      "number": 136,
+      "retained": 16,
+      "sha256": "d5e7a0b38d222c870970763d8e12844e20e245c3745c889459878c27dcf8e9b1",
+      "symbol": "P4_2/mnm",
+      "total": 16,
+      "translations": 1
+    },
+    "simple-cubic": {
+      "choice": "",
+      "hall": 517,
+      "number": 221,
+      "retained": 48,
+      "sha256": "8a6cba6c4b3684a74bb283a23c4f42ad7c3fd6c94bcb88b14220226ac22f0ca8",
+      "symbol": "Pm-3m",
+      "total": 48,
+      "translations": 1
+    },
+    "tetragonal-hfo2": {
+      "choice": "1",
+      "hall": 420,
+      "number": 137,
+      "retained": 16,
+      "sha256": "e1a0e896739e2497d421f6fef7b398fc550a38e3d69f7fa4d0520ebf73f57655",
+      "symbol": "P4_2/nmc",
+      "total": 16,
+      "translations": 1
+    },
+    "wurtzite": {
+      "choice": "",
+      "hall": 480,
+      "number": 186,
+      "retained": 4,
+      "sha256": "61208738987c261bccce4115c0a94aaaf544a60545498317d5898088142b1727",
+      "symbol": "P6_3mc",
+      "total": 12,
+      "translations": 1
+    },
+    "zincblende": {
+      "choice": "",
+      "hall": 512,
+      "number": 216,
+      "retained": 96,
+      "sha256": "45402fddf985fb5b214cb95e659181949f131a7a0a22f4e7d2aaa6f0933721e2",
+      "symbol": "F-43m",
+      "total": 96,
+      "translations": 4
+    }
+  }
+}

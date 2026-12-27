@@ -1,0 +1,111 @@
+{
+  "id": "research_preparation",
+  "intent": "研究ハーネスの準備記録：Skill・比較提案・入力コピー・静的監査",
+  "intent_i18n": {
+    "ja": "研究の比較提案と入力監査を記録する",
+    "en": "Record offline research proposals, input snapshots and static audits"
+  },
+  "keywords": [
+    "research harness",
+    "研究ハーネス",
+    "研究準備記録",
+    "comparison proposal",
+    "比較案",
+    "入力スナップショット",
+    "研究フォルダ",
+    "研究準備",
+    "research folder",
+    "prepare research",
+    "project preparation"
+  ],
+  "api": [
+    "salmonpy.research.prepare",
+    "salmonpy.research.propose",
+    "salmonpy.research.inspect",
+    "salmonpy.research.display",
+    "salmonpy.research.status",
+    "salmonpy.research_host.check_tool_request",
+    "salmonpy.research_host.hook_configuration",
+    "salmonpy.research_attempts.new_ledger",
+    "salmonpy.research_attempts.reserve_attempt",
+    "salmonpy.research_attempts.transition_attempt",
+    "salmonpy.research_attempts.budget_usage",
+    "salmonpy.research_attempts.reserve_planned_attempt",
+    "salmonpy.research_attempts.record_planned_transition",
+    "salmonpy.research_attempts.planned_attempts",
+    "salmonpy.research_process.run_probe",
+    "salmonpy.research_process.reconcile_probe",
+    "salmonpy.research_observations.probe_context",
+    "salmonpy.research_observations.record_probe_observation",
+    "salmonpy.research_review.record_host_presentation",
+    "salmonpy.research_review.record_host_confirmation",
+    "salmonpy.research_review.review_status",
+    "salmonpy.research_host.inspect_host_event",
+    "salmonpy.research_report.report",
+    "salmonpy.research_gs.record_completion",
+    "salmonpy.research_gs.completion_status",
+    "salmonpy.research_gs.require_adopted_gs",
+    "salmonpy.research_gs.record_dft_result",
+    "salmonpy.research_gs.record_saved_result",
+    "salmonpy.research_gs.record_native_state",
+    "salmonpy.research_gs_review.prepare_review",
+    "salmonpy.research_gs_review.record_presentation",
+    "salmonpy.research_gs_review.record_candidate",
+    "salmonpy.research_gs_review.review_status",
+    "salmonpy.research_gs_review.declaration_status"
+  ],
+  "guide": "RESEARCH_HARNESS.md",
+  "guides": {
+    "ja": "RESEARCH_HARNESS.md",
+    "en": "RESEARCH_HARNESS.en.md"
+  },
+  "guide_section": {
+    "ja": "研究の入力・比較案・監査をまとめる",
+    "en": "Collect research inputs, comparison plans and static audits"
+  },
+  "examples": [
+    "from salmonpy.research import prepare\nprepare(\"NEW_RESEARCH_DIR\", task_id=\"research_optical_fdtd_workflow\", purpose=\"QUESTION\", lang=\"en\")",
+    "from salmonpy.research import status\n# Read an existing research preparation folder with status(\"RESEARCH_DIRECTORY\")."
+  ],
+  "environment": {
+    "python": ">=3.10",
+    "requires_full_salmon": false
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RESEARCH_HARNESS.md",
+      "en": "RESEARCH_HARNESS.en.md"
+    },
+    "notes": [
+      "python -m salmonpy.research prepare NEW_DIR --task TASK_ID --purpose QUESTION --lang ja|en is the single research-folder entry for the five research Workflow tasks. It writes the version-matched Skill, workflow.md, editable notes, one unadopted input template under inputs/ and research.json. It does not download, compile, initialize MPI, run audits, calculate or submit jobs. Existing directories are refused. The molecular template is one-way prescribed saved E/H, not a complete two-way demo.",
+      "status returns an advisory summary (advisory: true): latest proposal ID/SHA256/audit status/gaps, displayed_current, confirmation flag, unresolved attempts, gs_saves, attention and next_actions with actor ai|human, action, example command and reason. Unresolved attempts and saved GS awaiting review come first, then the first missing record in propose, inspect, display, record-chat with optional host receipt or terminal accept, plan-attempt --confirmed order. It enforces nothing; commands decide their own preconditions. AI never performs a human action.",
+      "Offline preparation and manual terminal declarations are connected. AI must not perform accept for the human. Noninteractive accept and every execute call are refused. A declaration never grants execution authorization; verified host confirmation is unavailable.",
+      "Read the whole version-matched Skill and selected Workflow. Exporting instructions or returning a review packet does not prove reading, display or human approval.",
+      "Static inspection covers the explicitly snapshotted JSON/Python. propose --file copies further files of any format into the snapshot and --pin fixes a file by resolved path, size and SHA256 without copying (e.g. a saved GS manifest); both appear in the packet and case key, are not audited and are listed as not checked. A changed pin fails inspect and refuses display. A plan runtime is either {executable: PATH} with that file also pinned, or {status: unavailable, reason: TEXT}; propose refuses other shapes (research._check_runtime). unavailable adds the launch blocker runtime_unavailable, and plan-attempt refuses until a new proposal pins the executable. At least one of --inputs, --code or --file is required. Read not_checked and use applicable runtime, structure and saved-GS audits separately.",
+      "Writes target POSIX storage with file locking; locking on unverified shared filesystems and Windows writes are not validated. The folder is recognized by resolved path and directory inode; host name and device number are informational (status identity_notes). Copied or moved records are read-only.",
+      "Host configuration export is read-only and does not activate hooks. The guard recognizes literal accept/gs-declare calls, including payloads of PTY or command-string wrappers (script, expect, unbuffer, tmux, screen, socat), literal commands passed to Python pty/pexpect/subprocess/os, and prefixes such as nohup, timeout, sudo and xargs. Commands assembled from variables, dynamic aliases, existing PTYs and actual host failure behaviour are unverified.",
+      "accept and gs-declare refuse to run when an AI tool shell marker (CLAUDECODE, AI_AGENT, CODEX_SANDBOX, CODEX_SANDBOX_NETWORK_DISABLED) is set, even on a terminal; nothing is recorded. This usability guard can be bypassed by clearing the variables and is not authentication.",
+      "Standalone attempt accounting returns detached JSON. Planning-only reservations can now commit with the research record under one lock; actual project/launcher integration remains unavailable. The caller must not treat supplied or simulated observations as verified process state.",
+      "plan-attempt, record-attempt (the former simulate-attempt has been removed) and attempt-plan require an exact current proposal ID and SHA256. They only model budgets, never start or observe processes and never authorize execute. Proposal changes retain historical ledgers without transferring their reservations.",
+      "The optional research_process probe starts a fixed Python observer only, not a solver. It records child identity and parent-observed exit separately; it is not connected to approval or planning reservations. It requires psutil. No arbitrary command, scientific execution or automatic relaunch is provided.",
+      "probe_context labels a fixed observer probe for an exact current planning request. record_probe_observation stores matching terminal receipts under the project lock. It never changes the planning ledger, establishes human approval or authorizes a scientific run. Missing parent exit, stale scope and replacement evidence are refused.",
+      "research_review compares normalized, unverified host display and confirmation candidates against the current audited packet, conversation and reply event. These are not raw Codex/Claude hook formats. Exact matches remain human_source_verified=false and execution_authorized=false. No live human-provenance adapter is enabled, and research execute stays refused.",
+      "inspect_host_event reads native UserPromptSubmit and Claude MessageDisplay fields without executing text or treating claimed human origin or a final display fragment as verified consent. It enables no hooks and returns uninspected for unknown events. Installed host capability and live delivery remain separate checks.",
+      "The report CLI/API reads an existing outputs research record using its exact manifest SHA256 and existing artifact verification. It lists missing planned-figure associations and records the caller mapping without rendering figures, certifying conditions or changing review/launch state. Repeating the same report is idempotent; failed reporting never reruns a solver.",
+      "research_gs records adapter-supplied GS completion, verifies a GS/2 archive once at recording, and distinguishes save failure from adoption pending regardless of convergence. Missing diagnostics do not erase saved GS. This is not a live SCF adapter or verified human adoption. require_adopted_gs refuses response launch; status does not rescan archived arrays, and stored save success is not a fresh integrity guarantee.",
+      "record_dft_result accepts the existing DFT.run GroundStateResult or its SCFReviewRequired pause, verifies saved restart bytes in the current DFT result format, and reuses research_record_data for diagnostics. It never invokes SCF/TDDFT or converts wavefunctions. record_native_state collectively saves an already retained NativeGSState via save_scf, verifies each rank file once, reuses residual outputs and records adoption pending on root only. Synthetic IO and a same-runtime existing Si PZ state were tested: four orbital ranks, 16^3 grid, 2x2x2 k mesh, exact save/reload and state preservation after save/index failure, explicit save retry, zero new SCF iterations and response calls. This does not certify a newly completed SCF run or other model/layout combinations. Verified adoption and response remain unavailable. Failed reporting preserves saved GS and never authorizes response.",
+      "research gs-record DIR --proposal ID --sha256 SHA --request REQ records a GS that finished in a separate process: --result GS_DIR --material-id M --output NEW_DIR for a DFT.run directory (record_saved_result), --archive GS2_DIR --manifest-sha256 SHA --converged yes|no for GS/2, or --save-error TEXT --converged yes|no. It never launches, reruns SCF or repairs saves; unverifiable result files are recorded as a save failure using their own manifest convergence flag, an unreadable manifest records nothing, unused options and unreserved requests are refused. The record waits for human adoption.",
+      "research_gs_review prepares saved-GS adoption display data and matches unverified host candidates to the exact proposal, completion, GS manifest, diagnostic evidence and latest display/reply. It rechecks manifest and diagnostic bytes, not all wavefunctions. Missing figures remain visible. Candidate matching never verifies human provenance, changes adoption-pending state or enables response; no approval JSON or caller flag can upgrade it.",
+      "gs-chat-display and gs-record-chat bind a fresh ADOPT GS reply to one saved completion and conversation. current_gs_declaration includes chat or terminal claims without granting RUN. gs-review CLI returns saved-GS display data without declaring adoption. gs-declare is a human-operated interactive-terminal declaration, refuses noninteractive input and stale proposal/GS/diagnostics/presentation, and never permits response or execute. TTY is not human proof. The limited host guard denies common AI gs-declare/private-Python calls; generated configuration does not activate a Hook. declaration_status reports matching claims separately from authenticated human adoption.",
+      "The limited host guard separates common << / <<- file-data bodies from shell headers and inspects literal Python-stdin/simple cat-to-Python code for manual GS declarations. Quoted data or documentation is not a call. Direct declarations, following commands and existing shell/env forms remain rejected. Complex shell constructs/dynamic scripts remain unverified; no complete shell enforcement or execution authorization is claimed.",
+      "Adjacent quoted/escaped shell segments are kept as one argument, including multiline Python-c. Ordinary quoted data does not imply a manual call; recognized manual declarations remain denied. This limited recognizer does not certify arbitrary shell syntax, host timeouts/errors or authenticated human adoption. A trusted fixed deployment must not be silently overwritten when source changes.",
+      "Explicit malformed-input refusal by the handler is separate from host behavior when it cannot start, crashes or times out. A standalone child-process timeout test does not prove live host rejection. Check the installed host version before selecting failure-blocking options; neither Hook configuration nor a passing handler probe authenticates human adoption.",
+      "Actual Codex marker-only fault probes continued after an observed configured timeout and an uncaught parser-stack error; no calculation or GS declaration was performed. Explicit denial remains distinct from a missing decision. Do not infer failure-blocking, human adoption or execution permission from Hook activation. Claude live fault behavior is still unverified.",
+      "check_tool_request converts parser MemoryError/RecursionError into deny; main returns a deny-shaped response for JSON decoder resource exceptions. Logical multiline headers use a single boundary scan before normalization/tokenization. test_research_host_parser_limits covers refusal and repeated-scan regressions. These checks do not change host startup/timeout policy or establish new live-host verification."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 920,
+  "external_input_source": "packaged-examples"
+}

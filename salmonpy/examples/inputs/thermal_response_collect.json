@@ -1,0 +1,5 @@
+{
+  "prepared_directory": "REPLACE_WITH_PREPARED_THERMAL_BATCH",
+  "manifest_sha256": "REPLACE_WITH_RECORDED_INPUT_MANIFEST_SHA256",
+  "run_directories": ["REPLACE_WITH_X_JOB", "REPLACE_WITH_Y_JOB", "REPLACE_WITH_Z_JOB"]
+}

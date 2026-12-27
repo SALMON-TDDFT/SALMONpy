@@ -1,0 +1,40 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "geometry_preview",
+  "parameters": {
+    "grid": {
+      "counts": [
+        32,
+        32,
+        32
+      ],
+      "spacing": [
+        2.0,
+        2.0,
+        2.0
+      ]
+    },
+    "shapes": [
+      {
+        "kind": "ellipsoid",
+        "size": [
+          8.0,
+          8.0,
+          8.0
+        ]
+      }
+    ],
+    "boundaries": [
+      "pml",
+      "pml",
+      "pml",
+      "pml",
+      "pml",
+      "pml"
+    ],
+    "slice": {
+      "axis": 2,
+      "index": 16
+    }
+  }
+}

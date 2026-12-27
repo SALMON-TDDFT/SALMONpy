@@ -1,0 +1,18 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "ase_bands",
+  "parameters": {
+    "path": null,
+    "points": 17,
+    "bands": 24,
+    "reference_ev": 0.0,
+    "cli": {
+      "threads": 1
+    },
+    "automatic": {
+      "reference_distance": 0.025,
+      "symprec": 1e-05,
+      "with_time_reversal": true
+    }
+  }
+}

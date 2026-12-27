@@ -1,0 +1,103 @@
+{
+  "id": "macro_field",
+  "intent": "場の部品（j→A）で物質の電流を光の場に戻す。SALMONの tr／lo／薄膜（2d）／1次元多スケール伝播",
+  "intent_i18n": {
+    "ja": "場の部品（j→A）と物質の結合",
+    "en": "Couple matter to field components (j→A): tr, lo, thin film, 1D propagation"
+  },
+  "keywords": [
+    "maxwell",
+    "field",
+    "longitudinal",
+    "transverse",
+    "thin film",
+    "multiscale",
+    "1D",
+    "propagation",
+    "couple",
+    "j->A",
+    "feedback",
+    "縦波",
+    "横波",
+    "薄膜",
+    "多スケール",
+    "マルチスケール",
+    "1次元",
+    "伝播",
+    "誘起場",
+    "場の部品",
+    "結合",
+    "反射",
+    "透過",
+    "timing",
+    "time layout",
+    "時刻配置",
+    "半ステップ"
+  ],
+  "api": [
+    "salmonpy.maxwell.Transverse",
+    "salmonpy.maxwell.Longitudinal",
+    "salmonpy.maxwell.ThinFilm",
+    "salmonpy.maxwell.Multiscale1D",
+    "salmonpy.maxwell.couple",
+    "salmonpy.timing.TimeSpec",
+    "salmonpy.timing.check_loop"
+  ],
+  "guide": "FIELDS.md",
+  "guides": {
+    "ja": "FIELDS.md",
+    "en": "FIELDS.en.md"
+  },
+  "inputs": "Matter AInitialState (SBE, TDDFT or user model), external/incident A (AcosPulse, FieldSamples or callable), dt, step count, new output directory",
+  "outputs": "CoupledResponse with time, A (Ac=A/c) and charge-current density per point; optional OutputArchive",
+  "examples": [
+    "import numpy as np\nfrom salmonpy.fields import AcosPulse\nfrom salmonpy.maxwell import Longitudinal, couple\npulse = AcosPulse(1e-3, .2, 60., polarization=(0., 0., 1.))\n# result = couple(material, Longitudinal(pulse), dt=.02, steps=4000)\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "Analytic tests in salmonpy/tests/test_maxwell.py; direct SALMON comparison in tools/test_longitudinal_salmon.py"
+  },
+  "sample_files": [
+    {
+      "path": "examples/field_coupling.py",
+      "module": "salmonpy.examples.field_coupling"
+    }
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "FIELDS.md",
+      "en": "FIELDS.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: field_coupling. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.maxwell.couple",
+        "checks": [
+          "salmonpy/timing.py:check_loop",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "field/matter declarations at coupling setup"
+      },
+      {
+        "api": "salmonpy.timing.check_loop",
+        "checks": [
+          "salmonpy/timing.py:check_loop",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "connected port timing and physical declarations"
+      }
+    ]
+  },
+  "order": 210
+}

@@ -1,0 +1,57 @@
+{
+  "id": "research_skill_export",
+  "intent": "導入版と一致するSkillの書き出しと、会話開始時の研究手順の受け渡し",
+  "intent_i18n": {
+    "ja": "研究用Skillの書き出し・会話開始時の受け渡し",
+    "en": "Export the research Skill or supply it at session start"
+  },
+  "keywords": [
+    "skill",
+    "export skill",
+    "Codex",
+    "Claude Code",
+    "Skill導入",
+    "研究用Skill",
+    "Hook",
+    "SessionStart",
+    "automatic research instructions"
+  ],
+  "api": [
+    "salmonpy.skill.export",
+    "salmonpy.skill.hook_context",
+    "salmonpy.skill.hook_config"
+  ],
+  "guide": "README.md",
+  "guides": {
+    "ja": "README.md",
+    "en": "README.en.md"
+  },
+  "guide_section": {
+    "ja": "AIと光科学研究を進める",
+    "en": "Optical-science research with an AI assistant"
+  },
+  "examples": [
+    "from salmonpy.skill import export\nexport(\"new-research-skill\")"
+  ],
+  "environment": {
+    "python": ">=3.10",
+    "requires_full_salmon": false
+  },
+  "external_input_source": "packaged-examples",
+  "advisory": {
+    "guides": {
+      "ja": "README.md",
+      "en": "README.en.md"
+    },
+    "notes": [
+      "python -m salmonpy.skill export NEW_DIR writes only Skill files matching the installed package. No download, compilation, MPI initialization or calculation. Existing destinations are refused; export to a new directory.",
+      "Codex: ~/.codex/skills/salmonpy-optics-research, invoke $salmonpy-optics-research. Claude Code: ~/.claude/skills/salmonpy-optics-research or project .claude/skills/salmonpy-optics-research, invoke /salmonpy-optics-research. Other products: follow their own instructions.",
+      "Research folders are created by python -m salmonpy.research prepare DIR --task TASK_ID --purpose QUESTION (task research_preparation). The former skill prepare subcommand and Python salmonpy.skill.prepare have been removed.",
+      "Before planning research, read the version-matched Skill body: feed {\"hook_event_name\":\"SessionStart\"} to python -m salmonpy.skill hook --full. Without --full (the Claude Code configuration) the Hook supplies only the Skill core (mandatory stops) within the 10000-character host cap, and instructs reading the rest from source. hook-config --host codex|claude prints configuration only, bound to this Python/package; preserve existing project settings and review host trust. Delivery is not human approval or proof of compliance. No calculation or MPI initialization.",
+      "If Hook output is reduced to a preview, read the complete tool-results file (all chunks if needed), or the receipt source directly, before planning research. Receipt, hash verification and head/tail excerpts do not establish full reading. The Hook reader supplies this guidance first and reports body_bytes; it does not enforce agent compliance."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 820
+}

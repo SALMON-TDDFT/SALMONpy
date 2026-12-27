@@ -1,0 +1,82 @@
+{
+  "id": "ase_tddft",
+  "intent": "ASE構造からGSを保存・確認し、別段階で保存GSから光応答を計算する",
+  "intent_i18n": {
+    "ja": "ASE構造からGSを保存・確認し、別段階で保存GSから光応答を計算する",
+    "en": "Prepare GS from ASE, stop for review, then propagate from selected saved GS"
+  },
+  "keywords": [
+    "ASE",
+    "Atoms",
+    "TDDFT",
+    "current",
+    "レーザー",
+    "電流",
+    "価電子数",
+    "neutral electrons"
+  ],
+  "api": [
+    "salmonpy.ase.dft_from_atoms",
+    "salmonpy.dft.GroundStateResult.open",
+    "salmonpy.dft.GroundStateResult.write_scf_report",
+    "salmonpy.dft.GroundStateResult.tddft_initial_state",
+    "salmonpy.crystal.respond",
+    "salmonpy.ase.tddft_from_atoms"
+  ],
+  "inputs": "ASE Atoms, KY/NC-UPF potentials, explicit states/grid/kmesh, audited DFT+TDDFT runtime, new GS directory; A/c samples supplied to respond afterwards",
+  "outputs": "Saved GS and residual report at the first stopping point; after human review, independent saved-GS response with physical charge current. No automatic transition between the stages.",
+  "guide": "ASE.md",
+  "guides": {
+    "ja": "ASE.md",
+    "en": "ASE.en.md"
+  },
+  "examples": [
+    "from salmonpy.ase import dft_from_atoms\nfrom salmonpy.dft import SCFSettings\nfrom salmonpy.errors import SCFReviewRequired\n\nmodel = dft_from_atoms(\n    atoms, pseudopotentials=[pseudo], states=32,\n    grid=(16, 16, 16), kmesh=(2, 2, 2),\n)\nreport_directory = None\ntry:\n    gs = model.run(\n        engine, 'new-gs', scf=SCFSettings(max_iterations=500, tolerance=1e-10),\n        threads=1, save_restart=True,\n    )\nexcept SCFReviewRequired as review:\n    gs = review.result\n    report_directory = review.report_directory\nif report_directory is None:\n    report_directory = gs.write_scf_report('new-gs-review')\nprint('Saved GS:', gs.directory)\nprint('SCF converged:', gs.converged)\nprint('Residual report:', report_directory)\n"
+  ],
+  "sample_files": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "optional_dependencies": [
+      "ase>=3.26,<4",
+      "f90nml>=1.4,<2"
+    ],
+    "requires_full_salmon": true,
+    "native_calculation": "Audited DFT+TDDFT single-rank executable; no automatic build/download",
+    "validation_scope": "Si starter reference with tolerance and independent replay; not optical convergence"
+  },
+  "guide_section": {
+    "ja": "ASE構造からGSだけを計算して確認",
+    "en": "ASE structure to GS only and review"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "ASE.md",
+      "en": "ASE.en.md"
+    },
+    "notes": [
+      "After every newly computed or changed GS, even if converged or part of an approved series, save the GS/output and residual history, show the residual plot and stop. The user decides on downstream use or further SCF. Wait for human review before starting the next calculation; series approval does not waive this pause. Do not automatically change mixing, enable allow_unconverged, repeat SCF or start TDDFT/bands. Reuse the saved result after the decision. This is research-agent guidance, not a solver-enforced approval lock.",
+      "Use the separated code blocks in the selected guide. tddft_from_atoms and examples/ase_tddft.py combine GS with downstream preparation/response; do not use them as a staged research shortcut. Their APIs are unchanged. Read the later response section only after the human has reviewed the GS and proposed waveform settings."
+    ],
+    "related_tasks": [
+      "research_gs_workflow",
+      "research_crystal_workflow"
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.crystal.respond",
+        "checks": [
+          "salmonpy/crystal.py:respond",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "A/c waveform and physical-current declarations before observation/update"
+      }
+    ]
+  },
+  "order": 230
+}

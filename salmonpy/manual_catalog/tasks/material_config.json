@@ -1,0 +1,81 @@
+{
+  "id": "material_config",
+  "intent": "物質IDごとの設定を検証し、自作の計算コードを明示登録する",
+  "intent_i18n": {
+    "ja": "物質IDごとの設定を検証し、自作の計算コードを明示登録する",
+    "en": "Validate per-material settings with an explicitly registered custom resolver"
+  },
+  "keywords": [
+    "material_id",
+    "config",
+    "registry",
+    "物質ID",
+    "物質設定",
+    "自作バックエンド",
+    "構造ファイル",
+    "スーパーセル",
+    "ASE",
+    "grid spacing",
+    "offline",
+    "air-gapped",
+    "オフライン",
+    "計算ノード",
+    "事前取得",
+    "転送"
+  ],
+  "api": [
+    "salmonpy.config.MaterialRegistry",
+    "salmonpy.config.resolve_materials",
+    "salmonpy.config.load_materials"
+  ],
+  "inputs": "Plain Python JSON values or salmonpy.materials/1 JSON; explicit trusted registry and base directory",
+  "outputs": "Immutable configuration catalog and definition hashes, not initialized solver states",
+  "guide": "CONFIG.md",
+  "guides": {
+    "ja": "CONFIG.md",
+    "en": "CONFIG.en.md"
+  },
+  "sample_files": [
+    "examples/material_config.py"
+  ],
+  "examples": [],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "Not used",
+    "scope": "Configuration only. No built-in solver adapters, structure loading, grid-spacing resolution, MPI assignment or checkpoint support."
+  },
+  "external_input_source": "salmon-inputs",
+  "advisory": {
+    "guides": {
+      "ja": "CONFIG.md",
+      "en": "CONFIG.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [
+    "salmonpy.materials/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.materials/1": [
+      {
+        "api": "salmonpy.config.resolve_materials",
+        "checks": [
+          "salmonpy/config.py:resolve_materials",
+          "salmonpy/config.py:_copy_json"
+        ],
+        "scope": "recipe structure and references; model-specific parameter semantics remain the resolver responsibility"
+      },
+      {
+        "api": "salmonpy.config.load_materials",
+        "checks": [
+          "salmonpy/config.py:load_materials",
+          "salmonpy/config.py:resolve_materials"
+        ],
+        "scope": "strict JSON read followed by explicit registered resolver validation"
+      }
+    ]
+  },
+  "order": 290
+}

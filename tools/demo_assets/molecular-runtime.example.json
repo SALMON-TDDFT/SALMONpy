@@ -1,0 +1,10 @@
+{
+  "field_library": "PATH_TO_FIELD_LIBRARY",
+  "molecular_build": "PATH_TO_MOLECULAR_BUILD_JSON",
+  "analysis_record": "PATH_TO_ANALYSIS_JSON",
+  "bundle": "PATH_TO_SAVED_GS",
+  "serial_worker": null,
+  "serial_validation": null,
+  "threads_per_rank": 1,
+  "worker_timeout_seconds": 180.0
+}

@@ -1,0 +1,27 @@
+{
+  "plan_directory": "REPLACE_WITH_PREPARED_QE_PLAN",
+  "manifest_sha256": "REPLACE_WITH_RECORDED_PLAN_SHA256",
+  "executables": {
+    "pw": {
+      "path": "REPLACE_WITH_AUDITED_pw",
+      "sha256": "REPLACE_WITH_RECORDED_BINARY_SHA256"
+    },
+    "ph": {
+      "path": "REPLACE_WITH_AUDITED_ph",
+      "sha256": "REPLACE_WITH_RECORDED_BINARY_SHA256"
+    },
+    "q2r": {
+      "path": "REPLACE_WITH_AUDITED_q2r",
+      "sha256": "REPLACE_WITH_RECORDED_BINARY_SHA256"
+    }
+  },
+  "launcher": [
+    "srun",
+    "--ntasks",
+    "2",
+    "--cpus-per-task",
+    "1"
+  ],
+  "threads": 1,
+  "timeout": 3600
+}

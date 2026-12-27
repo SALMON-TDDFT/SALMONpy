@@ -1,0 +1,194 @@
+--- a/src/src_xs/src_rttddft/rttddft_main.f90
++++ b/src/src_xs/src_rttddft/rttddft_main.f90
+@@ -2,6 +2,8 @@
+ !> It contains the subroutine `coordinate_rttddft_calculation`, which manages
+ !> a RT-TDDFT calculation.
+ module rttddft_main
++  use, intrinsic :: iso_fortran_env, only: input_unit, output_unit
++  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_value, ieee_quiet_nan
+   use asserts, only: assert
+   use constants, only: zi, real_zero, zzero
+   use matrix_elements, only: me_finit
+@@ -130,6 +132,12 @@
+     type(Total_Energy), allocatable :: etotstore(:)
+     type(Timing_RTTDDFT_and_MD) :: timing
+     type(Timing_RTTDDFT_and_MD), allocatable :: timing_store(:)
++    logical :: live_aj
++    character(len=16) :: live_env
++    character(len=512) :: live_line
++    character(len=16) :: live_tag
++    integer :: live_status, live_step, live_axis
++    real(dp) :: live_start, live_end, live_a(3), live_j(3), live_tol
+ 
+     call timesec( timei )
+ 
+@@ -145,7 +153,19 @@
+     ! we only perform MD in RT-TDDFT if the type is Ehrenfest
+     if( molecular_dynamics%on ) molecular_dynamics%on = ( trim(molecular_dynamics%MD_type) == 'Ehrenfest' )
+     
+-    my_rank_writes_to_output = mpiglobal%is_root 
++    my_rank_writes_to_output = mpiglobal%is_root
++    call get_environment_variable('EXCITING_SALMONPY_AJ', live_env, status=live_status)
++    live_aj = live_status == 0 .and. trim(live_env) == '1'
++    if (live_aj) then
++      call terminate_if_false(mpiglobal%procs == 1, 'SALMONpy live A/J requires one exciting process')
++      call terminate_if_false(rt%do_from_scratch(), 'SALMONpy live A/J requires fresh RT from saved GS')
++      call terminate_if_false(rt%use_velocity_gauge(), 'SALMONpy live A/J requires velocity gauge')
++      call terminate_if_false(vec_pot%is_total_field_given(), 'SALMONpy live A/J requires total field')
++      call terminate_if_false(.not. rt%predictor_corrector%on, 'SALMONpy live A/J excludes predictor corrector')
++      call terminate_if_false(.not. molecular_dynamics%on, 'SALMONpy live A/J requires fixed ions')
++      call terminate_if_false(.not. rt%subtract_J0, 'SALMONpy live A/J requires raw charge current')
++      call terminate_if_false(.not. rt%write_restart(), 'SALMONpy live A/J requires saveState=false')
++    end if
+     if( rt%restart_previous_calculation() ) then
+       if( rt%restart_extension /= "" ) then
+         ! Copy files: sources are files ending with `rt%restart_extension`, dest. are to the default file names
+@@ -209,6 +229,19 @@
+       call j_ind%evaluate_diamagnetic( chgval/Omega, vec_pot%a_tot )
+     end if
+ 
++    if (live_aj) then
++      do live_axis = 1, 3
++        call terminate_if_false(ieee_is_finite(vec_pot%a_tot%components(live_axis)), 'SALMONpy nonfinite initial A')
++        call terminate_if_false(vec_pot%a_tot%components(live_axis) == 0._dp, 'SALMONpy live initial A must be zero')
++      end do
++      call j_ind%evaluate_paramagnetic(psi, pmat, mpi_env_k)
++      call j_ind%evaluate_diamagnetic(chgval/Omega, vec_pot%a_tot)
++      live_j = j_ind%total_components()
++      do live_axis = 1, 3
++        call terminate_if_false(ieee_is_finite(live_j(live_axis)), 'SALMONpy live nonfinite initial J')
++      end do
++    end if
++
+     ! Allocate variables to be stored and printed only after rt_input%n_print steps
+     allocate( time_store(rt%n_print), a_ind_store(rt%n_print), a_tot_store(rt%n_print))
+     allocate( j_ind_store(rt%n_print), p_vec_store(rt%n_print), e_vec_store(rt%n_print) )
+@@ -228,7 +261,11 @@
+         end do
+       end if
+     end if
+-    e_field%components = - vec_pot%get_dA_dt( time ) / c
++    if (live_aj) then
++      e_field%components = 0._dp
++    else
++      e_field%components = - vec_pot%get_dA_dt( time ) / c
++    end if
+     if( my_rank_writes_to_output .and. rt%do_from_scratch() ) &
+       call write_fields( [time], [vec_pot%a_ind], [vec_pot%a_tot], [p_vec], [j_ind%total()], [e_field] )
+ 
+@@ -269,8 +306,38 @@
+     first_step = int( time / dt, kind = i32 ) + 1
+     last_step = int( rt%t_end / dt, kind = i32 )
+     
++    if (live_aj) then
++      call terminate_if_false(first_step == 1 .and. last_step > 0, 'SALMONpy invalid live interval count')
++      call terminate_if_false(ieee_is_finite(dt), 'SALMONpy nonfinite live timestep')
++      call terminate_if_false(dt > 0._dp, 'SALMONpy nonpositive live timestep')
++      write(output_unit,'(A,2(1X,ES26.17E3),1X,I0,1X,I0)') 'EXCITING_AJ READY', dt, c, last_step, 1
++      write(output_unit,'(A,4(1X,ES26.17E3))') 'EXCITING_AJ J0', time, live_j
++      flush(output_unit)
++    end if
++
+     ! This is the most important loop (performed for each time step \(\Delta t\)
+     do it = first_step, last_step
++      if (live_aj) then
++        read(input_unit,'(A)',iostat=live_status) live_line
++        call terminate_if_false(live_status == 0, 'SALMONpy missing live A frame')
++        live_tag = ''
++        live_step = 0
++        live_start = ieee_value(0._dp, ieee_quiet_nan)
++        live_end = ieee_value(0._dp, ieee_quiet_nan)
++        live_a = ieee_value(0._dp, ieee_quiet_nan)
++        read(live_line,*,iostat=live_status) live_tag, live_step, live_start, live_end, live_a
++        call terminate_if_false(live_status == 0, 'SALMONpy malformed live A frame')
++        call terminate_if_false(live_tag == 'A' .and. live_step == it, 'SALMONpy live interval mismatch')
++        call terminate_if_false(ieee_is_finite(live_start), 'SALMONpy nonfinite live start time')
++        call terminate_if_false(ieee_is_finite(live_end), 'SALMONpy nonfinite live end time')
++        live_tol = 32._dp*epsilon(dt)*max(1._dp,abs(time),abs(live_end))
++        call terminate_if_false(abs(live_start-time) <= live_tol, 'SALMONpy live start time mismatch')
++        call terminate_if_false(abs(live_end-real(it,dp)*dt) <= live_tol, 'SALMONpy live end time mismatch')
++        call terminate_if_false(live_end > live_start, 'SALMONpy non-increasing live interval')
++        do live_axis = 1, 3
++          call terminate_if_false(ieee_is_finite(live_a(live_axis)), 'SALMONpy nonfinite live A')
++        end do
++      end if
+ 
+       if( rt%printTimings%general() )  call timing%reset()
+       ! Variable to store the timing of each iteration
+@@ -300,7 +367,12 @@
+       ! The "real time" t of our evolution is now t_in + dt = t_out, 
+       ! where the step is from t_in to t_out
+       time = time + dt
+-      e_field%components = - vec_pot%get_dA_dt( time ) / c
++      if (live_aj) then
++        time = live_end
++        e_field%components = -(live_a-vec_pot%a_tot%components)/(c*dt)
++      else
++        e_field%components = - vec_pot%get_dA_dt( time ) / c
++      end if
+      
+       if ( rt%use_velocity_gauge() ) then
+         ! Update the paramagnetic component of the induced current density
+@@ -330,9 +402,14 @@
+       end if
+       a_tot_save = vec_pot%a_tot
+       
+-      call update_a_ind_and_p_vec( time, dt, j_ind_save, j_ind%paramagnetic, vec_pot, p_vec_prev )
+-      if ( rt%use_velocity_gauge() ) p_vec = p_vec_prev
+-      call vec_pot%evaluate_a_tot( time )
++      if (live_aj) then
++        vec_pot%a_tot%components = live_a
++        vec_pot%a_ind%components = 0._dp
++      else
++        call update_a_ind_and_p_vec( time, dt, j_ind_save, j_ind%paramagnetic, vec_pot, p_vec_prev )
++        if ( rt%use_velocity_gauge() ) p_vec = p_vec_prev
++        call vec_pot%evaluate_a_tot( time )
++      end if
+       if( molecular_dynamics%on ) then
+         if( vec_pot%is_total_field_given() ) then
+           call e_field%obtain_electric_field( 2*dt, Vector_Potential_Field(vec_pot%applied_vector_potential( time+dt )), a_tot_save )
+@@ -344,6 +421,10 @@
+       if( rt%printTimings%general() ) call timesec_RTTDDFT( timei, timing%t_RTTDDFT%vector_potential )
+ 
+       if ( rt%use_velocity_gauge() ) call j_ind%evaluate_diamagnetic( chgval/Omega, vec_pot%a_tot )
++      if (live_aj) then
++        live_j = j_ind%total_components()
++        call p_vec%add_vector(0.5_dp*dt*(j_ind_save%total_components()+live_j))
++      end if
+       if ( rt%predictor_corrector%on .and. ( .not. vec_pot%is_solver_euler() ) ) j_ind_save = j_ind
+ 
+       ! HAMILTONIAN
+@@ -465,6 +546,13 @@
+       i_print = i_print + 1
+       ! Make all the processes wait here: the master alone has been writing the files above
+       call barrier( mpi_env_k )
++      if (live_aj) then
++        do live_axis = 1, 3
++          call terminate_if_false(ieee_is_finite(live_j(live_axis)), 'SALMONpy nonfinite live endpoint J')
++        end do
++        write(output_unit,'(A,1X,I0,5(1X,ES26.17E3))') 'EXCITING_AJ J', it, live_start, live_end, live_j
++        flush(output_unit)
++      end if
+     end do ! it = first_step, last_step
+ 
+     ! write outputs, if i_print is not 1 (which means that last_step is not a multiple of rt%n_print)
+@@ -481,7 +569,7 @@
+           end if
+         end associate
+       end if
+-      call psi%write_to_file( mpi_env_k, rt%restart_file_handler )
++      if (.not. live_aj) call psi%write_to_file( mpi_env_k, rt%restart_file_handler )
+       if ( rt%use_berry_phase() ) then
+         if ( my_rank_writes_to_output ) call write_phases( prev_phases, rt%restart_file_handler, mpi_env_k )
+       end if
+@@ -498,6 +586,10 @@
+       if ( molecular_dynamics%on ) call MD_outputs%close_files()
+     end if
+     
++    if (live_aj) then
++      write(output_unit,'(A,1X,I0)') 'EXCITING_AJ DONE', last_step
++      flush(output_unit)
++    end if
+   end subroutine coordinate_rttddft_calculation
+ 
+   !> (private) Check if we should save the current wavefunction coefficients in a new array

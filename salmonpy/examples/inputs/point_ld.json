@@ -1,0 +1,47 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "point_ld",
+  "parameters": {
+    "recipe": {
+      "schema": "salmonpy.materials/1",
+      "materials": {
+        "film/α": {
+          "backend": "salmonpy.ld",
+          "model": "ld",
+          "parameters": {
+            "units": "atomic_gaussian",
+            "plasma_frequency": 0.5,
+            "strength": [
+              1.0
+            ],
+            "resonance": [
+              0.3
+            ],
+            "damping": [
+              0.1
+            ]
+          }
+        }
+      }
+    },
+    "material_id": "film/α",
+    "time": {
+      "dt": 0.02,
+      "steps": 20
+    },
+    "drive": {
+      "amplitude": 0.01,
+      "phase_per_step": 0.1,
+      "polarization": [
+        1.0,
+        0.0,
+        0.0
+      ]
+    },
+    "probe_A": [
+      0.01,
+      0.02,
+      0.0
+    ]
+  }
+}

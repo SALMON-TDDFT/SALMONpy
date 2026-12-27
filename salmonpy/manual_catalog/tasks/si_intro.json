@@ -1,0 +1,52 @@
+{
+  "id": "si_intro",
+  "intent": "Si入門例：保存GSとA駆動電流を期待値と比較",
+  "intent_i18n": {
+    "ja": "Si入門例：保存GSとA駆動電流を期待値と比較",
+    "en": "Si starter: compute saved GS and A-driven current against fixed references"
+  },
+  "keywords": [
+    "Si",
+    "silicon",
+    "シリコン",
+    "入門",
+    "starter",
+    "beginner silicon"
+  ],
+  "api": [],
+  "inputs": "Updated wheel and matching pinned 2026-11-23 Apple Silicon runtime outer ZIP supplied by distributor; no public new release URL yet. Fixed packaged inputs, potential and reference values.",
+  "outputs": "Real SCF GS, 21 samples of physical charge-current density j (solver J = -j), current.csv/current.npz and separate calculation/validation/resource outcomes",
+  "guide": "SI_INTRO.md",
+  "guides": {
+    "ja": "SI_INTRO.md",
+    "en": "SI_INTRO.en.md"
+  },
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "runtime": "Pinned prebuilt single-rank PZ runtime; macOS arm64/x86_64 and Linux x86_64 artifacts; no full-solver Windows configuration",
+    "validation": "Fixed-input source SCF/TDDFT and installed-wheel saved-GS TDDFT passed on Apple Silicon on 2026-11-23; other OS and public new Release pending."
+  },
+  "sample_files": [
+    {
+      "path": "examples/si_intro.py",
+      "module": "salmonpy.examples.si_intro"
+    }
+  ],
+  "status": "current-local-runtime-validated; public-release-pending",
+  "advisory": {
+    "guides": {
+      "ja": "SI_INTRO.md",
+      "en": "SI_INTRO.en.md"
+    },
+    "notes": [
+      "Fixed starter input/preparation schemas verify unchanged packaged assets and runtime before GS. They are not arbitrary Si research-input validators, and starter agreement is not optical convergence. Change physical settings through ordinary DFT/TDDFT and convergence workflows."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 220
+}

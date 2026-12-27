@@ -1,0 +1,93 @@
+{
+  "id": "offline_inputs",
+  "intent": "管理ノードで入力ファイルをまとめ、オフライン計算ノードで転送後の整合性を検証する",
+  "intent_i18n": {
+    "ja": "管理ノードで入力一式を準備し、転送後に通信せず照合する",
+    "en": "Prepare local input files and verify their integrity after offline transfer"
+  },
+  "keywords": [
+    "offline inputs",
+    "input bundle",
+    "prepare_inputs",
+    "verify_inputs",
+    "オフライン",
+    "入力準備",
+    "管理ノード",
+    "転送",
+    "計算ノード",
+    "preflight",
+    "batch job",
+    "投入前検査",
+    "ジョブ投入",
+    "エラー記録",
+    "initial_guess",
+    "warm start preparation",
+    "初期推定",
+    "波動関数準備"
+  ],
+  "api": [
+    "salmonpy.preparation.prepare_inputs",
+    "salmonpy.preparation.verify_inputs",
+    "salmonpy.preparation.preflight_inputs",
+    "salmonpy.preparation.check_job",
+    "salmonpy.preparation.prepare_dft",
+    "salmonpy.preparation.prepare_tddft",
+    "salmonpy.preparation.prepare_fdtd"
+  ],
+  "inputs": "Material recipe, explicit trusted registry, local asset mapping, new output directory; optional provenance",
+  "outputs": "Relative local assets, recipe, resolved parameters and SHA256/size manifest; integrity verification, not a runnable solver guarantee",
+  "guide": "PREPARATION.md",
+  "guides": {
+    "ja": "PREPARATION.md",
+    "en": "PREPARATION.en.md"
+  },
+  "sample_files": [
+    "examples/prepare_inputs.py"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "None",
+    "scope": "Explicit local file staging only. No downloading, installation, solver execution, automatic dependency discovery, ASE structure parsing or grid-spacing resolution."
+  },
+  "examples": [
+    "from salmonpy.preparation import prepare_dft\n# model and previous_result are explicitly supplied local objects.\nprepared = prepare_dft(model, 'new-warm-input', initial_guess=previous_result)\n# End preparation here; no solver invocation."
+  ],
+  "batch_job_policy": {
+    "management_node": "Optional independent user command only: python -m salmonpy.preparation INPUT_JSON_OR_BUNDLE --code CALCULATION.py --report NEW_REPORT.json. Always check-and-exit, never execute supplied code/imports/plugins, start MPI/solver, build or submit.",
+    "scope": "Python syntax/compile only; JSON syntax/duplicate keys/finite values; prepared bundle file inventory/hash/size. Not a universal checker for arbitrary component combinations.",
+    "not_checked": "Code/input correspondence, dynamic paths, scientific model semantics, native/runtime/MPI/GS compatibility, convergence and capacity. Report unknowns explicitly, never infer physical correctness from passed.",
+    "calculation": "Run separately via scheduler on allocated compute nodes; no prior report requirement. Removed input-check pipeline from mpi_mixed_native and removed MPI preflight example to avoid ambiguity."
+  },
+  "guide_section": {
+    "ja": "Pythonからの利用",
+    "en": "Python calling program"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "PREPARATION.md",
+      "en": "PREPARATION.en.md"
+    },
+    "notes": [
+      "Explicit --file checks existence/size without reading large data; --file-sha256 checks only selected payloads; --structure FORMAT PATH uses existing ordered CIF/extxyz/pymatgen-json readers. Python code is optional and never executed. Custom formats/unavailable readers are not-checked. Scope is opt-in static checks, not all code-input semantics or physical suitability.",
+      "A passed check_job report means no error in the selected static checks. not_checked can remain (including custom formats/imported code/runtime semantics); inspect it explicitly. The checker neither imports/executes user code nor chains into a solver or submission. Runtime capability checking and physical convergence remain separate; custom extensions are not automatically forbidden."
+    ]
+  },
+  "contracts": [
+    "salmonpy.input-bundle/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.input-bundle/1": [
+      {
+        "api": "salmonpy.preparation.verify_inputs",
+        "checks": [
+          "salmonpy/preparation.py:verify_inputs"
+        ],
+        "scope": "transferred file integrity only, not solver compatibility or scientific readiness"
+      }
+    ]
+  },
+  "order": 300
+}

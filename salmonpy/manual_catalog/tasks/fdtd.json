@@ -1,0 +1,76 @@
+{
+  "id": "fdtd",
+  "intent": "FDTDで光伝播を計算する",
+  "keywords": [
+    "FDTD",
+    "Maxwell",
+    "光伝播",
+    "light propagation",
+    "electromagnetic",
+    "periodic slab",
+    "周期境界",
+    "Fresnel"
+  ],
+  "api": [
+    "salmonpy.fdtd.FDTD",
+    "salmonpy.fdtd.SalmonExecutable.run",
+    "salmonpy.runtime.load_runtime",
+    "salmonpy.fdtd.SalmonExecutable.from_runtime",
+    "salmonpy.fdtd.Boundaries",
+    "salmonpy.fdtd.FDTDResult.research_record_data"
+  ],
+  "inputs": "geometry, materials, source, dt, steps; verified runtime bundle directory",
+  "outputs": "solver output directory and observation tables",
+  "guide": "WORKFLOWS.ja.md",
+  "examples": [
+    "from salmonpy.runtime import load_runtime\nfrom salmonpy.geometry import Grid, Shape, Geometry\nfrom salmonpy.fields import AcosPulse\nfrom salmonpy.fdtd import FDTD, Dielectric, PlaneWave\n\ngrid = Grid(counts=(32, 32, 32), spacing=(2., 2., 2.))\ngeometry = Geometry(grid, (Shape('ellipsoid', size=(8., 8., 8.)),))\nmaterial_ids = geometry.material_ids()   # independent material-grid preview\nxy = geometry.slice(axis=2, index=16)   # usable with a plotting library\npulse = AcosPulse(amplitude=.001, omega=10., duration=.05)\ncalculation = FDTD(\n    geometry, materials=(Dielectric(epsilon=2.),), dt=.001, steps=200,\n    source=PlaneWave(pulse, axis=0, position=-12.),\n)\nprint(calculation.input_text())          # review/export without running\n# engine = load_runtime(runtime_directory, required=['fdtd'])\n# result = engine.run(calculation, '/new/output/directory')\n# table = result.observations[0]\n# Ez = table.column('E_z')\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/fdtd_dielectric.py",
+      "module": "salmonpy.examples.fdtd_dielectric"
+    },
+    {
+      "path": "examples/fdtd_layers.py",
+      "module": "salmonpy.examples.fdtd_layers"
+    },
+    {
+      "path": "examples/fdtd_periodic_slab.py",
+      "module": "salmonpy.examples.fdtd_periodic_slab"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "FDTDで光伝播を計算する",
+    "en": "Simulate electromagnetic propagation"
+  },
+  "offdiagonal_scope": "reciprocal symmetric SPD background + PSD pole strengths in FDTD updates of E and H, all spatial geometries; tensor_rtol/tensor_maxiter; finite budget exhaustion warns; no nonzero Bloch phase; export input_assets too",
+  "guide_section": {
+    "ja": "FDTD入力の準備と実行",
+    "en": "Geometry and FDTD"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "WORKFLOWS.ja.md",
+      "en": "WORKFLOWS.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: fdtd_dielectric, fdtd_layers, fdtd_periodic_slab. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "Before submission use python -m salmonpy.runtime check-input --executable PATH --sha256 RECORDED_SHA256 --input SALMON_NAMELIST to compare requested XC and compiled Libxc branch without execution. Linked-library presence is insufficient; this check does not certify all functional IDs or shared-library backends."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 40,
+  "guides": {
+    "ja": "WORKFLOWS.ja.md",
+    "en": "WORKFLOWS.md"
+  }
+}

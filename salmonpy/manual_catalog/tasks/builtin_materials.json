@@ -1,0 +1,50 @@
+{
+  "id": "builtin_materials",
+  "intent": "物質ID付き設定から組み込みLD/SBEモデルと独立状態を作る",
+  "intent_i18n": {
+    "ja": "物質設定をLD/SBEへ接続する",
+    "en": "Create built-in LD/SBE models from material-ID configurations"
+  },
+  "keywords": [
+    "builtin materials",
+    "material_id",
+    "LD config",
+    "SBE config",
+    "物質設定",
+    "組み込み物質",
+    "独立状態"
+  ],
+  "api": [
+    "salmonpy.builtin_materials.builtin_material_registry",
+    "salmonpy.builtin_materials.material_from_catalog"
+  ],
+  "inputs": "Resolved catalog with explicit units; local three-file SBE export if selected",
+  "outputs": "LD E-driven or SBE A/c-driven model/state retaining material ID and definition hash",
+  "guide": "BUILTIN_MATERIALS.md",
+  "guides": {
+    "ja": "BUILTIN_MATERIALS.md",
+    "en": "BUILTIN_MATERIALS.en.md"
+  },
+  "sample_files": [
+    "examples/configured_ld.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "Existing installed LD/SBE calculation routine needed only at new_state",
+    "scope": "LD/SBE guide; DFT and GS-to-TDDFT bridge use dft_material_config. No arbitrary imports, initial_state recipe selection, MPI allocation or automatic disk identity propagation."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "BUILTIN_MATERIALS.md",
+      "en": "BUILTIN_MATERIALS.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 320
+}

@@ -1,0 +1,78 @@
+{
+  "id": "lmc",
+  "intent": "外部プログラムの物質応答をMDIで光の計算へ接続する",
+  "intent_i18n": {
+    "ja": "外部電子プログラムとのMDI接続と保存再開",
+    "en": "Connect an external electronic program through MDI and restart it"
+  },
+  "keywords": [
+    "LMC",
+    "MDI",
+    "external engine",
+    "external program",
+    "外部プログラム",
+    "外部電子計算",
+    "Elk",
+    "Octopus",
+    "TCP",
+    "MPMD",
+    "外部コード接続手順",
+    "適合検査",
+    "external code developer",
+    "connection workflow",
+    "conformance"
+  ],
+  "api": [
+    "salmonpy.lmc.Protocol",
+    "salmonpy.lmc.Protocol.connection",
+    "salmonpy.lmc.Protocol.mdi_connection",
+    "salmonpy.lmc.LMCConnectionOwner",
+    "salmonpy.lmc.save_coupled_checkpoint",
+    "salmonpy.lmc.restore_coupled_checkpoint",
+    "salmonpy.lmc.check_conformance_report",
+    "salmonpy.lmc.run_conformance"
+  ],
+  "inputs": "Explicit protocol provider, compatible external engine and caller-owned transport/MPI; saved GS, original human review and new load report; point map and time/units declarations",
+  "outputs": "Independent external point responses and supported endpoint/combined restart descriptors; preparation example writes a proposal only",
+  "guide": "LMC.md",
+  "guides": {
+    "ja": "LMC.md",
+    "en": "LMC.en.md"
+  },
+  "examples": [
+    "from salmonpy.lmc import Protocol\n# Prepare only; no MPI or calculation:\n# python -m salmonpy.examples.lmc_connection --write-input connection.json\n# python -m salmonpy.examples.lmc_connection --input connection.json proposal.json\n"
+  ],
+  "sample_files": [
+    {
+      "module": "salmonpy.examples.lmc_connection",
+      "path": "examples/lmc_connection.py"
+    }
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "scope": "Public host-side wrapper; MDI/MPI are optional and explicitly initialized by the caller. Agreed protocol provider and adapted external engine are additionally required."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "LMC.md",
+      "en": "LMC.en.md"
+    },
+    "notes": [
+      "Present parameters, comparison figures, resources and stopping points before execution. After new GS preparation, save reports/residual plots and stop for human adoption; never infer acceptance from convergence. Same saved GS reuses its original review, bound to the new load report.",
+      "The shipped preparation example starts no MPI or calculation. It does not certify external-code compatibility. An unmodified Elk/Octopus executable is not an LMC engine.",
+      "Endpoint interface is periodic velocity-gauge A to physical charge current. Response sessions use A/c and the connection owner performs the conversion; no background-current subtraction. Check declared gauge/time/symmetry before running.",
+      "Current combined restart supports fixed host layout/build and uniform E/H field with LD/PML and LMC points. New restore candidates preserve active state on handled failure. Do not assume remote in-process rollback, arbitrary grid fields, molecular E/H driving, changed topology or multi-node validation.",
+      "Protocol/schema/Codec independent distribution is being arranged. Obtain a matching explicit protocol provider; do not invent a published download URL or silently replace its validators.",
+      "The independent checker is supplied by the specification provider. The explicit salmonpy.lmc conformance CLI launches the reference target over MDI/TCP; this is execution, not read-only preparation. Initial fixtures do not support real TDDFT or MDI-MPI.",
+      "SALMONpy checks spec_canonical is exactly true and exit/status/target-hash/stage agreement before exposing the report. The checker owns schema validation and conformance aggregation. Incomplete is not success; conformance does not replace physical convergence, GS adoption or human next-stage judgment.",
+      "Initial-field obligations in draft 0.16: EM-23 belongs to field delivery; ED-59 belongs to retaining the received t0 field as the previous matter field without zero substitution. Check actual per-ID test coverage.",
+      "Zero mandatory failures is necessary but not sufficient: empty verdict.failed_required with nonempty verdict.untested_required remains incomplete, not a pass. Do not freeze a reference pass count. For load fixtures, every referenced bundle/GS file must be listed in fixtures.files, staged relative to the prepare document directory; missing declarations are checker input errors. Mock-engine preparation/load/restart checks do not validate real TDDFT physical or numerical behavior. Keep provider schema validation separate from the SALMONpy report-boundary checks."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 165,
+  "external_input_source": "packaged-examples"
+}

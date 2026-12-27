@@ -1,0 +1,13 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "lmc_connection",
+  "parameters": {
+    "transport": "MPI",
+    "dt_au": 0.01,
+    "field_ranks": [0],
+    "materials": [
+      {"id": "external-material", "ranks": [1], "point_ids": [0], "engine_ranks": 1}
+    ],
+    "threads_per_rank": 1
+  }
+}

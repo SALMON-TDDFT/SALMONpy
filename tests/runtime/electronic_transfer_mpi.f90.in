@@ -1,0 +1,208 @@
+ type ranges
+   integer :: io_s,io_e,ik_s,ik_e
+ end type
+ type domain
+   type(s_rgrid) :: mg,lg
+   type(ranges) :: info
+ end type
+ type energies
+   real(8),allocatable :: esp(:,:,:)
+ end type
+ type payload
+   type(s_orbital) :: spsi_in,spsi_out,tpsi
+   type(s_scalar) :: rho
+   type(energies) :: energy
+ end type
+ type(domain) :: state
+ integer,parameter :: dims(5)=[11,7,5,7,5]
+contains
+!TRANSFER
+!ORBITAL
+
+ subroutine repartition_spatial_fields(target,donor,first,lo,hi,ios)
+   type(payload) :: target,donor
+   logical :: first
+   integer :: lo(3),hi(3),ios
+   call checkpoint_merge_scalar(target%rho,donor%rho,first,lo,hi,state%mg,ios)
+ end subroutine
+
+ subroutine bounds(rank,layout,lo,hi)
+   integer :: rank,layout(5),lo(5),hi(5),i,q,r
+   r=rank
+   do i=1,5
+     q=mod(r,layout(i))
+     r=r/layout(i)
+     lo(i)=1+dims(i)*q/layout(i)
+     hi(i)=dims(i)*(q+1)/layout(i)
+   enddo
+ end subroutine
+
+ integer function owner(g,layout)
+   integer :: g(5),layout(5),i
+   owner=0
+   do i=5,1,-1
+     owner=owner*layout(i)+(g(i)*layout(i)-1)/dims(i)
+   enddo
+ end function
+
+ complex(8) function value(g,channel)
+   integer :: g(5),channel
+   real(8) :: v
+   v=real(dot_product(g,[1,100,1000,10000,100000])+channel*1000000,8)/7d0
+   value=cmplx(v,merge(-0d0,-v,mod(sum(g),3)==0),8)
+ end function
+
+ subroutine array_for(orb,lo,hi)
+   type(s_orbital),intent(out) :: orb
+   integer :: lo(5),hi(5)
+   allocate(orb%zwf(lo(1)-1:hi(1)+1,lo(2)-1:hi(2)+1,lo(3)-1:hi(3)+1,1,lo(4):hi(4),lo(5):hi(5),1))
+   orb%zwf=(-99d0,99d0)
+ end subroutine
+
+ subroutine make_tile(part,lo,hi)
+   type(payload),intent(out) :: part
+   integer :: lo(5),hi(5)
+   call array_for(part%spsi_in,lo,hi)
+   call array_for(part%spsi_out,lo,hi)
+   call array_for(part%tpsi,lo,hi)
+   allocate(part%rho%f(lo(1):hi(1),lo(2):hi(2),lo(3):hi(3)))
+   part%rho%f=-99d0
+ end subroutine
+
+ subroutine verify_or_fill(part,lo,hi,layout,id,writing)
+   type(payload) :: part
+   integer :: lo(5),hi(5),layout(5),id,x,y,z,o,k,g(5),pad,d
+   logical :: writing
+   complex(8) :: v(3)
+   real(8) :: density
+   pad=merge(0,1,writing)
+   do k=lo(5),hi(5)
+   do o=lo(4),hi(4)
+   do z=lo(3)-pad,hi(3)+pad
+   do y=lo(2)-pad,hi(2)+pad
+   do x=lo(1)-pad,hi(1)+pad
+     g=[modulo([x,y,z]-1,dims(:3))+1,o,k]
+     if(all([x,y,z]>=lo(:3)).and.all([x,y,z]<=hi(:3)))then
+       if(owner(g,layout)/=id)error stop 'incorrect owner'
+       density=real(dot_product(g(:3),[1,100,1000]),8)/11d0
+       if(writing)part%rho%f(x,y,z)=density
+       if(transfer(part%rho%f(x,y,z),0_8)/=transfer(density,0_8))error stop 'density bits'
+     endif
+     v=[(value(g,d),d=1,3)]
+     if(writing)then
+       part%spsi_in%zwf(x,y,z,1,o,k,1)=v(1)
+       part%spsi_out%zwf(x,y,z,1,o,k,1)=v(2)
+       part%tpsi%zwf(x,y,z,1,o,k,1)=v(3)
+     else
+       if(any(transfer([part%spsi_in%zwf(x,y,z,1,o,k,1),part%spsi_out%zwf(x,y,z,1,o,k,1), &
+          part%tpsi%zwf(x,y,z,1,o,k,1)],0_8,6)/=transfer(v,0_8,6)))error stop 'orbital bits'
+     endif
+   enddo
+   enddo
+   enddo
+   enddo
+   enddo
+ end subroutine
+
+ subroutine save_tile(tag,id,layout)
+   integer :: tag,id,layout(5),lo(5),hi(5),u
+   type(payload) :: tile
+   character(64) :: name
+   call bounds(id,layout,lo,hi)
+   call make_tile(tile,lo,hi)
+   call verify_or_fill(tile,lo,hi,layout,id,.true.)
+   write(name,'(i0,a,i0)')tag,'-tile-',id
+   open(newunit=u,file=name,access='stream',form='unformatted',status='new')
+   write(u)id,lo,hi,tile%rho%f,tile%spsi_in%zwf,tile%spsi_out%zwf,tile%tpsi%zwf
+   close(u)
+ end subroutine
+
+ subroutine trial(tag,old,new,id,fault,ios)
+   use,intrinsic :: ieee_arithmetic
+   integer :: tag,old(5),new(5),id,fault,ios
+   integer :: j,u,who,lo(5),hi(5),a(2),b(2),header(33),target_lo(5),target_hi(5),donor_lo(3),donor_hi(3)
+   integer :: scalar_boxes(3,2,16),coverage_boxes(5,2,16),scalar_used,coverage_used
+   integer(8) :: scalar_volume,coverage_volume
+   logical :: first,scalar_first
+   type(payload) :: target,donor
+   character(64) :: name
+   call bounds(id,new,target_lo,target_hi)
+   call make_tile(target,target_lo,target_hi)
+   state%lg%num=dims(:3)
+   state%mg%is=target_lo(:3)
+   state%mg%ie=target_hi(:3)
+   state%mg%is_array=state%mg%is-1
+   state%mg%ie_array=state%mg%ie+1
+   state%mg%num=state%mg%ie-state%mg%is+1
+   state%info=ranges(target_lo(4),target_hi(4),target_lo(5),target_hi(5))
+   first=.true.;scalar_first=.true.;ios=0
+   scalar_used=0;coverage_used=0;scalar_volume=0;coverage_volume=0
+   do j=0,product(old)-1
+     if(id==0.and.j==0.and.fault==1)cycle
+     write(name,'(i0,a,i0)')tag,'-tile-',j
+     open(newunit=u,file=name,access='stream',form='unformatted',status='old',action='read')
+     read(u)who,lo,hi
+     call make_tile(donor,lo,hi)
+     read(u)donor%rho%f,donor%spsi_in%zwf,donor%spsi_out%zwf,donor%tpsi%zwf
+     close(u)
+     header=0
+     header(5)=1
+     header(11:28)=[lo(:3),hi(:3),lo(:3)-1,hi(:3)+1,lo(4),hi(4),lo(5),hi(5),1,1]
+     if(id==0.and.j==0)then
+       select case(fault)
+       case(2)
+         call checkpoint_cover_tile(coverage_boxes,coverage_used,coverage_volume,lo,hi,target_lo,target_hi,ios)
+       case(3)
+         donor%spsi_out%zwf(1,1,1,1,1,1,1)=ieee_value(0d0,ieee_quiet_nan)
+       case(4)
+         header(17)=header(17)-1
+       case(5)
+         who=1
+       end select
+     endif
+     if(who/=j)then
+       ios=1
+       exit
+     endif
+!MERGE_LOOP
+   enddo
+!COVER_END
+   if(ios==0)call verify_or_fill(target,target_lo,target_hi,new,id,.false.)
+ end subroutine
+end module
+
+program electronic_transfer
+ use mpi
+ use tile_fixture
+ implicit none
+ integer :: rank,n,ierr,i,fault,ios,failed,rejected,id,local_count,total_count,lo(5),hi(5)
+ integer,parameter :: old(5,5)=reshape([2,1,1,2,4, 1,3,1,2,2, 1,1,2,4,2, 2,2,1,2,2, 1,1,1,7,1],[5,5])
+ integer,parameter :: new(5,5)=reshape([1,3,1,2,2, 2,1,2,2,2, 2,1,1,2,4, 1,1,1,7,1, 1,2,1,2,4],[5,5])
+ call MPI_Init(ierr)
+ call MPI_Comm_rank(MPI_COMM_WORLD,rank,ierr)
+ call MPI_Comm_size(MPI_COMM_WORLD,n,ierr)
+ if(n/=16)error stop 'requires 16 ranks'
+ do i=1,size(old,2)
+   if(rank<product(old(:,i)))call save_tile(i,rank,old(:,i))
+   call MPI_Barrier(MPI_COMM_WORLD,ierr)
+   id=15-rank
+   local_count=0
+   if(id<product(new(:,i)))then
+     call bounds(id,new(:,i),lo,hi)
+     local_count=product(hi-lo+1)
+   endif
+   call MPI_Allreduce(local_count,total_count,1,MPI_INTEGER,MPI_SUM,MPI_COMM_WORLD,ierr)
+   if(total_count/=product(dims))error stop 'global coverage'
+   do fault=0,5
+     ios=0
+     if(local_count>0)call trial(i,old(:,i),new(:,i),id,fault,ios)
+     if(ios/=merge(1,0,id==0.and.fault/=0))error stop 'unexpected failure source'
+     call MPI_Allreduce(ios,failed,1,MPI_INTEGER,MPI_MAX,MPI_COMM_WORLD,ierr)
+     call MPI_Allreduce(failed,rejected,1,MPI_INTEGER,MPI_SUM,MPI_COMM_WORLD,ierr)
+     if(rejected/=merge(16,0,fault/=0))error stop 'agreement'
+     if(rank==0)print '(a,i0,a,i0,a,i0,a,i0,a,i0)', 'PASS ',product(old(:,i)),' -> ',product(new(:,i)), &
+       ' fault=',fault,' owned=',total_count,' rejected=',rejected
+   enddo
+ enddo
+ call MPI_Finalize(ierr)
+end program

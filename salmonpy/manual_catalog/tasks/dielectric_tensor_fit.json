@@ -1,0 +1,73 @@
+{
+  "id": "dielectric_tensor_fit",
+  "intent": "3方向TDDFT impulseの電荷電流と全電場から誘電関数テンソルを抽出し受動LDモデルへフィットする",
+  "keywords": [
+    "TDDFT",
+    "impulse",
+    "tensor",
+    "off-diagonal",
+    "dielectric",
+    "LD",
+    "fit",
+    "非対角",
+    "誘電関数",
+    "テンソル"
+  ],
+  "api": [
+    "salmonpy.analysis.dielectric_tensor",
+    "salmonpy.ld.fit_lorentz_drude_tensor"
+  ],
+  "inputs": "three independent simultaneous charge-current and total-E histories (3,N,3), explicit units/signs; initial TensorLorentzDrude with nonzero PSD pole factors",
+  "outputs": "OpticalSpectrum tensor with invalid bins masked; candidate TensorLorentzDrude and JSON-ready tensor-fit report",
+  "guide": "LD.md",
+  "examples": [
+    "from salmonpy.analysis import dielectric_tensor\nfrom salmonpy.ld import TensorLorentzDrude, fit_lorentz_drude_tensor\n\n# time: (N,), charge_current and total_E: (3,N,3).\n# First axis selects three independent impulse runs; last axis is lab xyz.\nepsilon = dielectric_tensor(time, charge_current, total_E,\n    current_convention=\"charge\", field_kind=\"total\",\n    units=\"atomic_gaussian\", window=\"none\",\n    metadata={\"runs\": [\"impulse-x\", \"impulse-y\", \"impulse-z\"]})\ninitial = TensorLorentzDrude(plasma_frequency=1.,\n    strength=[[[.3,.02,0.],[.02,.4,0.],[0.,0.,.5]]],\n    resonance=[.7], damping=[.08],\n    epsilon_infinity=[[1.,0.,0.],[0.,1.,0.],[0.,0.,1.]])\nmodel, report = fit_lorentz_drude_tensor(epsilon, initial=initial,\n    units=\"atomic_gaussian\", rtol=.05)\n# Inspect report before use; this does not start an FDTD calculation.\n"
+  ],
+  "external_input_source": "user-optical-data",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/ld_fit.py",
+      "module": "salmonpy.examples.ld_fit"
+    }
+  ],
+  "intent_i18n": {
+    "en": "Extract a three-drive dielectric tensor and fit a reciprocal passive LD model",
+    "ja": "3方向impulseから誘電関数テンソルを求めLDモデルへフィット"
+  },
+  "guides": {
+    "ja": "LD.md",
+    "en": "LD.en.md"
+  },
+  "scipy_fitting": {
+    "optional_extra": "fit",
+    "optimizer": "scipy",
+    "scope": "SciPy TRF; solver matrix/residual objective, compiled LAPACK initial factorization",
+    "quality": "optimizer termination, data error and physical convergence are distinct"
+  },
+  "tensor_scope": "all nine components; reciprocal passive PSD shared-pole model, fixed initial SPD background; FDTD updates of E and H off-diagonal FDTD connected; check calibration and CFL",
+  "guide_section": {
+    "ja": "独立対角・非対角の相反テンソルLD",
+    "en": "Reciprocal diagonal/off-diagonal LD response"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "LD.md",
+      "en": "LD.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: ld_fit. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "A Hann window removes an impulse located only at the first sample. Select window=\"none\" explicitly and inspect frequency-dependent drive rank and valid masks.",
+      "Tensor extraction requires three independent drives. Reciprocal passive LD fitting does not reproduce a general antisymmetric Hall or magneto-optical tensor; inspect all nine residual components."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 600
+}

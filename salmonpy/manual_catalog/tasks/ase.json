@@ -1,0 +1,88 @@
+{
+  "id": "ase",
+  "intent": "ASEの構造と経路でバンドを計算しASE形式で保存・描画する",
+  "keywords": [
+    "ASE",
+    "Atoms",
+    "BandPath",
+    "BandStructure",
+    "ASE連携",
+    "途切れた経路",
+    "ASE bands",
+    "automatic band path",
+    "高対称点",
+    "バンド経路自動設定",
+    "seekpath"
+  ],
+  "api": [
+    "salmonpy.ase.atoms_from_initial",
+    "salmonpy.ase.validate_structure",
+    "salmonpy.ase.explicit_path",
+    "salmonpy.ase.run_bands",
+    "salmonpy.ase.to_ase_band_structure",
+    "salmonpy.ase.dft_from_atoms",
+    "salmonpy.ase.tddft_from_atoms",
+    "salmonpy.ase.automatic_bandpath",
+    "salmonpy.ase.ASEBandRun.research_record_data"
+  ],
+  "inputs": "BandInitialState + matching ASE Atoms + manual ASE BandPath or path=None for automatic HPKOT lines + explicit reference_ev. Conversion/path preparation alone starts no solver.",
+  "outputs": "ASEBandRun with solver result and ASE BandStructure; ase-bands.json and ase-input.json",
+  "guide": "ASE.md",
+  "examples": [
+    "from salmonpy.bands import BandInitialState\nfrom salmonpy.fdtd import SalmonExecutable\nfrom salmonpy.ase import atoms_from_initial, run_bands\n\n# 利用環境で監査した実行ファイルとSHA256を指定。\nengine = SalmonExecutable(executable_path, validated_sha256)\nwith BandInitialState.from_salmon('gs-bundle', 'gs.inp', executable=engine) as gs:\n    atoms = atoms_from_initial(gs)  # 元のGS入力から新しいASE Atomsを作る\n    # 8原子の立方Siセルの例。別のセルではそのセルに適した経路を選ぶ。\n    path = atoms.cell.bandpath('GX,MR', npoints=17)\n    result = run_bands(gs, atoms, path, 'new-ase-bands',\n                       bands=24, reference_ev=0.0, threads=2)\nresult.plot(filename='bands.png', show=False)\n# ASE標準の形式を直接利用可能。\nase_bands = result.band_structure\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "optional_dependencies": [
+      "ase>=3.26,<4",
+      "f90nml>=1.4,<2",
+      "seekpath>=2.1,<3 for automatic paths only"
+    ],
+    "module_boundary": "Independent salmonpy.ase; core bands and other physics modules do not import ASE",
+    "native_calculation": "External audited executable with file_band_kpoints and SALMONPY_BANDS_V1; no executable needed for conversion-only",
+    "validation": "ASE 3.29.0; macOS arm64 PZ real-GS integration; skew-cell geometry/coordinates tested separately"
+  },
+  "sample_files": [
+    {
+      "path": "examples/ase_bands.py",
+      "module": "salmonpy.examples.ase_bands"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "ASEの構造と経路でバンドを計算しASE形式で保存・描画する",
+    "en": "Connect ASE structures and band paths"
+  },
+  "guides": {
+    "ja": "ASE.md",
+    "en": "ASE.en.md"
+  },
+  "guide_section": {
+    "ja": "使い方",
+    "en": "Band and geometry bridge"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "ASE.md",
+      "en": "ASE.en.md"
+    },
+    "notes": [
+      "No implicit primitive-cell conversion or atom reordering",
+      "GS binary provenance must match supplied original input",
+      "Unchanged solver update order and single-rank launch",
+      "Cell/positions tolerance 1e-8 Angstrom; propagate cell precision into k validation",
+      "ASE Calculator and solver forces are in the separate ase_calculator task; no stress.",
+      "Neutral valence electron sum is inferred or checked. Supply kmesh and either grid counts or grid_spacing with its explicit unit; scalar states are explicit, while SOC dft_from_atoms defaults states to twice the electron count. Grid rounding is not a convergence test.",
+      "ASE dft_from_atoms can prepare SOC DFT inputs with spin_orbit=True, fully relativistic NC-UPFs for every element, spinor state counts (default twice the electron count), and explicit electronic_temperature_k. This does not imply SOC Calculator forces, SOC bands or SOC tddft_from_atoms. Use a supporting retained-GS calculation interface for actual SOC SCF.",
+      "DFT and ASE conversion do not implicitly download potentials. Explicit acquisition is available separately through salmonpy.pseudopotentials before calculation; see PSEUDOPOTENTIALS.md / PSEUDOPOTENTIALS.en.md.",
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: ase_bands. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "ASE band export reads saved ASE JSON/reference values, preserving eV data and the explicit reference_ev without shifts or plotting. Underlying saved band evidence is linked, not recomputed.",
+      "For research from ASE, retrieve ase_tddft and its GS-only review section. Do not execute a combined GS/response helper across the human-review boundary.",
+      "For research from ASE, retrieve ase_tddft and its GS-only review section. Do not execute a combined GS/response helper across the human-review boundary."
+    ],
+    "unit_reference": "salmonpy.units/1"
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 110
+}

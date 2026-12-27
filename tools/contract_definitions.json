@@ -1,0 +1,1636 @@
+{
+  "salmonpy.analysis/1": {
+    "kind": "archive",
+    "version_compatibility": "Exact /1 detached analysis samples",
+    "evidence": [
+      {
+        "scope": "Detached analysis reader round-trips sampled step, row IDs and array bytes and rejects an incomplete trailing record. No checkpoint restart or provenance claim.",
+        "check": "salmonpy/_checkpoint_frames.py:analysis_samples",
+        "test": "salmonpy/tests/test_checkpoint_save_hashes.py:DetachedSamples.test_segment"
+      }
+    ]
+  },
+  "salmonpy.ase-si/1": {
+    "kind": "report"
+  },
+  "salmonpy.band-run/1": {
+    "kind": "report",
+    "version_compatibility": "exact completed band-run /1 report; not a checkpoint or a generic loader for raw band files",
+    "evidence": [
+      {
+        "scope": "Research export checks completed report schema/status and agreement of present report fields with saved output metadata; result archive integrity delegated to outputs/1, existing band-input SHA checked when that optional raw file is present. Unknown/incomplete/inconsistent reports and corrupt archive/input rejected without solver execution; repaired files export unchanged Hartree arrays. Missing optional raw references do not block export. Does not require every runner field, rederive bands from raw files, authenticate provenance or certify convergence.",
+        "check": "salmonpy/bands.py:BandRun.research_record_data",
+        "test": "salmonpy/tests/test_bands.py:BandResearchTests.test_saved_band_run_exports_without_energy_reference_changes"
+      }
+    ]
+  },
+  "salmonpy.charge-density-validation/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Optional density evidence checks schema and exact signed-charge/read-only/direct-restart attestations; does not certify physical charge accuracy or add readout capability to a binary. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      }
+    ]
+  },
+  "salmonpy.communication/1": {
+    "kind": "report",
+    "version_compatibility": "output-only measurement report, not an input/checkpoint interface; no rejection/enforced claim"
+  },
+  "salmonpy.configured-ld-endpoints/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.configured-tddft/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.contract-registry/1": {
+    "kind": "descriptor",
+    "version_compatibility": "exact schema identity; no old-schema fallback",
+    "evidence": [
+      {
+        "scope": "catalog/registry identity and references to reviewed contract checks; advisory guide references",
+        "check": "salmonpy/manual.py:_validate_catalog",
+        "test": "salmonpy/tests/test_manual.py:ManualContractTests.test_invalid_contract_references_and_unverified_claims_are_rejected"
+      }
+    ]
+  },
+  "salmonpy.convergence-figures/1": {
+    "kind": "report"
+  },
+  "salmonpy.coordinate-fdtd-direct/1": {
+    "kind": "archive",
+    "version_compatibility": "exact serial checkpoint /1 and matching calculation-library SHA; MPI tiles require the MPI loader",
+    "evidence": [
+      {
+        "scope": "schema/library/units/E-H-material step and time settings checked before field allocation; payload inventory/hash, numeric data and saved observations checked during candidate load",
+        "check": "salmonpy/fdtd.py:FDTDState._load_checkpoint",
+        "test": "salmonpy/tests/test_fdtd.py:FDTDTests.test_coordinate_direct_disk_restart_and_failed_restore"
+      },
+      {
+        "scope": "handled metadata/corrupt-payload rejection preserves the live field/history; valid direct resume matches uninterrupted updates without calling the initializer",
+        "check": "salmonpy/fdtd.py:FDTDState.restore_checkpoint",
+        "test": "salmonpy/tests/test_fdtd.py:FDTDTests.test_coordinate_direct_disk_restart_and_failed_restore"
+      },
+      {
+        "scope": "CP work-based diagnostics are derived from directly restored finite histories, without adding solver state. Invalid input shapes and NaN/Infinity are rejected; native output is preserved on nonfinite or overflowing arithmetic. Synthetic work-sign/offset tests and serial CP direct-restart equality, not a heat/storage decomposition or general physical-convergence guarantee.",
+        "check": "salmonpy/fdtd.py:coordinate_work_balance",
+        "test": "salmonpy/tests/test_field_energy.py:FieldBoxEnergyTests.test_material_work_balance_sign_initial_offset_and_nonfinite"
+      }
+    ]
+  },
+  "salmonpy.coordinate-fdtd-mpi-direct/2": {
+    "kind": "archive",
+    "version_compatibility": "exact MPI checkpoint /2 and matching calculation-library SHA; supported Cartesian repartition uses saved owned cells",
+    "evidence": [
+      {
+        "scope": "MPI checkpoint schema/library/step/ownership and child manifest admission; same-layout and 2-to-4 Cartesian direct resume checked in a manual synthetic tensor/LD/PML test",
+        "check": "salmonpy/fdtd.py:MPIFDTDState.from_checkpoint",
+        "test": "tools/test_nonuniform_fdtd_mpi.py:verify_retry"
+      },
+      {
+        "scope": "handled late-source or metadata rejection preserves accepted local fields, step and serialized numeric state on every field rank; valid retry remains usable",
+        "check": "salmonpy/fdtd.py:MPIFDTDState.restore_checkpoint",
+        "test": "tools/test_nonuniform_fdtd_mpi.py:verify_retry"
+      }
+    ]
+  },
+  "salmonpy.coupled-checkpoint-index/1": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /1, same index MPI size; backend payloads remain backend-owned",
+    "evidence": [
+      {
+        "scope": "index identity, rank count/ownership, history hash and policy, payload bytes and optional index hash checked before returning metadata; no physical-state restore",
+        "check": "salmonpy/checkpointing.py:read_checkpoint_bundle",
+        "test": "salmonpy/tests/test_timing.py:FieldSubstepTests.test_checkpoint_index_binds_history_and_same_step_payloads"
+      }
+    ]
+  },
+  "salmonpy.current-grid-report/1": {
+    "kind": "report"
+  },
+  "salmonpy.current-k-report/1": {
+    "kind": "report"
+  },
+  "salmonpy.direct-compatibility/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.direct-state/1": {
+    "kind": "interface",
+    "version_compatibility": "exact existing-adapter marker, not an archive schema or a generic user-plugin ABI",
+    "evidence": [
+      {
+        "scope": "For the existing marked coupling adapter, _compatibility requires a checkpoint callback and checks explicit capability/modes/group decomposition/model identity before backend calls. Caller-defined format names remain accepted; object/mapping declarations agree and invalid/mismatched declarations call no checkpoint callback. Synthetic admission evidence only; this marker does not implement binary I/O, protected candidate ABI or atomic restore for arbitrary user code.",
+        "check": "salmonpy/_coupled_checkpoint.py:_compatibility",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_public_capability_object_on_custom_backend"
+      }
+    ]
+  },
+  "salmonpy.doctor/1": {
+    "kind": "report"
+  },
+  "salmonpy.dt-scan-report/1": {
+    "kind": "report"
+  },
+  "salmonpy.dt-scan/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current plan schema; use planner or documented JSON preparation; not a general validator of hand-edited nested plans",
+    "evidence": [
+      {
+        "check": "salmonpy/convergence.py:plan_dt_scan",
+        "test": "salmonpy/tests/test_convergence.py:EvenGridPlanTests.test_direction_selection_and_alignment_conflict",
+        "scope": "Planning validates finite positive dt/duration, integer levels and three-component finite A/c impulse offline; trial durations match. Wrong schema is refused before state factory/kernel use. Not a complete external-dictionary validator."
+      },
+      {
+        "check": "salmonpy/convergence.py:run_dt_scan",
+        "test": "salmonpy/tests/test_convergence.py:ConvergenceTests.test_dt_exact_sampling_close_failure_and_no_false_convergence",
+        "scope": "Measured nonfinite/nonpositive electron observations mark the numerical trial failed; exceeding norm guide reports unresolved accuracy without terminating a finite trial. Callback must measure actual electron number; metadata alone cannot prove that."
+      }
+    ]
+  },
+  "salmonpy.eh-centered-current/1": {
+    "kind": "interface",
+    "evidence": [
+      {
+        "check": "salmonpy/coupled.py:_require_field_record",
+        "test": "salmonpy/tests/test_eh_recovery.py:FieldRecoveryTests.test_runtime_and_step_protocol_admission",
+        "scope": "Fast-HSE field ABI record must explicitly declare integer protocol 1 and this exact scheme before library loading. The ordinary embedded record uses its separate schema path. This gate alone does not measure units/signs or prove numerical field timing."
+      }
+    ]
+  },
+  "salmonpy.eh-native/1": {
+    "kind": "archive",
+    "version_compatibility": "exact declared payload format match in common compatibility metadata; binary decoding remains backend-owned",
+    "evidence": [
+      {
+        "check": "salmonpy/checkpointing.py:check_checkpoint_compatibility",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_restart_layout_includes_inner_decomposition_and_capability",
+        "scope": "Common metadata gate rejects an unrelated or changed-version saved format before any checkpoint callback, also checking modes and inner decomposition; corrected declarations match. Tests use synthetic capabilities/communication (HSE identifiers taken from current backend classes). Does not newly validate raw Fortran payload decoding, atomic restore, actual MPI or numerical equivalence."
+      }
+    ]
+  },
+  "salmonpy.embedded-planes/1": {
+    "kind": "report"
+  },
+  "salmonpy.embedded-tddft/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.example/1": {
+    "kind": "archive",
+    "version_compatibility": "exact example schema/name; example-specific parameter interpretation is delegated to that example",
+    "evidence": [
+      {
+        "check": "salmonpy/examples/_inputs.py:read_example",
+        "test": "salmonpy/tests/test_example_inputs.py:ExampleInputTests.test_wrong_example_nonfinite_and_cli_precedence",
+        "scope": "Reject wrong schema/example, non-object parameters, duplicate JSON keys and explicit NaN/Infinity constants without starting a process. This is not full per-example parameter validation; additional parameter metadata remains allowed."
+      },
+      {
+        "check": "salmonpy/examples/_inputs.py:example_args",
+        "test": "salmonpy/tests/test_example_inputs.py:ExampleInputTests.test_wrong_example_nonfinite_and_cli_precedence",
+        "scope": "Reject unknown CLI default names and a JSON run default; explicit command values override JSON defaults. Model constructors and individual examples retain responsibility for numeric ranges and parameter semantics."
+      }
+    ]
+  },
+  "salmonpy.fast-hse-kmpi-native/3": {
+    "kind": "archive",
+    "version_compatibility": "exact declared payload format match in common compatibility metadata; binary decoding remains backend-owned",
+    "evidence": [
+      {
+        "check": "salmonpy/checkpointing.py:check_checkpoint_compatibility",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_restart_layout_includes_inner_decomposition_and_capability",
+        "scope": "Common metadata gate rejects an unrelated or changed-version saved format before any checkpoint callback, also checking modes and inner decomposition; corrected declarations match. Tests use synthetic capabilities/communication (HSE identifiers taken from current backend classes). Does not newly validate raw Fortran payload decoding, atomic restore, actual MPI or numerical equivalence."
+      }
+    ]
+  },
+  "salmonpy.fast-hse-mpi/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.fast-hse-worker-native/2": {
+    "kind": "archive",
+    "version_compatibility": "exact declared payload format match in common compatibility metadata; binary decoding remains backend-owned",
+    "evidence": [
+      {
+        "check": "salmonpy/checkpointing.py:check_checkpoint_compatibility",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_restart_layout_includes_inner_decomposition_and_capability",
+        "scope": "Common metadata gate rejects an unrelated or changed-version saved format before any checkpoint callback, also checking modes and inner decomposition; corrected declarations match. Tests use synthetic capabilities/communication (HSE identifiers taken from current backend classes). Does not newly validate raw Fortran payload decoding, atomic restore, actual MPI or numerical equivalence."
+      }
+    ]
+  },
+  "salmonpy.fast-hse-worker/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.fdtd-coordinate-input/1": {
+    "kind": "archive",
+    "version_compatibility": "exact prepared-input /1 with fixed external array names and layout",
+    "evidence": [
+      {
+        "scope": "envelope/embedded schema, required array inventory, identity and material-presence declarations rejected before field-state construction",
+        "check": "salmonpy/fdtd.py:PreparedFDTD._from_packet",
+        "test": "salmonpy/tests/test_fdtd.py:FDTDTests.test_owned_steps_input_and_reference"
+      },
+      {
+        "scope": "external map hashes/sizes/layout and finite source values checked; repaired files require a fresh descriptor, no implicit reuse after modification",
+        "check": "salmonpy/fdtd.py:PreparedFDTD._verify",
+        "test": "salmonpy/tests/test_fdtd.py:FDTDTests.test_owned_steps_input_and_reference"
+      }
+    ]
+  },
+  "salmonpy.fdtd-coordinates/1": {
+    "kind": "archive",
+    "version_compatibility": "exact embedded coordinate configuration /1; not the external prepared-input envelope",
+    "evidence": [
+      {
+        "scope": "coordinate/material/source schema checked when reconstructing the configuration; normalized prepared input reproduces the same fields",
+        "check": "salmonpy/fdtd.py:FDTD._from_coordinate_data",
+        "test": "salmonpy/tests/test_fdtd.py:FDTDTests.test_owned_steps_input_and_reference"
+      }
+    ]
+  },
+  "salmonpy.fdtd-field-stream/1": {
+    "kind": "archive",
+    "version_compatibility": "exact stream /1; endpoint history alone is not a field/electronic checkpoint",
+    "evidence": [
+      {
+        "scope": "saved stream schema, counters/priming/field identity, step relation and finite endpoint arrays checked; changed endpoint bytes rejected",
+        "check": "salmonpy/near_field.py:FDTDFieldStream.from_checkpoint",
+        "test": "salmonpy/tests/test_near_field.py:SolidFieldTests.test_coordinate_fdtd_stream_retry_and_direct_endpoint"
+      },
+      {
+        "scope": "before use, actual field step, dt ratio and FDTD input identity must match the retained endpoint; handled molecular retry and saved endpoints preserve the streamed E/H",
+        "check": "salmonpy/near_field.py:FDTDFieldStream._validate_field",
+        "test": "salmonpy/tests/test_near_field.py:SolidFieldTests.test_coordinate_fdtd_stream_retry_and_direct_endpoint"
+      }
+    ]
+  },
+  "salmonpy.fdtd-molecule-stream/1": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "check": "salmonpy/near_field.py:FDTDMolecularState.checkpoint_target",
+        "test": "salmonpy/tests/test_near_field.py:SolidFieldTests.test_coordinate_fdtd_stream_retry_and_direct_endpoint",
+        "scope": "One-way coordinate-FDTD bundle rejects wrong schema/configuration before factories, mismatched field/molecule counters after staging, and factories returning originals. Failed staging preserves original field/molecule/holder and closes independent candidates; repaired direct restore matches saved native FDTD arrays with a synthetic molecular backend. Not new real molecular or MPI validation."
+      }
+    ]
+  },
+  "salmonpy.field-substeps-held-current/1": {
+    "kind": "interface",
+    "evidence": [
+      {
+        "check": "salmonpy/coupled.py:FieldSubcycledStepper.__init__",
+        "test": "salmonpy/tests/test_timing.py:FieldSubstepTests.test_invalid_ratio_or_partial_failure_is_not_silently_reused",
+        "scope": "Reject unknown policy, invalid substep count/ratio, used or mismatched field/response and incompatible declared A-in/charge-j-out ports before updates. Both explicit policies retain valid admission. Declarations do not establish physical convergence, and callback failure recovery is not promised."
+      }
+    ]
+  },
+  "salmonpy.field-substeps-history/1": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /1; scheduler history alone is not a field/material checkpoint",
+    "evidence": [
+      {
+        "scope": "history identity, typed step/dt/policy, finite JSON, field/material ownership of vectors and vector shape; current_rows routing validity is not certified here",
+        "check": "salmonpy/checkpointing.py:_bundle_history",
+        "test": "salmonpy/tests/test_timing.py:FieldSubstepTests.test_checkpoint_index_binds_history_and_same_step_payloads"
+      }
+    ]
+  },
+  "salmonpy.field-substeps-linear-current/1": {
+    "kind": "interface",
+    "evidence": [
+      {
+        "check": "salmonpy/coupled.py:FieldSubcycledStepper.__init__",
+        "test": "salmonpy/tests/test_timing.py:FieldSubstepTests.test_invalid_ratio_or_partial_failure_is_not_silently_reused",
+        "scope": "Reject unknown policy, invalid substep count/ratio, used or mismatched field/response and incompatible declared A-in/charge-j-out ports before updates. Both explicit policies retain valid admission. Declarations do not establish physical convergence, and callback failure recovery is not promised."
+      }
+    ]
+  },
+  "salmonpy.grid-field-validation/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Optional direct-grid E-H evidence checks exact schema, uniform/off-grid/staggered/path/restart flags and zero extra restore evolutions; not interchangeable with expansion evidence. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      },
+      {
+        "scope": "Prepared field magic selects matching expansion/grid evidence; near-EH proof alone cannot authorize grid input, and compact-grid streams require bounded-stream evidence before model/worker initialization.",
+        "check": "salmonpy/isolated_tddft.py:IsolatedTDDFTInitialState.from_salmon",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_native_near_field_requires_evidence_and_binds_mode"
+      }
+    ]
+  },
+  "salmonpy.grid-scan-report/1": {
+    "kind": "report"
+  },
+  "salmonpy.grid-scan/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current plan schema; use planner or documented JSON preparation; not a general validator of hand-edited nested plans",
+    "evidence": [
+      {
+        "check": "salmonpy/convergence.py:plan_grid_scan",
+        "test": "salmonpy/tests/test_convergence.py:EvenGridPlanTests.test_direction_selection_and_alignment_conflict",
+        "scope": "Plan constructor validates radius declarations/identity, spacing/alignment and selected even +2 directions without loading a kernel; unknown scan schema is rejected before evaluator/kernel use. Serialized nested trial values are not fully revalidated by this scope."
+      },
+      {
+        "check": "salmonpy/convergence.py:run_grid_scan",
+        "test": "salmonpy/tests/test_convergence.py:EvenGridPlanTests.test_direction_selection_and_alignment_conflict",
+        "scope": "Runner rejects wrong schema before execution; observable units, scientific radius choice and backend settings remain caller-owned."
+      }
+    ]
+  },
+  "salmonpy.grid-stream-validation/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Optional stream evidence checks schema/prescribed/restart/rejection flags; when resident_frames is present, requires value 3 and bounded-storage evidence. Route selection separately requires bounded evidence for compact streams. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      },
+      {
+        "scope": "Prepared field magic selects matching expansion/grid evidence; near-EH proof alone cannot authorize grid input, and compact-grid streams require bounded-stream evidence before model/worker initialization.",
+        "check": "salmonpy/isolated_tddft.py:IsolatedTDDFTInitialState.from_salmon",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_native_near_field_requires_evidence_and_binds_mode"
+      }
+    ]
+  },
+  "salmonpy.gs-gamma-bundle/1": {
+    "kind": "report",
+    "version_compatibility": "exact optional conversion receipt paired to a runtime; absence means ordinary bundle path, not conversion evidence",
+    "evidence": [
+      {
+        "check": "salmonpy/gs_native.py:_receipt_environment",
+        "test": "salmonpy/tests/test_gs_native.py:GSNativeTests.test_receipt_tamper_and_converter_hash_rejected",
+        "scope": "Reject wrong conversion schema/runtime, invalid record environment, missing or changed required native-file digests; serial variant also checks the fixed kpoints.dat filename and digest without spawning a process. Does not verify converter authenticity or independently establish physical convergence. Receipt absence returns no conversion environment evidence."
+      }
+    ]
+  },
+  "salmonpy.gs-input/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.gs-native-build/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.gs-native-export/1": {
+    "kind": "report",
+    "version_compatibility": "exact current export provenance record inside GS/2; not an independent restart archive",
+    "evidence": [
+      {
+        "check": "salmonpy/gs_archive.py:_export_provenance",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_nonfinite_and_inconsistent_inputs_create_no_archive",
+        "scope": "Reject invalid provenance schema/hash/semantics, duplicate or invalid local-channel declarations and malformed branch-specific origin/convergence fields before writing an archive. Provenance is producer metadata, not authenticated proof or recomputed physical convergence."
+      },
+      {
+        "check": "salmonpy/gs_archive.py:_physical",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_nonfinite_and_inconsistent_inputs_create_no_archive",
+        "scope": "Require provenance local-channel species to match archived atomic numbers; does not rederive metadata from external GS source files."
+      }
+    ]
+  },
+  "salmonpy.gs-serial-bundle/1": {
+    "kind": "report",
+    "version_compatibility": "exact optional conversion receipt paired to a runtime; absence means ordinary bundle path, not conversion evidence",
+    "evidence": [
+      {
+        "check": "salmonpy/gs_native.py:_receipt_environment",
+        "test": "salmonpy/tests/test_gs_native.py:GSNativeTests.test_receipt_tamper_and_converter_hash_rejected",
+        "scope": "Reject wrong conversion schema/runtime, invalid record environment, missing or changed required native-file digests; serial variant also checks the fixed kpoints.dat filename and digest without spawning a process. Does not verify converter authenticity or independently establish physical convergence. Receipt absence returns no conversion environment evidence."
+      }
+    ]
+  },
+  "salmonpy.gs/1": {
+    "kind": "archive",
+    "version_compatibility": "GS/1 source selection only; GS/2 requires its own archive/converter entrypoint",
+    "evidence": [
+      {
+        "scope": "pinned manifest identity, complete marker, hash syntax, finite energy and typed iteration count; the complete marker is not SCF-convergence certification",
+        "check": "salmonpy/initial_states.py:_manifest",
+        "test": "salmonpy/tests/test_initial_states.py:InitialStateTests.test_malformed_manifest_metadata_is_input_error"
+      },
+      {
+        "scope": "source format/path and exact executable identity checked for catalog selection",
+        "check": "salmonpy/initial_states.py:tddft_from_catalog",
+        "test": "salmonpy/tests/test_initial_states.py:InitialStateTests.test_source_schema_and_executable_identity"
+      },
+      {
+        "scope": "grid, k mesh, XC and ordered fractional positions compared with configured material; not physical convergence",
+        "check": "salmonpy/initial_states.py:tddft_from_catalog",
+        "test": "salmonpy/tests/test_initial_states.py:InitialStateTests.test_scientific_mismatch_rejected"
+      },
+      {
+        "scope": "actual input and pseudopotential bytes checked in addition to declared metadata",
+        "check": "salmonpy/initial_states.py:_check_input",
+        "test": "salmonpy/tests/test_initial_states.py:InitialStateTests.test_actual_input_and_pseudo_checked_not_only_metadata"
+      },
+      {
+        "scope": "manifest anchor and changed native payload rejected during saved-source selection",
+        "check": "salmonpy/initial_states.py:tddft_from_catalog",
+        "test": "salmonpy/tests/test_initial_states.py:InitialStateTests.test_manifest_anchor_and_native_corruption_rejected"
+      }
+    ]
+  },
+  "salmonpy.gs/2": {
+    "kind": "archive",
+    "version_compatibility": "exact GS/2 array archive layout; no implicit GS/1 or native-restart reconstruction",
+    "evidence": [
+      {
+        "scope": "inventory, chunk hashes/sizes and finite payloads; rejecting modified data and extras; restored original bytes read back exactly",
+        "check": "salmonpy/gs_archive.py:GroundStateArchive.open",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_corruption_and_extra_entries_rejected"
+      },
+      {
+        "scope": "schema, canonical axes/units/chunk metadata and root symlinks rejected on mismatch",
+        "check": "salmonpy/gs_archive.py:GroundStateArchive.open",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_malformed_manifest_and_root_symlink"
+      },
+      {
+        "scope": "explicit max_bytes archive-byte budget respected; this is not a process-memory estimate or convergence criterion",
+        "check": "salmonpy/gs_archive.py:GroundStateArchive.open",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_budget_overwrite_and_failed_write"
+      }
+    ]
+  },
+  "salmonpy.host-abi/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.input-bundle/1": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /1; optional recorded manifest SHA anchors exact transferred bytes",
+    "evidence": [
+      {
+        "scope": "inventory/hash/size verification, including missing/extra members and symlink rejection; no resolver or solver execution by this verifier",
+        "check": "salmonpy/preparation.py:verify_inputs",
+        "test": "salmonpy/tests/test_preparation.py:PreparationTests.test_corruption_missing_and_extra_files"
+      },
+      {
+        "scope": "manifest identity, duplicate-key and path-escape rejection",
+        "check": "salmonpy/preparation.py:verify_inputs",
+        "test": "salmonpy/tests/test_preparation.py:PreparationTests.test_manifest_does_not_enable_path_escape"
+      },
+      {
+        "scope": "optional manifest SHA mismatch rejected and relocation preserves relative references",
+        "check": "salmonpy/preparation.py:verify_inputs",
+        "test": "salmonpy/tests/test_preparation.py:PreparationTests.test_relocation_and_hash_anchor"
+      }
+    ]
+  },
+  "salmonpy.input-preflight/1": {
+    "kind": "report"
+  },
+  "salmonpy.isolated-direct/1": {
+    "kind": "archive",
+    "version_compatibility": "exact molecular direct schema and matching model/settings/executable; no history replay fallback",
+    "evidence": [
+      {
+        "scope": "Direct archive schema/settings/executable/step, finite nine observations and E/observable histories, file inventory/size/hash checked before candidate creation. Synthetic worker: malformed metadata and corrupt binary preserve original worker, update count and all observations; candidate LOAD or output-reconnection failure preserves originals; valid retry has zero elapsed propagations and identical continuation. Opaque binary numerical admission remains the selected worker responsibility, not a portable or arbitrary MPI format.",
+        "check": "salmonpy/isolated_tddft.py:_EEngine.restore_direct_checkpoint",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_direct_disk_process_exit"
+      }
+    ]
+  },
+  "salmonpy.isolated-near-field-validation/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Optional prepared near-field evidence checks exact schema, step lower bound, independence/savepoint/direct-restart flags and bounded errors with exactly zero zero-source error. It does not substitute for another field representation. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      }
+    ]
+  },
+  "salmonpy.isolated-tddft-checkpoint/3": {
+    "kind": "archive",
+    "version_compatibility": "exact molecular replay /3 schema, package version, model/settings/executable binding; crystal replay schema is rejected",
+    "evidence": [
+      {
+        "scope": "E0/3-component field history and nine-component molecular observable layout admitted with schema/kind/version/binding/clock, hashes and finite data checks before worker spawn; malformed metadata and hash-consistent NaN/Inf histories preserve the original worker and all nine accepted observations; repaired checkpoint plus continuation matches prior observations. Synthetic worker evidence only.",
+        "check": "salmonpy/_tddft_checkpoint.py:load",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_disk_checkpoint_rebuilt_model_and_rejections"
+      },
+      {
+        "scope": "Candidate replay failure retains original molecular worker, dipole and clock and allows continuation; not direct state restart, E3M spatial drive or MPI repartition.",
+        "check": "salmonpy/isolated_tddft.py:_EEngine.restore",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_failed_restore_preserves_original_worker"
+      }
+    ]
+  },
+  "salmonpy.isolated-worker-validation/5": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Bounded current receipt bytes, unique JSON keys, executable/protocol/required capability labels, step/savepoint/direct-restart attestations and finite bounded error fields checked. Old worker schema and malformed evidence rejected; full valid proof and base-only proof reload without worker execution. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      }
+    ]
+  },
+  "salmonpy.job-static-check/1": {
+    "kind": "report",
+    "evidence": [
+      {
+        "scope": "Optional Python is parsed/compiled but never executed. Explicit files are checked for existence and optional expected hash, without implicit dynamic discovery. Known structure readers check finite ordered geometry, periodic nonsingularity and optional expected atom count; missing/malformed/mismatched inputs reject. Custom formats are marked not checked rather than blocked. Existence-only file checks do not read payload bytes. No complete runnable-job or physical certificate.",
+        "check": "salmonpy/preparation.py:_audit_references",
+        "test": "salmonpy/tests/test_preparation.py:StaticJobCheckTests.test_explicit_files_and_structure_checked_without_executing_user_code"
+      }
+    ]
+  },
+  "salmonpy.k-scan/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current plan schema; use planner or documented JSON preparation; not a general validator of hand-edited nested plans",
+    "evidence": [
+      {
+        "check": "salmonpy/convergence.py:plan_k_scan",
+        "test": "salmonpy/tests/test_convergence.py:KMeshScanTests.test_offline_plan_even_meshes_and_directions",
+        "scope": "Offline constructor checks explicit even monotone selected meshes and fixed directions; no solver/kernel or replacement k-point generator."
+      },
+      {
+        "check": "salmonpy/convergence.py:_run_current_sampling_scan",
+        "test": "salmonpy/tests/test_convergence.py:KMeshScanTests.test_same_dt_currents_stop_and_preserve_plan",
+        "scope": "Evaluator reported mesh/fixed settings/material/dt, explicit SCF flag and sample duration checked before adjacent-current comparison; wrong attestations rejected, corrected callback works and plan remains unchanged. Attestations do not verify arbitrary user backend internals or certify physical convergence."
+      }
+    ]
+  },
+  "salmonpy.ld-fit/1": {
+    "kind": "report"
+  },
+  "salmonpy.lmc-coupled/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current endpoint/field generation; fixed host layout and input identity; explicit agreed protocol provider required; not a generic remote rollback contract",
+    "evidence": [
+      {
+        "scope": "Checks manifest version, positive integer generation/boundary, external raw-byte SHA256, unique root-contained component paths and checksums, presence of each local response record and unique endpoint keys. Does not authenticate the supplied checkpoint ID, certify physical convergence, or declare arbitrary external-engine compatibility.",
+        "check": "salmonpy/_lmc_checkpoint.py:CoupledLMCCheckpoint.read",
+        "test": "salmonpy/tests/test_lmc.py:EndpointCheckpointTests.test_combined_generation_requires_complete_unique_records"
+      },
+      {
+        "scope": "Admission rejects live/proxy step mismatch, pending/unconsumed response batches, absent LMC point coverage and unequal field/electronic boundary counts before persistence. Fixed-layout native+MDI/TCP split-run and candidate failure evidence is a separate manual campaign, not required physics CI.",
+        "check": "salmonpy/_lmc_checkpoint.py:_signature",
+        "test": "salmonpy/tests/test_lmc.py:EndpointCheckpointTests.test_combined_admission_rejects_unaccepted_proxy_and_field_boundaries"
+      }
+    ]
+  },
+  "salmonpy.local-grid-plan/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current plan schema; Grid.from_local_plan uses coordinates as authoritative geometry, not cached diagnostics",
+    "evidence": [
+      {
+        "check": "salmonpy/geometry.py:Grid.from_local_plan",
+        "test": "salmonpy/tests/test_utilities.py:UtilityTests.test_grid_and_shapes",
+        "scope": "Reject wrong schema and invalid coordinate vectors (too few cells, wrong axis count, repeated/decreasing/nonfinite faces) through Grid construction without loading a kernel or starting a solver. Valid faces are owned independently and retain nonuniform centers. Cached plan diagnostics and unit metadata are not comprehensively validated by this reader."
+      },
+      {
+        "check": "salmonpy/geometry.py:Grid.__post_init__",
+        "test": "salmonpy/tests/test_utilities.py:UtilityTests.test_grid_and_shapes",
+        "scope": "Require three integer counts, positive finite spacing and finite strictly increasing faces matching those counts. Does not certify physical resolution or material stability."
+      }
+    ]
+  },
+  "salmonpy.manual/3": {
+    "kind": "descriptor",
+    "version_compatibility": "exact schema identity; no old-schema fallback",
+    "evidence": [
+      {
+        "scope": "catalog/registry identity and references to reviewed contract checks; advisory guide references",
+        "check": "salmonpy/manual.py:_validate_catalog",
+        "test": "salmonpy/tests/test_manual.py:ManualContractTests.test_invalid_contract_references_and_unverified_claims_are_rejected"
+      }
+    ]
+  },
+  "salmonpy.material-definition/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.material-sources-verification/1": {
+    "kind": "report"
+  },
+  "salmonpy.material-sources/1": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /1; prepared source bundle is not proof of DFT readiness",
+    "evidence": [
+      {
+        "scope": "required inventory/references, hashes/sizes, manifest identity and optional manifest SHA checked; verifier initiates no acquisition or calculation",
+        "check": "salmonpy/preparation.py:verify_material_sources",
+        "test": "salmonpy/tests/test_preparation.py:MaterialSourcePreparationTests.test_candidates_and_local_bundle_never_download_or_execute"
+      }
+    ]
+  },
+  "salmonpy.materials-resolved/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.materials/1": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /1; resolved report and definition hashes are not loadable recipes",
+    "evidence": [
+      {
+        "scope": "schema, allowed structural keys, registered backend/model and material/initial-state references checked before resolver invocation; custom parameter semantics belong to the explicitly registered resolver",
+        "check": "salmonpy/config.py:resolve_materials",
+        "test": "salmonpy/tests/test_config.py:ConfigTests.test_bad_references_and_unknown_fields_are_rejected_before_callback"
+      },
+      {
+        "scope": "exactly one initial-state source or preparation recipe, structurally checked only",
+        "check": "salmonpy/config.py:resolve_materials",
+        "test": "salmonpy/tests/test_config.py:ConfigTests.test_initial_state_has_exactly_one_recipe_or_source"
+      },
+      {
+        "scope": "finite detached JSON and no cyclic/lossy input values",
+        "check": "salmonpy/config.py:_copy_json",
+        "test": "salmonpy/tests/test_config.py:ConfigTests.test_non_json_values_and_cycles_are_rejected"
+      },
+      {
+        "scope": "duplicate JSON keys and nonfinite JSON numbers rejected during file load",
+        "check": "salmonpy/config.py:load_materials",
+        "test": "salmonpy/tests/test_config.py:ConfigTests.test_duplicate_keys_in_json_are_not_silently_overwritten"
+      },
+      {
+        "scope": "resolver outputs must be detached finite JSON objects; arbitrary resolver side effects are not constrained by this contract",
+        "check": "salmonpy/config.py:resolve_materials",
+        "test": "salmonpy/tests/test_config.py:ConfigTests.test_callback_output_is_validated_and_copied"
+      }
+    ]
+  },
+  "salmonpy.memory-advice/1": {
+    "kind": "report"
+  },
+  "salmonpy.memory-log/1": {
+    "kind": "report"
+  },
+  "salmonpy.mixed-identity/1": {
+    "kind": "descriptor",
+    "evidence": [
+      {
+        "check": "salmonpy/_coupled_checkpoint.py:checkpoint_identity",
+        "test": "salmonpy/tests/test_mixed_identity.py:MixedIdentityTests.test_identity_mismatches_and_json_types_are_rejected",
+        "scope": "Construct a detached identity matching point ownership and constitutive material/cell IDs; reject invalid cell labels, unknown material links and conflicting material identity without starting a process. Does not prove that caller-supplied digests describe real physical inputs."
+      },
+      {
+        "check": "salmonpy/_coupled_checkpoint.py:check_identity",
+        "test": "salmonpy/tests/test_mixed_identity.py:MixedIdentityTests.test_identity_mismatches_and_json_types_are_rejected",
+        "scope": "Compare complete serialized identities for supported direct/replay schema paths, rejecting changed point/run/material/ownership metadata without mutating current identity."
+      }
+    ]
+  },
+  "salmonpy.molecular-clock/1": {
+    "kind": "report",
+    "evidence": [
+      {
+        "check": "salmonpy/isolated_tddft.py:MolecularMPIController.step_grid_field",
+        "test": "salmonpy/tests/test_isolated_tddft.py:LiveGridInputTests.test_target_step_contract_before_transfer",
+        "scope": "Before writing/sending frames, require next integer molecular step and matching two-frame dt/origin; reject nonfinite extra E. Generated clock follows accepted step and is detached. Mock commands/worker statuses, not new real MPI or native half-step numerical validation."
+      }
+    ]
+  },
+  "salmonpy.molecular-drive/1": {
+    "kind": "report",
+    "version_compatibility": "generated field-selection record; not an imported state or general E/H drive format",
+    "evidence": [
+      {
+        "check": "salmonpy/dipole_source.py:select_molecular_field",
+        "test": "salmonpy/tests/test_molecular_field.py:MolecularField.test_invalid_reference_and_sample_refused",
+        "scope": "Require point E:au samples at Bohr positions, matching reference time/position and explicit molecule-only vacuum/source-history declarations before subtracting reference. Invalid metadata is rejected without process launch; corrected selection preserves inputs. Source provenance remains caller-declared, not independent verification of Maxwell calculations."
+      }
+    ]
+  },
+  "salmonpy.molecular-em-direct/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current complete bundle schema; backend payload compatibility is delegated to the selected backend",
+    "evidence": [
+      {
+        "check": "salmonpy/coupled.py:MolecularFeedbackStepper.restore_checkpoint",
+        "test": "salmonpy/tests/test_molecular_feedback.py:MolecularFeedbackTests.test_bridge_and_custom_transaction_contract",
+        "scope": "Reject wrong schema, mismatched clock/history/transfer settings, unsafe payload names and hash-consistent nonfinite coupling ledger before staging; preserve active field/material/source ledger in synthetic custom backend tests. Failed independent candidate preparation preserves originals; final publication failures are explicitly not covered by that guarantee."
+      }
+    ]
+  },
+  "salmonpy.molecular-feedback-direct/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current same-layout complete bundle; not interchangeable with molecular-em-direct/1",
+    "evidence": [
+      {
+        "check": "salmonpy/dipole_source.py:MolecularFeedback.restore_checkpoint",
+        "test": "salmonpy/tests/test_dipole_source.py:DipoleSourceTests.test_feedback_mode_rejected_collectively_before_field_use",
+        "scope": "Synthetic two-rank communication facade: reject wrong schema, clocks/history, model contracts, rank count, required payload omissions, unsafe paths and bad checksum before candidate creation; repaired metadata reaches staging and an injected independent staging failure preserves original field/session. Does not prove native payload correctness, actual MPI or successful numerical resume."
+      }
+    ]
+  },
+  "salmonpy.molecular-mpi-checkpoint/2": {
+    "kind": "archive",
+    "version_compatibility": "exact MPI /2 schema and input/executable identity; fresh group required; old five-axis decomposition selects LOAD versus explicit REPARTITION",
+    "evidence": [
+      {
+        "scope": "Controller-side schema/identity, old decomposition and rank-file inventory, saved step, stream names and file hashes checked before LOAD/REPARTITION commands or payload copies; malformed records leave a fresh controller unchanged. Mocked command-routing evidence only, not real MPI collectives or numerical repartition validation. Bare group restore is not atomic rollback.",
+        "check": "salmonpy/isolated_tddft.py:MolecularMPIController.restore_direct_checkpoint",
+        "test": "salmonpy/tests/test_isolated_tddft.py:LiveGridInputTests.test_target_step_contract_before_transfer"
+      },
+      {
+        "scope": "Coupling candidate adapter rejects active aliases, wrong identity and elapsed propagation; failed fresh candidate is closed without publishing to active controller, and a fresh candidate can be retried. Synthetic controller evidence, not arbitrary MPI failure recovery.",
+        "check": "salmonpy/coupled.py:_MolecularMPIStateDisk.stage",
+        "test": "salmonpy/tests/test_isolated_tddft.py:LiveGridInputTests.test_mpi_disk_candidate_is_independent_until_publication"
+      }
+    ]
+  },
+  "salmonpy.molecular-transfer/1": {
+    "kind": "descriptor",
+    "evidence": [
+      {
+        "check": "salmonpy/near_field.py:MolecularFieldTransfer.adopt_checkpoint",
+        "test": "salmonpy/tests/test_molecular_feedback.py:MolecularFeedbackTests.test_bridge_and_custom_transaction_contract",
+        "scope": "Require a distinct live candidate with exactly matching generated transfer settings before adopting native transfer state. Synthetic tests reject changed dt, kernel identity, molecular position and substeps while retaining work/current; repaired independent candidate adopts. Not a general reader for arbitrary descriptor JSON."
+      }
+    ]
+  },
+  "salmonpy.native-contract/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.native-direct/4": {
+    "kind": "archive",
+    "version_compatibility": "exact /4 common completion manifest; /2 and /3 are rejected, no old-reader fallback",
+    "evidence": [
+      {
+        "scope": "Exact completion schema, input/library/topology signature checked before backend restoration; synthetic admission test only, not physical replay or arbitrary backend certification.",
+        "check": "salmonpy/_coupled_checkpoint.py:_checkpoint",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_changed_signature_rejected"
+      },
+      {
+        "scope": "Every rank validates path/hash syntax of the whole inventory before its assigned shard (_verify_files calls _ordered_files). Synthetic rank simulation checks non-owning-rank rejection. Opaque custom binary contents and backend restoration semantics are not inspected here.",
+        "check": "salmonpy/_coupled_checkpoint.py:_ordered_files",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_reject_path_escape_on_nonassigned_rank"
+      },
+      {
+        "scope": "Payload hashes assigned once across rank indexes; rank 0 rejects extra files in the directory (_verify_files calls _verify_shard). Synthetic rank simulation checks extra payload rejection and valid retry. Opaque custom binary contents and backend restoration semantics are not inspected here.",
+        "check": "salmonpy/_coupled_checkpoint.py:_verify_shard",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_reject_path_escape_on_nonassigned_rank"
+      },
+      {
+        "scope": "Disagreeing manifest identities are rejected before state mutation in a simulated collective exchange. Real MPI agreement and candidate atomicity require their separate recorded tests.",
+        "check": "salmonpy/_coupled_checkpoint.py:_checkpoint",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_manifest_disagreement_rejected_before_mutation"
+      }
+    ]
+  },
+  "salmonpy.native-layer-assembly/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.native-layers/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current layout schema; assembly plans placement and ranks without starting solvers",
+    "evidence": [
+      {
+        "check": "salmonpy/layers.py:assemble_native_layers",
+        "test": "salmonpy/tests/test_layer_assembly.py:LayerAssemblyTests.test_forbidden_overlap_and_bad_inputs",
+        "scope": "Reject wrong schema/unit/axis, malformed origin, nonpositive or nonfinite thickness, invalid transverse counts, duplicate layer IDs and LD/electronic overlap before process launch. Valid retry retains placement; detached records do not mutate assembly. Group-size and rank ownership are planning checks, not proof of custom backend numerics."
+      }
+    ]
+  },
+  "salmonpy.native-protocol-probe/1": {
+    "kind": "report"
+  },
+  "salmonpy.native-replay/2": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "check": "salmonpy/_coupled_checkpoint.py:check_identity",
+        "test": "salmonpy/tests/test_mixed_identity.py:MixedIdentityTests.test_identity_mismatches_and_json_types_are_rejected",
+        "scope": "Identity comparison gate used by replay: changed run/point/material/ownership or identity schema is rejected before replay. Limited to identity admission; archive signature/history checks remain in the sample and are not newly validated as a complete replay loader here."
+      }
+    ]
+  },
+  "salmonpy.native-scf-disk/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current manifest/contract; cross-runtime use is explicit and restricted to recorded compatible conditions",
+    "evidence": [
+      {
+        "check": "salmonpy/native_gs.py:_scf_disk_manifest",
+        "test": "salmonpy/tests/test_native_gs.py:NativeGSTests.test_backend_configuration_fixed_without_loading_native_code",
+        "scope": "Reject schema, material ID, input/XC, pseudopotential digest, rank-file name/count/size/hash mismatches before decoding native numerical state; corrected synthetic manifest passes without altering payload. Existing tests exercise supported partition admission, not new numerical repartition evidence."
+      }
+    ]
+  },
+  "salmonpy.native-scf-memory/1": {
+    "kind": "interface",
+    "version_compatibility": "live owner-bound snapshot token, not a portable archive or disk format",
+    "evidence": [
+      {
+        "check": "salmonpy/native_gs.py:_agree",
+        "test": "salmonpy/tests/test_native_gs.py:NativeGSLinkTests.test_scf_snapshot_owner_and_step_admission_precede_native_calls",
+        "scope": "NativeGSState.restore and _live compute owner/type/closed-state refusal; _agree collectively raises before numerical restore. Synthetic tests confirm wrong owner, closed snapshot/owner rejection and correct-owner dispatch, plus idempotent snapshot close. No numerical restoration equivalence or real MPI guarantee is established by these mocks."
+      },
+      {
+        "check": "salmonpy/native_gs.py:NativeSCFSnapshot.__reduce__",
+        "test": "salmonpy/tests/test_native_gs.py:NativeGSLinkTests.test_scf_snapshot_owner_and_step_admission_precede_native_calls",
+        "scope": "Reject pickling a live native SCF snapshot token; use the separately documented disk checkpoint for process-independent persistence."
+      }
+    ]
+  },
+  "salmonpy.native-tddft-materials/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current sample catalog schema; content validation is deferred to material providers",
+    "evidence": [
+      {
+        "check": "salmonpy/examples/_tddft_materials.py:load_materials",
+        "test": "salmonpy/tests/test_native_material_catalog.py:NativeMaterialCatalogTests.test_invalid_entries_and_duplicate_ids_fail_before_native_work",
+        "scope": "Reject wrong schema, unknown fields, duplicate JSON keys, sample-reserved IDs, invalid local input names, malformed decomposition and group width without launching a solver. Resolve bundle references relative to the catalog; bundle existence and GS/RT contents are checked later by providers."
+      }
+    ]
+  },
+  "salmonpy.near-eh-validation/3": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Optional radial/exponential spatial E-H expansion evidence checks exact schema and electric/magnetic/center/direct-restart flags with zero extra restore evolutions; no automatic certification of fitting accuracy. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      },
+      {
+        "scope": "Prepared field magic selects matching expansion/grid evidence; near-EH proof alone cannot authorize grid input, and compact-grid streams require bounded-stream evidence before model/worker initialization.",
+        "check": "salmonpy/isolated_tddft.py:IsolatedTDDFTInitialState.from_salmon",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_native_near_field_requires_evidence_and_binds_mode"
+      }
+    ]
+  },
+  "salmonpy.nlcc-forces/1": {
+    "kind": "archive",
+    "version_compatibility": "exact outer NLCC /1 receipt plus fixed validated binary/source/scope bindings; no relabeling to a new source tree",
+    "evidence": [
+      {
+        "scope": "Outer schema/status/executable/build/source identities and fixed CPU/unpolarized/NC-UPF/XC scope checked together with native and application/reference error evidence. Wrong identities/scopes/nonfinite/negative/out-of-bound errors rejected without solver execution; corrected receipt reloads and retained engine scope stays unchanged. Synthetic metadata evidence, not a new force calculation or material convergence certificate.",
+        "check": "salmonpy/_runtime_capabilities.py:validate_nlcc_receipt",
+        "test": "salmonpy/tests/test_nlcc_capabilities.py:NLCCCapabilities.test_wrong_binary_source_failed_or_nonfinite_proofs_are_rejected"
+      }
+    ]
+  },
+  "salmonpy.nlcc-native-validation/1": {
+    "kind": "archive",
+    "version_compatibility": "exact nested native /1 evidence; only admitted within a matching outer NLCC receipt",
+    "evidence": [
+      {
+        "scope": "Nested schema/status/build/source, required XC/core test identities, rank/thread cases, evidence digests and bounded finite errors checked by outer receipt validator. Present MPI evidence also checked; loading an MPI-linked build separately requires that evidence. Metadata cannot authenticate the underlying measurements or certify untested platforms/scopes.",
+        "check": "salmonpy/_runtime_capabilities.py:validate_nlcc_receipt",
+        "test": "salmonpy/tests/test_nlcc_capabilities.py:NLCCCapabilities.test_wrong_binary_source_failed_or_nonfinite_proofs_are_rejected"
+      }
+    ]
+  },
+  "salmonpy.one-way-molecular-mpi/1": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "check": "salmonpy/examples/molecular_fdtd_mpi_response.py:check_restart_metadata",
+        "test": "salmonpy/tests/test_isolated_tddft.py:LiveGridInputTests.test_molecular_mpi_decomposition",
+        "scope": "Sample configuration gate rejects wrong schema, changed capacity, field rank count, LD selection or library digest without launching a process. Molecular layout is delegated to its own checkpoint reader. Does not validate all payload/history arrays or guarantee atomic aggregate restoration."
+      }
+    ]
+  },
+  "salmonpy.optical-a4/1": {
+    "kind": "report"
+  },
+  "salmonpy.optical-materials/1": {
+    "kind": "archive",
+    "version_compatibility": "exact bundled catalog /1 and CC0 identifier/license-byte checksum; not a general external optical database reader",
+    "evidence": [
+      {
+        "scope": "Catalog schema/license identifier and bundled license-file checksum; local listing starts no network. Metadata provenance fields are recorded, not independently authenticated or certified as experimental applicability.",
+        "check": "salmonpy/optical_materials.py:_index",
+        "test": "salmonpy/tests/test_optical_materials.py:OpticalMaterialsTests.test_sources_catalog_and_models"
+      },
+      {
+        "scope": "Selected source path/hash and supported tabulated nk finite/positive-wavelength/order/nonnegative-nk admission before frequency conversion; corrupt/hash-consistent invalid source tables rejected and repaired source reloads. No data fitting or solver execution.",
+        "check": "salmonpy/optical_materials.py:load_material",
+        "test": "salmonpy/tests/test_optical_materials.py:OpticalMaterialsTests.test_sources_catalog_and_models"
+      },
+      {
+        "scope": "Selected stored coefficient digest checked before LD construction; corrupt coefficients rejected and repaired model loading works. Residual/curation warnings remain advice, not a spectral-accuracy guarantee; scalar-to-isotropic-tensor embedding is an assumption.",
+        "check": "salmonpy/optical_materials.py:OpticalMaterial.model",
+        "test": "salmonpy/tests/test_optical_materials.py:OpticalMaterialsTests.test_sources_catalog_and_models"
+      }
+    ]
+  },
+  "salmonpy.orbital-magnetic-validation/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Optional orbital response evidence checks schema and Hamiltonian-derivative/nonlocal-projector/direct-restart attestations; does not independently remeasure response or imply spin coupling. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      }
+    ]
+  },
+  "salmonpy.outputs/1": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /1; no conversion of earlier schemas",
+    "evidence": [
+      {
+        "scope": "default verify=True detects changed indexed bytes at archive opening",
+        "check": "salmonpy/outputs.py:OutputArchive.open",
+        "test": "salmonpy/tests/test_outputs.py:OutputTests.test_roundtrip_and_no_overwrite"
+      },
+      {
+        "scope": "schema, indexed paths/checksum syntax, array names/shape/dtype and finite values; structural/numeric checks remain with verify=False",
+        "check": "salmonpy/outputs.py:OutputArchive.open",
+        "test": "salmonpy/tests/test_outputs.py:OutputTests.test_reject_missing_duplicate_and_inconsistent_array_index"
+      },
+      {
+        "scope": "writer refuses an existing destination; no value/sign/unit conversion during roundtrip",
+        "check": "salmonpy/outputs.py:_write_archive",
+        "test": "salmonpy/tests/test_outputs.py:OutputTests.test_roundtrip_and_no_overwrite"
+      }
+    ]
+  },
+  "salmonpy.packet-coupling/1": {
+    "kind": "interface",
+    "evidence": [
+      {
+        "check": "salmonpy/coupled.py:PacketCoupledStepper.__init__",
+        "test": "salmonpy/tests/test_packet_coupling.py:PacketCouplingTests.test_unavailable_clocks_ports_positions_reject_before_update",
+        "scope": "For the tested Multiscale1D path, reject used/closed states, wrong points/positions/units/local origins and unavailable field port clocks before updates; corrected A endpoint and lagged-E configurations admit. Native E/H branch and arbitrary custom solver correctness are not newly validated by this test."
+      },
+      {
+        "check": "salmonpy/coupled.py:PacketCoupledStepper.__init__",
+        "test": "salmonpy/tests/test_packet_coupling.py:PacketCouplingTests.test_current_physical_metadata_rejected_before_update",
+        "scope": "Reject current metadata with wrong declared unit, axes, convention, gauge or sampling before updates. This checks declared metadata, not actual physical units produced by user code."
+      }
+    ]
+  },
+  "salmonpy.point-checkpoint/1": {
+    "kind": "archive",
+    "version_compatibility": "exact envelope schema and package version; managed TDDFT replay only",
+    "evidence": [
+      {
+        "scope": "Envelope layout/size/schema/package version, every point identity field and inner manifest digest are checked before delegated restore; repaired envelope can be retried. Inner TDDFT payload validation and replay semantics are delegated, not certified by this envelope test.",
+        "check": "salmonpy/_point_checkpoint.py:restore",
+        "test": "salmonpy/tests/test_point_checkpoints.py:PointCheckpointTests.test_bad_envelope_rejected"
+      }
+    ]
+  },
+  "salmonpy.point-run/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current point record schema",
+    "evidence": [
+      {
+        "scope": "Point record schema, run and point IDs, nonempty unique points, material definition consistency and paired initial identity checked on read; explicit point-axis length/type checked by open_point_arrays. Hash/shape checks delegate to outputs/1. Equal-length numeric point permutations, declared model digests and physical validity cannot be authenticated by this record.",
+        "check": "salmonpy/point_runs.py:_record",
+        "test": "salmonpy/tests/test_point_runs.py:PointRunTests.test_output_roundtrip_and_axes_rejection"
+      },
+      {
+        "scope": "Output array point axes are admitted before writing and rechecked after reading; repaired metadata restores access to unchanged numerical arrays without rerunning the model.",
+        "check": "salmonpy/point_runs.py:open_point_arrays",
+        "test": "salmonpy/tests/test_point_runs.py:PointRunTests.test_output_roundtrip_and_axes_rejection"
+      }
+    ]
+  },
+  "salmonpy.point-snapshot/1": {
+    "kind": "interface",
+    "version_compatibility": "process-local token with exact schema/package version and point identity",
+    "evidence": [
+      {
+        "scope": "Exact token class, schema, version and every identity field checked before backend restore; opaque payload semantics and restore-failure guarantees belong to the backend.",
+        "check": "salmonpy/point_runs.py:PointState.restore",
+        "test": "salmonpy/tests/test_point_runs.py:PointRunTests.test_snapshot_all_identity_fields_version_and_unsupported"
+      }
+    ]
+  },
+  "salmonpy.prepared-fdtd/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.pseudopotential-candidates/1": {
+    "kind": "report"
+  },
+  "salmonpy.pseudopotential-catalog/1": {
+    "kind": "archive",
+    "version_compatibility": "exact installed catalog /1; references explicitly validated, unique exact catalog selection; no fallback potential choice",
+    "evidence": [
+      {
+        "scope": "Installed catalog schema and PseudopotentialReference fields checked before offline filtering; invalid SHA/atomic number/rights metadata/HTTPS/SOC declaration rejected. Unknown/nonunique catalog selection fails; mismatched XC/relativity yields no substitution or download. Declared rights/provenance and metadata do not certify physics or independently establish license permission.",
+        "check": "salmonpy/pseudopotentials.py:list_references",
+        "test": "salmonpy/tests/test_pseudopotentials.py:PseudopotentialTests.test_reference_validation_and_https_redirect"
+      },
+      {
+        "scope": "Catalog selection requires exactly one matching identifier; malformed or absent choices never silently select another potential.",
+        "check": "salmonpy/pseudopotentials.py:catalog_reference",
+        "test": "salmonpy/tests/test_pseudopotentials.py:PseudopotentialTests.test_reference_validation_and_https_redirect"
+      }
+    ]
+  },
+  "salmonpy.pseudopotential-download/1": {
+    "kind": "report",
+    "version_compatibility": "writer-generated acquisition receipt only; no receipt-import or restart protocol is implied",
+    "evidence": [
+      {
+        "scope": "Writer requires explicit allow_download=True before network or destination publication; output bytes match pinned digest and existing destinations are preserved. Mock HTTP evidence, not a live download.",
+        "check": "salmonpy/pseudopotentials.py:download",
+        "test": "salmonpy/tests/test_pseudopotentials.py:PseudopotentialTests.test_download_permission_identity_and_existing_destination"
+      },
+      {
+        "scope": "Writer rejects hash/HTTPS/size and declared-UPF2 header mismatch before destination publication; corrected NC fixture publishes expected bytes/provenance. UPF validation is conditional on file_format=UPF2, not arbitrary formats; recorded license is caller-supplied permission information, not authorization.",
+        "check": "salmonpy/pseudopotentials.py:download",
+        "test": "salmonpy/tests/test_pseudopotentials.py:PseudopotentialTests.test_rejected_download_does_not_publish_directory"
+      }
+    ]
+  },
+  "salmonpy.pseudopotential-radius-candidates/1": {
+    "kind": "report"
+  },
+  "salmonpy.research-preparation/1": {
+    "kind": "archive",
+    "version_compatibility": "read-only legacy /1; the next locked write upgrades the record to /2. Folder state labels do not record human approval or physical validity",
+    "evidence": [
+      {
+        "scope": "research.json schema identity (/1 or /2), integer generation and proposal mapping; other records rejected before any research operation reads them",
+        "check": "salmonpy/research.py:_load",
+        "test": "salmonpy/tests/test_research.py:ResearchTests.test_unsupported_preparation_record_is_rejected"
+      }
+    ]
+  },
+  "salmonpy.research-preparation/2": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /2 or legacy /1; folder state labels do not record human approval or physical validity",
+    "evidence": [
+      {
+        "scope": "research.json schema identity (/1 or /2), integer generation and proposal mapping; other records rejected before any research operation reads them",
+        "check": "salmonpy/research.py:_load",
+        "test": "salmonpy/tests/test_research.py:ResearchTests.test_unsupported_preparation_record_is_rejected"
+      }
+    ]
+  },
+  "salmonpy.research-record/1": {
+    "kind": "archive",
+    "version_compatibility": "exact schema /1; metadata labels do not certify physical validity",
+    "evidence": [
+      {
+        "scope": "record identity, outcome labels, mapping fields, material ID and finite JSON; absolute artifact paths rejected, caller-selected relative external links are allowed",
+        "check": "salmonpy/outputs.py:_research_metadata",
+        "test": "salmonpy/tests/test_outputs.py:ResearchRecordTests.test_linked_evidence_roundtrip_and_corruption"
+      },
+      {
+        "scope": "artifact bytes checked with verify=True; explicit metadata checksum checked; verify=False permits evidence inspection without byte verification",
+        "check": "salmonpy/outputs.py:read_research_record",
+        "test": "salmonpy/tests/test_outputs.py:ResearchRecordTests.test_linked_evidence_roundtrip_and_corruption"
+      },
+      {
+        "scope": "invalid outcome/nonfinite metadata rejected before creating a file",
+        "check": "salmonpy/outputs.py:save_research_record",
+        "test": "salmonpy/tests/test_outputs.py:ResearchRecordTests.test_bad_metadata_leaves_no_file"
+      }
+    ]
+  },
+  "salmonpy.resource-projection/1": {
+    "kind": "report"
+  },
+  "salmonpy.retained-gs-export/1": {
+    "kind": "report",
+    "version_compatibility": "exact current export provenance record inside GS/2; not an independent restart archive",
+    "evidence": [
+      {
+        "check": "salmonpy/gs_archive.py:_export_provenance",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_nonfinite_and_inconsistent_inputs_create_no_archive",
+        "scope": "Reject invalid provenance schema/hash/semantics, duplicate or invalid local-channel declarations and malformed branch-specific origin/convergence fields before writing an archive. Provenance is producer metadata, not authenticated proof or recomputed physical convergence."
+      },
+      {
+        "check": "salmonpy/gs_archive.py:_physical",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_nonfinite_and_inconsistent_inputs_create_no_archive",
+        "scope": "Require provenance local-channel species to match archived atomic numbers; does not rederive metadata from external GS source files."
+      }
+    ]
+  },
+  "salmonpy.retained-gs-import/1": {
+    "kind": "report",
+    "version_compatibility": "generated immutable archive-import lineage; not an imported SCF checkpoint format",
+    "evidence": [
+      {
+        "check": "salmonpy/_gs_archive.py:load_archive",
+        "test": "salmonpy/tests/test_gs_native.py:GSNativeTests.test_retained_archive_loader_converts_once_and_keeps_unknown_provenance",
+        "scope": "Reject invalid material ID, converter/engine/pseudopotential types and timeout before native owner loading, preserving prior owner lineage and avoiding destinations. Existing checks reject known record-profile mismatch; archive convergence is inherited separately while imported SCF convergence remains unknown. Synthetic converter/native-load fixture, not new physical or MPI equivalence evidence."
+      }
+    ]
+  },
+  "salmonpy.retained-gs-reexport/1": {
+    "kind": "report",
+    "version_compatibility": "exact current export provenance record inside GS/2; not an independent restart archive",
+    "evidence": [
+      {
+        "check": "salmonpy/gs_archive.py:_export_provenance",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_nonfinite_and_inconsistent_inputs_create_no_archive",
+        "scope": "Reject invalid provenance schema/hash/semantics, duplicate or invalid local-channel declarations and malformed branch-specific origin/convergence fields before writing an archive. Provenance is producer metadata, not authenticated proof or recomputed physical convergence."
+      },
+      {
+        "check": "salmonpy/gs_archive.py:_physical",
+        "test": "salmonpy/tests/test_gs_archive.py:GSArchiveTests.test_nonfinite_and_inconsistent_inputs_create_no_archive",
+        "scope": "Require provenance local-channel species to match archived atomic numbers; does not rederive metadata from external GS source files."
+      }
+    ]
+  },
+  "salmonpy.runtime-build/1": {
+    "kind": "report"
+  },
+  "salmonpy.runtime-job-example/1": {
+    "kind": "report"
+  },
+  "salmonpy.runtime-job/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current schema identity; no old-schema reader fallback",
+    "evidence": [
+      {
+        "scope": "Job identity, secret-authenticated payload, bundle identity and metadata guard checked before auxiliary hash reuse; executable bytes remain hashed. Inapplicable receipts fall back with a warning to full validation; corrupt bundle is rejected, not trusted through fallback.",
+        "check": "salmonpy/runtime.py:_job_manifest",
+        "test": "salmonpy/tests/test_runtime.py:RuntimeTests.test_job_receipt_falls_back_safely_and_rejects_corrupt_runtime"
+      }
+    ]
+  },
+  "salmonpy.runtime/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current schema identity; no old-schema reader fallback",
+    "evidence": [
+      {
+        "scope": "Runtime schema/interface/platform/requested features and executable inventory checked; listed payload files are hashed, unlisted files rejected by full verification. Synthetic fixture only; no executable or GS calculation run.",
+        "check": "salmonpy/runtime.py:_manifest",
+        "test": "salmonpy/tests/test_runtime.py:RuntimeTests.test_install_and_revalidate_all_files"
+      }
+    ]
+  },
+  "salmonpy.runtimes/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current schema identity; no old-schema reader fallback",
+    "evidence": [
+      {
+        "scope": "Catalog schema and artifact-list container checked before selection; platform/interface entries filtered. This does not certify every unused artifact entry, publisher identity or physical suitability.",
+        "check": "salmonpy/runtime.py:_catalog",
+        "test": "salmonpy/tests/test_runtime.py:RuntimeTests.test_platform_and_interface"
+      }
+    ]
+  },
+  "salmonpy.salmon-vr/1": {
+    "kind": "report"
+  },
+  "salmonpy.scf-rebuild/2": {
+    "kind": "archive",
+    "version_compatibility": "exact current manifest/contract; cross-runtime use is explicit and restricted to recorded compatible conditions",
+    "evidence": [
+      {
+        "check": "salmonpy/native_gs.py:_scf_disk_manifest",
+        "test": "salmonpy/tests/test_native_gs.py:NativeGSTests.test_backend_configuration_fixed_without_loading_native_code",
+        "scope": "On explicit compatible_runtime selection, reject mismatched schema, source/codec/stream identity, state revision and platform/machine before native state decoding. Exact same-source recorded contract is accepted; declared transitions require explicit catalog evidence. Synthetic metadata checks do not prove cross-build numerical equivalence."
+      }
+    ]
+  },
+  "salmonpy.si-intro-preparation/1": {
+    "kind": "report",
+    "evidence": [
+      {
+        "check": "salmonpy/examples/si_intro.py:run",
+        "test": "salmonpy/tests/test_si_intro.py:SiIntroTests.test_changed_prepared_inputs_do_not_launch_calculation",
+        "scope": "Reject incomplete/wrong preparation schema/status, changed asset inventory, unknown runtime artifact and changed executable digest before DFT starts or result directory is created. Synthetic runtime metadata tests, not a new physical Si calculation or platform validation."
+      }
+    ]
+  },
+  "salmonpy.si-intro-provenance/1": {
+    "kind": "report"
+  },
+  "salmonpy.si-intro-result/1": {
+    "kind": "report"
+  },
+  "salmonpy.si-intro/1": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "check": "salmonpy/examples/si_intro.py:_model",
+        "test": "salmonpy/tests/test_si_intro.py:SiIntroTests.test_changed_prepared_inputs_do_not_launch_calculation",
+        "scope": "Fixed starter rejects wrong input schema or pseudopotential filename before reading the PP; valid packaged input reproduces its prepared namelist. This internal model helper is not a complete arbitrary Si-input validator; public run requires byte-identical packaged assets."
+      }
+    ]
+  },
+  "salmonpy.snapshot/1": {
+    "kind": "interface",
+    "version_compatibility": "exact schema /1 and current package version; same model object and settings; process-local token, not disk restart",
+    "evidence": [
+      {
+        "scope": "model identity, dt/time origin and field capacity/drive checked before mutation",
+        "check": "salmonpy/snapshots.py:_SnapshotMixin.restore",
+        "test": "salmonpy/tests/test_snapshots.py:Snapshots.test_incompatible_model_dt_time_capacity_and_drive"
+      },
+      {
+        "scope": "schema/package identity, clock, payload integrity and finite arrays rejected without changing accepted state",
+        "check": "salmonpy/snapshots.py:_SnapshotMixin.restore",
+        "test": "salmonpy/tests/test_snapshots.py:Snapshots.test_corruption_and_failed_step_preserve_state"
+      }
+    ]
+  },
+  "salmonpy.solid-field-validation/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes",
+    "evidence": [
+      {
+        "scope": "Optional spherical-harmonic potential evidence checks schema, direct/savepoint/quadrupole flags and uniform-error comparisons. This is declared validation metadata, not independent measurement or a generic numeric-type validator. Synthetic receipt tests only; trusted producer evidence is not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_receipt_rejects_false_evidence_and_duplicate_keys"
+      }
+    ]
+  },
+  "salmonpy.structure-batch-results/1": {
+    "kind": "report",
+    "version_compatibility": "exact current schema identity; no old-schema fallback",
+    "evidence": [
+      {
+        "scope": "Result schema/status, unique item IDs, known outcomes, unexecuted record absence, record hashes and item/material/outcome bindings checked. verify=False skips evidence-file verification only; inputs and numerical validity are not certified; repaired report can be read without runner or original inputs.",
+        "check": "salmonpy/preparation.py:read_structure_batch_results",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_saved_batch_reader_binds_records_without_running_or_requiring_inputs"
+      },
+      {
+        "scope": "Saved-response plotting rejects unknown selected IDs, changed array evidence and mixed current/time units before creating figures; unavailable cases are reported. Requires no solver/MPI or original input bundle; no convergence certification.",
+        "check": "salmonpy/batch_tddft.py:plot_responses",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_saved_tddft_batch_figures_use_saved_arrays_without_solver"
+      }
+    ]
+  },
+  "salmonpy.structure-batch-summary/1": {
+    "kind": "report"
+  },
+  "salmonpy.structure-batch/1": {
+    "kind": "archive",
+    "version_compatibility": "exact current schema identity; no old-schema fallback",
+    "evidence": [
+      {
+        "scope": "Schema, unique item IDs, material ID syntax, allowed structure formats, inventoried references and file hash/size checked before explicit runner execution; rejection creates no output and calls no runner. Arbitrary conditions semantics and runner effects remain caller responsibility.",
+        "check": "salmonpy/preparation.py:verify_structure_batch",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_corruption_and_invalid_selection_start_nothing"
+      },
+      {
+        "scope": "Preparation-only MPI planning verifies batch assets/structures and item selection without importing MPI or creating output. Execution agrees rank-local setup before subgroup creation; no claim of physical or site-resource sufficiency.",
+        "check": "salmonpy/mpi_batch.py:_selected",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_mpi_plan_audits_inputs_without_importing_mpi_or_running"
+      },
+      {
+        "scope": "Selected built-in DFT checks PP/model/SCF descriptors and library identity/compiled Libxc before loading a solver. Explicitly disabled Libxc is rejected with no CDLL load. Does not certify native ABI or convergence.",
+        "check": "salmonpy/examples/structure_batch_mpi.py:check_dft_cases",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_dft_pre_submit_check_rejects_disabled_libxc_without_loading_library"
+      },
+      {
+        "scope": "Selected saved-GS periodic TDDFT adapter checks source manifest/restart, structure identity and zero-origin uniform A/c waveform before loading a solver. Rejected clocks, source identity and geometry create no electronic state. No physical convergence certification.",
+        "check": "salmonpy/batch_tddft.py:read_case",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_saved_gs_tddft_inputs_reject_bad_clock_geometry_and_identity"
+      },
+      {
+        "scope": "Selected molecular adapter rejects changed GS inventory, mismatched isolated geometry, simultaneous drive/grid files and inconsistent zero-origin E/dt or grid E/H/dt before loading a solver. Complete vacuum atomic-unit grid histories require finite matching arrays and an integration center accepted by every component grid using the Fortran boundary tolerance; full electronic-grid/halo/projector coverage is not certified. Source XC is scalar PZ or B3LYP/VWN3/VWN5. No convergence certification.",
+        "check": "salmonpy/batch_molecular.py:read_case",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_molecular_batch_checks_source_geometry_and_field_clock_without_solver"
+      },
+      {
+        "scope": "PZ preparation requires an integer compiled PZ-support declaration bound to the selected library hash; missing, false, zero and noninteger declarations are rejected without library load. B3LYP support alone does not authorize PZ.",
+        "check": "salmonpy/batch_molecular.py:_check_library",
+        "test": "salmonpy/tests/test_preparation.py:StructureBatchTests.test_molecular_batch_checks_source_geometry_and_field_clock_without_solver"
+      }
+    ]
+  },
+  "salmonpy.tddft-checkpoint/1": {
+    "kind": "archive",
+    "version_compatibility": "exact replay schema/package version and matching model/settings/executable; not a direct numeric-state format",
+    "evidence": [
+      {
+        "scope": "Managed crystal replay archive schema/kind/version/binding, step/time, bounded inventory/size, canonical Zarr layout, hashes and finite arrays checked before worker spawn; metadata and hash-consistent NaN/Inf rejection preserve the live worker and accepted current; repaired archive admits retry. Synthetic deterministic worker evidence, not material physics.",
+        "check": "salmonpy/_tddft_checkpoint.py:load",
+        "test": "salmonpy/tests/test_tddft_checkpoints.py:TDDFTCheckpoints.test_manifest_identity_clock_and_large_claims_are_rejected"
+      },
+      {
+        "scope": "Failed candidate replay preserves the accepted worker/current and permits continuation; this restore explicitly replays accepted history and does not certify direct restart or MPI repartition.",
+        "check": "salmonpy/tddft.py:TDDFTState.restore",
+        "test": "salmonpy/tests/test_tddft_checkpoints.py:TDDFTCheckpoints.test_save_failure_cleanup_and_replay_failure_are_atomic"
+      }
+    ]
+  },
+  "salmonpy.tddft-native/2": {
+    "kind": "archive",
+    "version_compatibility": "exact declared payload format match in common compatibility metadata; binary decoding remains backend-owned",
+    "evidence": [
+      {
+        "check": "salmonpy/checkpointing.py:check_checkpoint_compatibility",
+        "test": "salmonpy/tests/test_direct_checkpoint.py:DirectCheckpointTests.test_restart_layout_includes_inner_decomposition_and_capability",
+        "scope": "Common metadata gate rejects an unrelated or changed-version saved format before any checkpoint callback, also checking modes and inner decomposition; corrected declarations match. Tests use synthetic capabilities/communication (HSE identifiers taken from current backend classes). Does not newly validate raw Fortran payload decoding, atomic restore, actual MPI or numerical equivalence."
+      }
+    ]
+  },
+  "salmonpy.tensor-ld-fit/1": {
+    "kind": "report"
+  },
+  "salmonpy.time/2": {
+    "kind": "interface",
+    "version_compatibility": "exact schema /2; incomplete and earlier declarations rejected",
+    "evidence": [
+      {
+        "scope": "schema identity and timing record construction",
+        "check": "salmonpy/timing.py:TimeSpec.from_dict",
+        "test": "salmonpy/tests/test_timing.py:TimeSpecTests.test_schema_rejected_and_roundtrip"
+      },
+      {
+        "scope": "dt, time origin, offsets, sampling, current adapter, total lag and initial placeholders at coupling",
+        "check": "salmonpy/timing.py:check_loop",
+        "test": "salmonpy/tests/test_timing.py:CheckLoopTests.test_rejections"
+      },
+      {
+        "scope": "zero total lag rejected",
+        "check": "salmonpy/timing.py:check_loop",
+        "test": "salmonpy/tests/test_timing.py:CheckLoopTests.test_zero_total_lag_is_rejected"
+      },
+      {
+        "scope": "initial placeholder rejected when consumed",
+        "check": "salmonpy/timing.py:_connect",
+        "test": "salmonpy/tests/test_timing.py:CheckLoopTests.test_placeholder_at_t0_is_rejected_when_used"
+      },
+      {
+        "scope": "matching declared unit, axes, convention, gauge and spatial sampling at connection",
+        "check": "salmonpy/timing.py:check_port_metadata",
+        "test": "salmonpy/tests/test_timing.py:PortContractTests.test_metadata_mismatch_is_rejected_before_coupling"
+      },
+      {
+        "scope": "canonical number-current to charge-current sign adapter",
+        "check": "salmonpy/timing.py:check_port_metadata",
+        "test": "salmonpy/tests/test_timing.py:PortContractTests.test_current_adapter_only_accepts_its_declared_sign_and_units"
+      },
+      {
+        "scope": "incomplete and old timing records rejected; explicit custom matching declarations supported",
+        "check": "salmonpy/timing.py:TimeSpec.from_dict",
+        "test": "salmonpy/tests/test_timing.py:PortContractTests.test_explicit_custom_ports_and_new_record_roundtrip"
+      },
+      {
+        "scope": "point packet units/axes/spatial sampling and A Hamiltonian gauge checked at setup",
+        "check": "salmonpy/field_input.py:FieldContract.__post_init__",
+        "test": "salmonpy/tests/test_field_input.py:FieldPortMetadataTests.test_declared_metadata_matches_point_packet_and_hamiltonian_gauge"
+      },
+      {
+        "scope": "charge-current metadata checked before A/E/H packet coupling updates",
+        "check": "salmonpy/coupled.py:PacketCoupledStepper.__init__",
+        "test": "salmonpy/tests/test_packet_coupling.py:PacketCouplingTests.test_current_physical_metadata_rejected_before_update"
+      },
+      {
+        "scope": "explicit molecular grid drive metadata checked before source callback",
+        "check": "salmonpy/coupled.py:MolecularFeedbackStepper.__init__",
+        "test": "salmonpy/tests/test_molecular_feedback.py:MolecularDriveMetadataTests.test_bad_drive_metadata_rejected_before_source_callback"
+      },
+      {
+        "scope": "batch A/c waveform and returned current declarations checked before observation or step",
+        "check": "salmonpy/crystal.py:respond",
+        "test": "salmonpy/tests/test_crystal.py:CrystalTests.test_physical_declaration_rejected_before_observation_or_step"
+      }
+    ]
+  },
+  "salmonpy.units/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.molecular-hybrid-worker-validation/1": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "scope": "Bounded unique-key evidence binds the executable hash and exact functional; requires direct/live restart, retry and output identity attestations, integer step counters and zero restore propagation count. Rejects unsupported spatial-field evidence. Producer attestations are not a signature or physical convergence certificate.",
+        "check": "salmonpy/isolated_tddft.py:_receipt",
+        "test": "salmonpy/tests/test_isolated_tddft.py:IsolatedTDDFTTests.test_hybrid_validation_is_functional_specific"
+      }
+    ],
+    "version_compatibility": "exact schema and functional identity"
+  },
+  "salmonpy.qe-phonon-plan/1": {
+    "kind": "archive",
+    "version_compatibility": "exact /1 identity; optional manifest SHA256 pins staged input inventory; no older-format fallback",
+    "evidence": [
+      {
+        "scope": "Preparation rejects mismatched qgrid/diagonal supercell, invalid explicit numeric settings and incomplete relaxation/smearing selections before publishing a directory. This does not certify convergence or provide QE execution.",
+        "check": "salmonpy/qe_phonons.py:plan_qe_phonons",
+        "test": "salmonpy/tests/test_qe_phonons.py:QEPhononPlanTests.test_bad_settings_rejected_before_directory_creation"
+      },
+      {
+        "scope": "Selected UPF bytes must match pinned SHA256, NC format, element and the recognized requested XC metadata; no acquisition or physical transferability guarantee.",
+        "check": "salmonpy/qe_phonons.py:_potential",
+        "test": "salmonpy/tests/test_qe_phonons.py:QEPhononPlanTests.test_potential_identity_and_metadata_rejection"
+      },
+      {
+        "scope": "Preparation-only verifier rejects changed input bytes and extra inventory members; does not execute a solver or interpret numerical results.",
+        "check": "salmonpy/qe_phonons.py:verify_qe_phonon_plan",
+        "test": "salmonpy/tests/test_qe_phonons.py:QEPhononPlanTests.test_modified_plan_or_unlisted_input_rejected"
+      },
+      {
+        "scope": "Reject unknown plan format, non-preparation execution flags and optional manifest SHA mismatch.",
+        "check": "salmonpy/qe_phonons.py:verify_qe_phonon_plan",
+        "test": "salmonpy/tests/test_qe_phonons.py:QEPhononPlanTests.test_manifest_pin_and_unsupported_format_rejected"
+      },
+      {
+        "scope": "Explicit external runner rejects mismatched executable hashes and launch from inside an MPI rank before creating output or invoking a process. Binaries must be audited by the caller; this hash check is not an eigensolver audit.",
+        "check": "salmonpy/_qe_execution.py:run_qe_phonons",
+        "test": "salmonpy/tests/test_qe_execution.py:QEExecutionTests.test_bad_binary_and_nested_MPI_start_nothing"
+      },
+      {
+        "scope": "A stage with zero exit but no SCF convergence, or timeout, retains output and prevents later stages.",
+        "check": "salmonpy/_qe_execution.py:_step",
+        "test": "salmonpy/tests/test_qe_execution.py:QEExecutionTests.test_zero_exit_unconverged_and_timeout_preserve_outputs"
+      },
+      {
+        "scope": "Reject a non-Gamma replacement before q2r; the test does not validate physical NAC values.",
+        "check": "salmonpy/_qe_execution.py:_check_gamma",
+        "test": "salmonpy/tests/test_qe_execution.py:QEExecutionTests.test_zero_exit_unconverged_and_timeout_preserve_outputs"
+      },
+      {
+        "scope": "Fixed-cell relaxation reads QE output XML in declared Hartree atomic units; wrong cell/species/units/nonfinite coordinates reject before SCF. Exact original cell and XML-derived fractional coordinates avoid rounded stdout reconstruction.",
+        "check": "salmonpy/_qe_execution.py:_relaxed_atoms",
+        "test": "salmonpy/tests/test_qe_execution.py:QEExecutionTests.test_changed_or_malformed_xml_rejects_before_scf"
+      }
+    ]
+  },
+  "salmonpy.qe-phonon-check/1": {
+    "kind": "report",
+    "version_compatibility": "Current /1 comparisons only; no historical-format fallback or real-material certificate.",
+    "evidence": [
+      {
+        "scope": "Reject a mismatched ordered q2r structure coordinate before using force constants; finite coordinates and explicit-cell comparison are part of the same checker.",
+        "check": "salmonpy/_qe_phonon_import.py:_check_header",
+        "test": "salmonpy/tests/test_qe_phonon_import.py:QEPhononImportTests.test_missing_q_wrong_frequency_and_geometry_rejected"
+      },
+      {
+        "scope": "Reject missing commensurate q coverage, wrong declared reference basis and qgrid mismatch. PH_Q2R scalar FC are explicitly converted from Ry/bohr^2 to eV/angstrom^2; synthetic analytic frequencies test this conversion.",
+        "check": "salmonpy/_qe_phonon_import.py:read_qe_phonons",
+        "test": "salmonpy/tests/test_qe_phonon_import.py:QEPhononImportTests.test_missing_q_wrong_frequency_and_geometry_rejected"
+      },
+      {
+        "scope": "Reject frequency deviations above the caller absolute THz tolerance and imaginary frequencies below -1e-4 THz after ASR/NAC. These are numerical consistency checks, not physical convergence certification.",
+        "check": "salmonpy/_qe_phonon_import.py:_compare",
+        "test": "salmonpy/tests/test_qe_phonon_import.py:QEPhononImportTests.test_unstable_modes_not_hidden_by_matching_reference"
+      },
+      {
+        "scope": "NAC dielectric/Born shape and finite-value validation; dielectric must be symmetric positive definite. Invalid negative/nonfinite dielectric tensors are tested. Gamma remains TO; no arbitrary LO direction is supplied.",
+        "check": "salmonpy/_qe_phonon_import.py:read_qe_phonons",
+        "test": "salmonpy/tests/test_qe_phonon_import.py:QEPhononImportTests.test_nac_finite_tensor_and_thermal_inverse_transform"
+      },
+      {
+        "scope": "Reject a modified retained q2r force-constant file against its recorded SHA256 before parsing; default reference parsing uses retained ASE PH output.",
+        "check": "salmonpy/_qe_phonon_import.py:read_qe_phonons",
+        "test": "salmonpy/tests/test_qe_phonon_import.py:QEPhononImportTests.test_default_ase_PH_log_reader_and_corrupt_results"
+      },
+      {
+        "scope": "Reject QE-style NAC-bearing q2r input and a qgrid differing from retained metadata.",
+        "check": "salmonpy/_qe_phonon_import.py:read_qe_phonons",
+        "test": "salmonpy/tests/test_qe_phonon_import.py:QEPhononImportTests.test_QE_NAC_input_and_qgrid_mismatch_rejected"
+      },
+      {
+        "scope": "Retain exact UTF-8 QE plan/run bytes and SHA256; reject a plan digest mismatch and plan/run XC disagreement before phonon import. Links establish correspondence, not source authentication.",
+        "check": "salmonpy/_qe_phonon_import.py:_check_qe_records",
+        "test": "salmonpy/tests/test_qe_phonon_import.py:QEPhononImportTests.test_plan_provenance_retained_and_tampering_rejected"
+      }
+    ]
+  },
+  "salmonpy.thermal-response-conditions/1": {
+    "kind": "interface",
+    "version_compatibility": "exact prepared condition format, inside a structure-batch/1; no solver execution or physical convergence certification",
+    "evidence": [
+      {
+        "scope": "Preparation checks phonon/SALMON scalar NC-UPF byte identity and XC, displaced geometry/mass/provenance correspondence and positive dt/steps/impulse before publishing. No authentication of caller phonon provenance or convergence claim.",
+        "check": "salmonpy/disordered_response.py:prepare_disordered_response",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_mismatched_phonon_xc_potential_structure_and_settings_rejected"
+      },
+      {
+        "scope": "Read-only check delegates file inventory/optional manifest pin to structure-batch verifier; rejects changed bytes and inconsistent xyz impulse/initial-zero contract even if the inventory is regenerated. Not a complete SALMON input parser or solver launcher. Exact reconstructed DFT JSON must reproduce the staged GS bytes; rounded extxyz does not regenerate execution inputs.",
+        "check": "salmonpy/disordered_response.py:verify_disordered_response",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_changed_asset_or_direction_contract_rejected_without_execution"
+      },
+      {
+        "scope": "Explicit runner checks executable hash and saved GS physical-model/potential/executable/restart correspondence (SCF mixing/stopping settings may differ) before output publication. Sequential orchestration creates three independent response states per GS and retains SCF review failures without launching responses. Evidence uses mocked electronic backends, not physical Si or real restart data. Stage/direction selection is checked before output reservation; response-only requires matched GS for every selected item and does not run SCF; GS-only opens no response state.",
+        "check": "salmonpy/disordered_response.py:run_disordered_response",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_explicit_runner_reuses_each_gs_for_three_fresh_direction_states"
+      },
+      {
+        "scope": "Submission preparation checks prepared input identities and compiled Libxc branch before writing jobs. Disabled/unknown Libxc-required jobs reject without subprocess or output folder. This is not site/GS/physical validation.",
+        "check": "salmonpy/examples/thermal_response_run.py:_check_execution",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_job_preparation_rejects_missing_libxc_before_writing_job"
+      },
+      {
+        "scope": "JSON preparation supports harmonic/SDM/imported snapshots; checks external path/hash and required parameters before phonon-model construction, then checks the imported structure hash again before publishing. Source metadata is retained, not authenticated or certified thermally.",
+        "check": "salmonpy/examples/thermal_response.py:prepare_from_file",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_external_snapshot_json_preserves_source_and_rejects_bad_references"
+      },
+      {
+        "scope": "Submission job generation checks and writes one owned configuration read, so editing the source JSON during compiled-XC inspection cannot substitute uninspected settings. Non-string input/executable/saved-GS paths reject before publishing. Written execution JSON is SHA256-bound to the check record. No site/runtime/physical certificate or protection against later user edits is claimed.",
+        "check": "salmonpy/examples/thermal_response_run.py:_execution_input",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_job_preparation_rejects_missing_libxc_before_writing_job"
+      },
+      {
+        "scope": "JSON harmonic/SDM preparation rejects non-object parameters, missing required arguments and unknown or wrong-method keywords before phonon-model loading and destination creation. Allowed names follow the selected callable signature; this precheck does not validate numerical values or physical convergence.",
+        "check": "salmonpy/examples/thermal_response.py:prepare_from_file",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_sampling_parameter_errors_precede_model_loading"
+      }
+    ]
+  },
+  "salmonpy.thermal-response-collection/1": {
+    "kind": "archive",
+    "version_compatibility": "exact collection metadata inside outputs/1; no old-format fallback, no restart or physical certificate",
+    "evidence": [
+      {
+        "scope": "Collector pins prepared-batch identity, recorded requests and material IDs, delegates record/archive hashes to existing readers, checks GS manifest identity, direction uniqueness, units, prescribed A/c and time/sample shapes before publishing. Partial directions are stored without zero filling; corrupt archives and incompatible inputs are rejected. Source hash links are provenance, not authentication.",
+        "check": "salmonpy/disordered_response.py:collect_disordered_response",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_collection_refuses_partial_tensor_duplicate_axes_bad_units_and_different_gs"
+      },
+      {
+        "scope": "Analysis checks collection schema, three complete directions and array shapes, explicit total-field declaration and boolean background subtraction. Uses existing backward-difference and optical tensor kernels; no continuum placement, linearity, convergence or authentic physical-current certificate.",
+        "check": "salmonpy/disordered_response.py:thermal_dielectric",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_collect_separate_directions_and_native_tensor_analysis"
+      },
+      {
+        "scope": "Retain full phonon provenance for pristine and displaced structures. Recheck conditions before optical analysis; reject changed embedded phonon XC before creating a derived archive. Saved tensor arrays contain only valid complete frequencies, with full frequency mask/indices and exact collection manifest text/SHA256. Synthetic QE-to-spectrum evidence does not authenticate external data or reproduce real electronic physics.",
+        "check": "salmonpy/disordered_response.py:save_thermal_dielectric",
+        "test": "salmonpy/tests/test_disordered_response.py:DisorderedResponseTests.test_changed_embedded_phonon_provenance_rejected_before_analysis"
+      }
+    ]
+  },
+  "salmonpy.coordinate-crystal-field/3": {
+    "kind": "archive",
+    "version_compatibility": "exact /3 payload with explicit Cartesian ownership; matching inputs, point map and library; no older-format readers",
+    "evidence": [
+      {
+        "scope": "detached field load checks point indices, A/E, work-history shape/finiteness, step and input identity; invalid step is rejected without mutating live fields, followed by direct restore matching continuous CP updates; child FDTD loader checks binary and observations",
+        "check": "salmonpy/coordinate_coupling.py:_CoordinateCandidate.stage",
+        "test": "salmonpy/tests/test_coordinate_coupling.py:CrystalCoordinatePorts.test_cp_work_restart_and_rejected_candidate"
+      },
+      {
+        "scope": "retile candidate rejects wrong donor point map, global input identity or Cartesian donor count before publishing; synthetic metadata refusal preserves live field. Changed-layout dynamic equivalence is separately verified in the manual MPI record, not implied for arbitrary inputs.",
+        "check": "salmonpy/coordinate_coupling.py:_CoordinateRetileCandidate.stage",
+        "test": "salmonpy/tests/test_coordinate_coupling.py:CrystalCoordinatePorts.test_retile_donor_metadata_rejection_preserves_live_field"
+      }
+    ]
+  },
+  "salmonpy.checkpoint-frames/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.checkpoint-frames/2": {
+    "kind": "descriptor"
+  },
+  "salmonpy.checkpoint-frames/3": {
+    "kind": "descriptor"
+  },
+  "salmonpy.checkpoint-frames/4": {
+    "kind": "descriptor"
+  },
+  "salmonpy.checkpoint-frames/5": {
+    "kind": "descriptor"
+  },
+  "salmonpy.direct-compatibility/2": {
+    "kind": "descriptor"
+  },
+  "salmonpy.distributed-response/1": {
+    "kind": "report"
+  },
+  "salmonpy.field-history/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.field-history/2": {
+    "kind": "descriptor"
+  },
+  "salmonpy.field-history/3": {
+    "kind": "descriptor"
+  },
+  "salmonpy.field-history/4": {
+    "kind": "descriptor"
+  },
+  "salmonpy.field-history/5": {
+    "kind": "descriptor"
+  },
+  "salmonpy.route-load/1": {
+    "kind": "report"
+  },
+  "salmonpy.sampled-history/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.scheduler-trial/1": {
+    "kind": "descriptor"
+  },
+  "salmonpy.external-gs/1": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "check": "salmonpy/external_gs.py:_files",
+        "test": "salmonpy/tests/test_external_records.py:ExternalRecordsTests.test_unsafe_gs_files_rejected",
+        "scope": "Requires state and input roles and rejects unsupported roles in the declared GS inventory."
+      }
+    ]
+  },
+  "salmonpy.external-mock-harness/1": {
+    "kind": "report"
+  },
+  "salmonpy.external-runtime/1": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "check": "salmonpy/external_runtime.py:_description",
+        "test": "salmonpy/tests/test_external_records.py:ExternalRecordsTests.test_unknown_abi_and_no_overwrite",
+        "scope": "An observed ABI declaration requires details and evidence. This does not verify loaded libraries."
+      }
+    ]
+  },
+  "salmonpy.external-sample-report/1": {
+    "kind": "report"
+  },
+  "salmonpy.single-step-history/1": {
+    "kind": "archive",
+    "evidence": [
+      {
+        "check": "salmonpy/examples/_direct_checkpoint.py:RepartitionStepper._prepare_history",
+        "test": "salmonpy/tests/test_outer_control_traffic.py:ControlTraffic.test_single_step_driver_history",
+        "scope": "Rejects nonfinite initial E vectors in single-step scheduler history."
+      }
+    ]
+  }
+}

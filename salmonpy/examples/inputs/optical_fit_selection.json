@@ -1,0 +1,63 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "optical_fit_selection",
+  "parameters": {
+    "material": "ag-johnson-1972",
+    "plan": {
+      "material_kind": "metal",
+      "band_ev": [
+        1.5,
+        6.0
+      ],
+      "edge_in_band": null,
+      "tail": null,
+      "free_carriers": true
+    },
+    "windows_ev": {
+      "low_energy": [
+        1.5,
+        2.0
+      ],
+      "high_frequency": [
+        4.0,
+        6.0
+      ]
+    },
+    "plots": true,
+    "cases": [
+      {
+        "id": "drude-cp",
+        "family": "cp",
+        "fit": {
+          "terms": 7,
+          "drude": true,
+          "units": "au",
+          "weighting": "nk",
+          "starts": 2,
+          "seed": 20261209,
+          "max_iterations": 600,
+          "minimum_epsilon_infinity": 1.0,
+          "minimum_damping_ev": 0.01,
+          "minimum_drude_damping_ev": 0.01,
+          "signed_amplitudes": true
+        }
+      },
+      {
+        "id": "drude-ld",
+        "family": "ld",
+        "fit": {
+          "poles": 8,
+          "drude": true,
+          "units": "atomic_gaussian",
+          "epsilon_infinity": 1.0,
+          "optimizer": "native",
+          "starts": 2,
+          "max_iterations": 600,
+          "minimum_damping": 0.0005,
+          "rtol": 0.01
+        }
+      }
+    ],
+    "transparent_max_ev": null
+  }
+}

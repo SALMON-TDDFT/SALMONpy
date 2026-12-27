@@ -1,0 +1,62 @@
+{
+  "id": "runtime_job_validation",
+  "intent": "ジョブ内で計算プログラムの完全検証を再利用し共有ファイルの読み込みを減らす",
+  "keywords": [
+    "HPC",
+    "job receipt",
+    "受領書",
+    "共有ファイル",
+    "nonce",
+    "一括検証"
+  ],
+  "api": [
+    "salmonpy.runtime.RuntimeValidation",
+    "salmonpy.runtime.prepare_runtime_job",
+    "salmonpy.runtime.load_runtime"
+  ],
+  "guide": "RUNTIME.md",
+  "guides": {
+    "ja": "RUNTIME.md",
+    "en": "RUNTIME.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "mpi": "Not required or initialized by prepare_runtime_job/load_runtime. The separate mpi_runtime_receipt example requires explicit --run under a caller-owned launcher."
+  },
+  "examples": [
+    "import secrets\nfrom salmonpy.runtime import prepare_runtime_job, load_runtime\nvalidation = prepare_runtime_job(\"runtime\", \"new-job-proof.json\", job_id=\"CURRENT_JOB_ID\", job_token=secrets.token_urlsafe(32))\nengine = load_runtime(\"runtime\", validation=validation)"
+  ],
+  "outputs": "Job-bound proof and executable-hash-preserving I/O report; no token persisted, no solver launch",
+  "guide_section": {
+    "ja": "同じジョブ内で検証結果を再利用する",
+    "en": "Reuse verification within one job"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RUNTIME.md",
+      "en": "RUNTIME.en.md"
+    },
+    "notes": [
+      "Before submission use python -m salmonpy.runtime check-input --executable PATH --sha256 RECORDED_SHA256 --input SALMON_NAMELIST to compare requested XC and compiled Libxc branch without execution. Linked-library presence is insufficient; this check does not certify all functional IDs or shared-library backends.",
+      "A single-job receipt reuses auxiliary-file validation under its metadata guard; it does not replace the executable SHA256 check, input validation, source/object build-time audits or human research approval. prepare_runtime_job/load_runtime do not initialize MPI or launch the solver. An unsuitable receipt warns and falls back to full verification; actual corruption or missing capabilities still rejects the bundle."
+    ]
+  },
+  "contracts": [
+    "salmonpy.runtime-job/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.runtime-job/1": [
+      {
+        "api": "salmonpy.runtime.load_runtime",
+        "checks": [
+          "salmonpy/runtime.py:_job_manifest"
+        ],
+        "scope": "explicit job receipt admission for auxiliary hash reuse; executable rehashed; unsuitable receipt warns and falls back to full verification"
+      }
+    ]
+  },
+  "order": 640
+}

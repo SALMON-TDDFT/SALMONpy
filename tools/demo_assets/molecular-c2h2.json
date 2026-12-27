@@ -1,0 +1,64 @@
+{
+  "label": "C₂H₂",
+  "position": [
+    48.37,
+    0.59,
+    0.41
+  ],
+  "input_file": "input.inp",
+  "assets": [
+    "C_rps.dat",
+    "H_rps.dat",
+    "data_for_restart"
+  ],
+  "restart_directory": "data_for_restart",
+  "restart_alias": "restart",
+  "atoms": [
+    {
+      "symbol": "C",
+      "position_bohr": [
+        0.0,
+        0.0,
+        1.1332158451055467
+      ]
+    },
+    {
+      "symbol": "H",
+      "position_bohr": [
+        0.0,
+        0.0,
+        3.141210480125153
+      ]
+    },
+    {
+      "symbol": "C",
+      "position_bohr": [
+        0.0,
+        0.0,
+        -1.1332158451055467
+      ]
+    },
+    {
+      "symbol": "H",
+      "position_bohr": [
+        0.0,
+        0.0,
+        -3.141210480125153
+      ]
+    }
+  ],
+  "bonds": [
+    [
+      0,
+      1
+    ],
+    [
+      0,
+      2
+    ],
+    [
+      2,
+      3
+    ]
+  ]
+}

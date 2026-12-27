@@ -1,0 +1,82 @@
+{
+  "id": "research_optical_fdtd_workflow",
+  "intent": "光学フィット研究手順：数値条件を提案し、人間が段階ごとに確認する。",
+  "intent_i18n": {
+    "ja": "光学フィット研究手順：提案・確認・計算・比較図での判断。",
+    "en": "optical fit FDTD research workflow: propose parameters, obtain human confirmation, compute and review figures."
+  },
+  "keywords": [
+    "光学フィット研究手順",
+    "optical fit FDTD research workflow",
+    "フィットからFDTDの手順",
+    "model selection workflow"
+  ],
+  "api": [],
+  "inputs": "Research question, material/geometry, existing data, resource budget and human stage decisions",
+  "outputs": "A stage-specific parameter proposal, reviewed inputs, planned comparison figures and existing-route execution after confirmation",
+  "guide": "RESEARCH_WORKFLOWS.md",
+  "guides": {
+    "ja": "RESEARCH_WORKFLOWS.md",
+    "en": "RESEARCH_WORKFLOWS.en.md"
+  },
+  "guide_section": {
+    "ja": "3. 光学定数のフィットからFDTD",
+    "en": "3. Optical fitting followed by FDTD"
+  },
+  "examples": [],
+  "sample_files": [
+    {
+      "path": "examples/optical_fit_selection.py",
+      "module": "salmonpy.examples.optical_fit_selection"
+    },
+    {
+      "path": "research.py",
+      "module": "salmonpy.research"
+    },
+    {
+      "path": "examples/optical_materials.py",
+      "module": "salmonpy.examples.optical_materials"
+    },
+    {
+      "path": "examples/band_edge_fit.py",
+      "module": "salmonpy.examples.band_edge_fit"
+    },
+    {
+      "path": "examples/band_edge_rational.py",
+      "module": "salmonpy.examples.band_edge_rational"
+    },
+    "examples/fdtd_local_materials.py",
+    "examples/nonuniform_molecular_stream.py"
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "Read-only workflow discovery; obtain calculation requirements from the linked specialist tasks."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RESEARCH_WORKFLOWS.md",
+      "en": "RESEARCH_WORKFLOWS.en.md"
+    },
+    "related_tasks": [
+      "optical_materials",
+      "ld_fit",
+      "coordinate_fdtd_state",
+      "fdtd_energy_balance"
+    ],
+    "notes": [
+      "List all stored models with python -m salmonpy.examples.optical_materials. Use --material ID --usage for offline material-specific loader, bands and evidence. The bilingual optical guide links each representation to its FDTD preparation route.",
+      "Research-agent procedure only; no solver-enforced approval token or execution lock. Present concrete parameters, units, rationale, comparisons, outputs/figures, resource/cost basis and stopping point; obtain human confirmation before each important stage. Reuse confirmation only within its unchanged explicit scope.",
+      "Every newly computed/changed GS stops after saving and showing residual plots even if converged or downstream work was originally requested. The human chooses reuse, continuation or termination; do not automatically launch TDDFT/bands.",
+      "Parameter/physical acceptance is the user decision. Plan-only input audits never authorize or start calculation. Consult related_tasks for supported APIs and actual sample execution behavior.",
+      "For optical workflow model selection, name stored CP candidates explicitly using OpticalMaterial.cp_model(name). Include background epsilon_infinity, pole count and the chosen FDTD timestep in cost proposals; consult the bilingual workflow for the conditional CFL/update-count comparison. This is research advice, not a wall-time guarantee.",
+      "Approval of a parameter series never overrides the post-SCF pause: save/report each newly computed GS, wait for the human, then start the next calculation. Plan execution boundaries accordingly; do not use an automatic GS batch or GS-to-response helper to bypass review.",
+      "Start model selection with optical_fit_selection: no --run prints both proposed families and the actual material/cases, Drude choices, initial values, fit budgets and reporting windows. Edit material, plan and cases together; the proposal does not rewrite cases. Human confirmation applies to the actual case list, including explicit alternatives. research prepare --task research_optical_fdtd_workflow copies this comparison template into inputs/ and starts no fit."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "external_input_source": "packaged-examples",
+  "order": 890
+}

@@ -1,0 +1,47 @@
+{
+  "id": "configured_native_binding",
+  "intent": "設定済みTDDFTとLDを専用MPI応答providerへ接続",
+  "intent_i18n": {
+    "ja": "TDDFT/LD専用bindingの作成",
+    "en": "Bind configured TDDFT/LD through dedicated response providers"
+  },
+  "keywords": [
+    "bind_configured_tddft",
+    "bind_configured_ld_endpoints",
+    "TDDFT MPI config",
+    "LD endpoint"
+  ],
+  "api": [
+    "salmonpy.materials.bind_configured_tddft",
+    "salmonpy.materials.bind_configured_ld_endpoints"
+  ],
+  "inputs": "Configured TDDFT initial state plus explicit managed runtime, or configured LD with explicit endpoint conversion",
+  "outputs": "Recorded MaterialBinding compatible with response_identity",
+  "guide": "CONFIGURED_NATIVE.md",
+  "guides": {
+    "ja": "CONFIGURED_NATIVE.md",
+    "en": "CONFIGURED_NATIVE.en.md"
+  },
+  "sample_files": [
+    "examples/mpi_configured_native.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "Explicit managed TDDFT runtime or LD wheel; MPI/mpi4py for sample",
+    "scope": "One rank per material group; borrowed prepared models; no implicit SCF/copy/download or solver subgroup parallelism"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "CONFIGURED_NATIVE.md",
+      "en": "CONFIGURED_NATIVE.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 380
+}

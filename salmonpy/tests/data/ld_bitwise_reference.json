@@ -1,0 +1,16 @@
+{
+  "description": "LD-only slab (salmonpy.tests.test_fdtd_cp.slab with ld_material), 400 steps; recorded with the unmodified LD kernel before the CP block was added",
+  "source_commit": "fa5105481ed8192f2a91447a381f4554a4143192",
+  "library_sha256": "2bf77b6cfb69f0cb3776cc32d83d2a2932465b7936a5b6cab7a9a47cf217a842",
+  "toolchain": {
+    "sys.platform": "darwin",
+    "machine": "arm64",
+    "compiler": "GNU Fortran (Homebrew GCC 15.2.0_1) 15.2.0"
+  },
+  "result": {
+    "steps": 400,
+    "E_sha256": "c67b6717374fc421359277c3cfc7be06c9222476a35b4890f9c5317b0084e181",
+    "H_sha256": "dd45d9cc5f064bf80234c802363888a569f8de76f9bd2132328697de106c9f78",
+    "save_sha256": "08e31576881131f6f87a4ca69a819af6a6bb6d80784449b66b7e2122b9b96609"
+  }
+}

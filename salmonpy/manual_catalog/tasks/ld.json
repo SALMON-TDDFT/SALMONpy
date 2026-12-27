@@ -1,0 +1,66 @@
+{
+  "id": "ld",
+  "intent": "ドルーデ・ローレンツ応答を計算する",
+  "keywords": [
+    "LD",
+    "Drude",
+    "Lorentz",
+    "誘電率",
+    "ドルーデ",
+    "permittivity",
+    "dispersion",
+    "epsilon_infinity",
+    "instantaneous background",
+    "変位場",
+    "背景誘電率"
+  ],
+  "api": [
+    "salmonpy.ld.LorentzDrude",
+    "salmonpy.ld.LorentzDrude.displacement",
+    "salmonpy.ld.LorentzDrude.background_energy"
+  ],
+  "inputs": "plasma_frequency, strength, resonance, damping; optional epsilon_infinity (default1); E and dt",
+  "outputs": "full model permittivity; dispersive-pole P/J; D and background electromagnetic energy",
+  "guide": "LD.md",
+  "examples": [
+    "import numpy as np\nfrom salmonpy import LorentzDrude\n\nmaterial = LorentzDrude(\n    plasma_frequency=0.5,\n    strength=[0.8, 0.2],\n    resonance=[0.0, 0.3],\n    damping=[0.01, 0.02],\n)\nE = np.zeros((101, 3))\nE[:, 0] = 1e-3\nresult = material.respond(E, dt=0.1)\n\nwith material.new_state(dt=0.1, initial_field=E[0]) as state:\n    P, J = state.step(E[1])  # fields at t=0.1; physical P and J\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/ld_response.py",
+      "module": "salmonpy.examples.ld_response"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "ドルーデ・ローレンツ応答を計算する",
+    "en": "Compute Lorentz-Drude permittivity and time response"
+  },
+  "guides": {
+    "ja": "LD.md",
+    "en": "LD.en.md"
+  },
+  "guide_section": {
+    "ja": "既存のLDモデルに追加する",
+    "en": "Add to an existing LD model"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "LD.md",
+      "en": "LD.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: ld_response. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 30
+}

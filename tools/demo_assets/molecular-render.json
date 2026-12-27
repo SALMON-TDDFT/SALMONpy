@@ -1,0 +1,67 @@
+{
+  "fps": 20,
+  "dpi": 120,
+  "bitrate": 7000,
+  "return_bitrate": 3500,
+  "figure_size": [
+    16,
+    9
+  ],
+  "return_figure_size": [
+    7,
+    6
+  ],
+  "upper_percentile": 99.5,
+  "power_decades": [
+    3,
+    4,
+    4
+  ],
+  "signed_linear_fraction": 0.02,
+  "field_cmaps": [
+    "inferno",
+    "magma",
+    "RdBu_r"
+  ],
+  "density_cmap": "RdBu_r",
+  "density_cutoff_fraction": 0.04,
+  "density_alpha_gain": 3.0,
+  "density_alpha_max": 0.85,
+  "density_point_size": 5,
+  "view_elevation": 17,
+  "view_azimuth": 38,
+  "minimum_molecule_extent": 4.0,
+  "grid_marker_size": 1.8,
+  "grid_marker_alpha": 0.55,
+  "atom_styles": {
+    "C": {
+      "size": 75,
+      "color": "#404b61"
+    },
+    "H": {
+      "size": 30,
+      "color": "#f4f4f4"
+    }
+  },
+  "default_atom_style": {
+    "size": 55,
+    "color": "#808080"
+  },
+  "font_families": [
+    "Hiragino Kaku Gothic ProN",
+    "Noto Sans CJK JP",
+    "Hiragino Sans",
+    "IPAexGothic",
+    "Yu Gothic",
+    "sans-serif"
+  ],
+  "output_name": "movies",
+  "encoder_threads": 1,
+  "polarization_figure_size": [
+    9,
+    4
+  ],
+  "static_dpi": 180,
+  "crop_crf": 18,
+  "return_cmap": "magma"
+}

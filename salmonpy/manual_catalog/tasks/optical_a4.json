@@ -1,0 +1,45 @@
+{
+  "id": "optical_a4",
+  "intent": "観測Fortran内で長波長の伝導率・誘電率を補正する",
+  "keywords": [
+    "A4",
+    "long wavelength",
+    "長波長",
+    "絶縁体",
+    "conductivity",
+    "dielectric",
+    "低周波"
+  ],
+  "api": [
+    "salmonpy.analysis.long_wavelength_correction"
+  ],
+  "guide": "OPTICAL_CORRECTION.md",
+  "guides": {
+    "ja": "OPTICAL_CORRECTION.md",
+    "en": "OPTICAL_CORRECTION.en.md"
+  },
+  "examples": [
+    "from salmonpy.analysis import long_wavelength_correction\nresult = long_wavelength_correction(observed, fit_range=(0.02, 0.035), system=\"gapped_insulator\", units=\"atomic_gaussian\")"
+  ],
+  "external_input_source": "user-optical-data",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "runtime": "wheel solver observation calculation routine; no SALMON executable or MPI required"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "OPTICAL_CORRECTION.md",
+      "en": "OPTICAL_CORRECTION.en.md"
+    },
+    "notes": [
+      "This is an observation-only correction; it changes neither propagated TDDFT states nor Maxwell fields or currents.",
+      "The caller declares system=\"gapped_insulator\" and chooses a valid subgap fit range in angular atomic units. This declaration does not establish applicability; do not use it for metals, Hall response or photoexcited free carriers.",
+      "The default absorption=\"preserve\" retains Re sigma and Im epsilon. It does not repair absorption, weak drive, missing tensor components or finite-duration errors. Compare raw/corrected plots before adopting a correction."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 610
+}

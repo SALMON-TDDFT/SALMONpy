@@ -1,0 +1,54 @@
+{
+  "id": "first_calculation",
+  "intent": "最初のLD・SBEテスト計算を追加入力なしで完了する",
+  "intent_i18n": {
+    "ja": "最初のLD・SBEテスト計算",
+    "en": "Finish the first short LD and SBE calculations"
+  },
+  "keywords": [
+    "first calculation",
+    "quickstart",
+    "初回計算",
+    "導入確認",
+    "初めて",
+    "最初のテスト",
+    "はじめて",
+    "最初の計算",
+    "初回テスト",
+    "getting started"
+  ],
+  "api": [
+    "salmonpy.quickstart.run"
+  ],
+  "guide": "README.md",
+  "guides": {
+    "ja": "README.md",
+    "en": "README.en.md"
+  },
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "external_input_source": "packaged-examples",
+  "examples": [
+    "from salmonpy.quickstart import run\nreport = run()\nprint(report[\"status\"], report[\"output_directory\"])"
+  ],
+  "outputs": "summary.json and LD/SBE logs; passed means execution completed, not material convergence",
+  "guide_section": {
+    "ja": "最初の計算：二つのコマンド",
+    "en": "First calculation: two commands"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "README.md",
+      "en": "README.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 0
+}

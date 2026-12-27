@@ -1,0 +1,40 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "external_onepoint",
+  "parameters": {
+    "point_id": 0,
+    "field": {
+      "kind": "synthetic_recurrence",
+      "incident_A_over_c_au": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.01
+        ],
+        [
+          0.0,
+          0.0,
+          0.02
+        ],
+        [
+          0.0,
+          0.0,
+          0.01
+        ],
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "feedback_coefficient": 0.01,
+      "uses_J0": false
+    },
+    "evidence": {}
+  }
+}

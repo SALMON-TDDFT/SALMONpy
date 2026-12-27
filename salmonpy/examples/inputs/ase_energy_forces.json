@@ -1,0 +1,35 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "ase_energy_forces",
+  "parameters": {
+    "structure": {
+      "name": "Si",
+      "crystalstructure": "diamond",
+      "a": 5.43,
+      "cubic": true
+    },
+    "pseudo": {
+      "atomic_number": 14,
+      "local_channel": 2
+    },
+    "electrons": 32,
+    "states": 32,
+    "grid": [
+      32,
+      32,
+      32
+    ],
+    "kmesh": [
+      2,
+      2,
+      2
+    ],
+    "scf": {
+      "max_iterations": 500,
+      "tolerance": 1e-12
+    },
+    "cli": {
+      "threads": 1
+    }
+  }
+}

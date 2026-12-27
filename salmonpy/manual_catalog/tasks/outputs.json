@@ -1,0 +1,122 @@
+{
+  "id": "outputs",
+  "intent": "後処理用データを保存・読む",
+  "keywords": [
+    "後処理",
+    "出力",
+    "密度",
+    "cube",
+    "保存",
+    "output",
+    "archive",
+    "磁化",
+    "スピン流",
+    "magnetization",
+    "spin current",
+    "SOC",
+    "時間発展",
+    "research record",
+    "研究結果記録",
+    "GS結果集約",
+    "SCF residual report",
+    "batch results",
+    "バッチ結果",
+    "結果一覧"
+  ],
+  "api": [
+    "salmonpy.analysis.read_table",
+    "salmonpy.outputs.OutputArchive.open",
+    "salmonpy.tddft.TDDFTState.finish",
+    "salmonpy.outputs.SpinDynamics",
+    "salmonpy.outputs.read_spin_dynamics",
+    "salmonpy.outputs.save_research_record",
+    "salmonpy.outputs.read_research_record",
+    "salmonpy.dft.GroundStateResult.research_record_data",
+    "salmonpy.outputs.OutputArchive.research_record_data",
+    "salmonpy.fdtd.FDTDResult.research_record_data",
+    "salmonpy.bands.BandRun.research_record_data",
+    "salmonpy.preparation.read_structure_batch_results"
+  ],
+  "inputs": "new output directory; optional solver analysis flags",
+  "outputs": "Indexed postprocessing arrays and files; native magnetization mag_x/y/z with component-sign convention preserved and Pauli-matrix spin-current time series, axes/units retained. Current and spin sampling times stay separate. No restart or solver launch.",
+  "guide": "OUTPUTS.md",
+  "examples": [
+    "from salmonpy.crystal import respond\nfrom salmonpy.outputs import OutputArchive\n\nresult = respond(initial, drive, output_directory='run-001')\narchive = OutputArchive.open('run-001')\ntime = archive.array('time')\nA = archive.array('A')             # SALMON Ac=A/c、原子単位\nj = archive.array('current')       # 電荷電流密度 j（SALMONの物質電流は -j）\n",
+    "energy = archive.table('native/Si_rt_energy.data')\ndensity = archive.cube('native/Si_dns_000008.cube')\nrho = density.values              # (nx, ny, nz)\norigin, axes = density.origin, density.axes\n# 座標 = origin + [ix, iy, iz] @ axes\nprint(density.unit_note)          # 本体の単位コメントを保持。自動変換しない\n\nbands = archive.decomposed_current('native/Si_current_decomposed.data')\nt_band = bands.step * archive.metadata['dt']\nJ_total = bands.current.sum(axis=1)\n# indices の列は k点・バンド・スピン。占有数・k点重みは本体ですでに乗算済み。\n",
+    "from salmonpy.outputs import save_arrays\nsave_arrays('ld-run', {'time':response.time, 'E':E,\n                     'P':response.polarization, 'J':response.current},\n            metadata={'units':{'time':'a.u.','E':'a.u.','P':'a.u.','J':'a.u.'},\n                      'description':'LD response; model parameters recorded separately'})\n",
+    "from salmonpy.outputs import read_spin_dynamics\ns = read_spin_dynamics('material_rt_spin.data')\n# s.spin_current axes: sample, spin polarization xyz, flow direction xyz\nmagnetization = s.magnetization\nspin_current_zx = s.spin_current[:, 2, 0]\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/outputs_roundtrip.py",
+      "module": "salmonpy.examples.outputs_roundtrip"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "後処理用データを保存・読む",
+    "en": "Save and read postprocessing results"
+  },
+  "guides": {
+    "ja": "OUTPUTS.md",
+    "en": "OUTPUTS.en.md"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "OUTPUTS.md",
+      "en": "OUTPUTS.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: outputs_roundtrip. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "A saved GroundStateResult can supply research_record_data(report_directory=NEW_DIRECTORY) without SCF or copying restart arrays; diagnostics must be outside the saved GS.",
+      "SCF-converged does not establish grid or k-point convergence. Missing measurements stay unknown. TB-mBJ total energy is an unvalidated diagnostic, and this collector does not certify forces.",
+      "Batch runners may return saved GS objects or custom result objects implementing research_record_data(*, report_directory=None). Requested and recorded conditions are retained separately.",
+      "OutputArchive exports recorded metadata and array/file indexes without copying arrays or changing current signs/units/times. Saved diagnostics are retained but convergence remains not-assessed; archive completion does not certify the requested physical duration or scientific validity. No new plots are created by this archive collector.",
+      "FDTDResult exports recorded input hashes and saved observation/plane-file references without recalculating R/T or energy balance. BandRun exports the verified saved array archive and run/input/log references, keeping Hartree energies without Fermi/reference shifts. Both leave unassessed convergence and unknown costs explicit; no new plots or restart copies.",
+      "Saved batch reading requires no ASE, solver or original inputs and starts no jobs/retries/MPI. verify=False lists metadata while always checking record hashes and item/material/outcome bindings; verify=True also checks evidence. Input bundle verification remains separate. Counts are execution outcomes, not scientific passes.",
+      "read_table([before, after]) joins explicitly ordered absolute-Time output files. Columns and units must match; exact duplicate rows are removed and conflicting overlaps rejected. Missing intervals are retained, not interpolated. Inspect sampling intervals before spectrum, which requires uniform time. No time shift, unit conversion or solver restart is performed.",
+      "SOC observations: spin_current axes are (sample, spin polarization xyz, flow xyz); spin_curr_z_x is [:,2,0]. pauli_current includes identity channel 0, compared with matter Jm, not charge j. Magnetization retains header unit none and the documented integrated density-matrix signs, not mu_B. No hbar/2 or unit conversion is automatic. Occupations/k weights are already applied. Time is electronic n*dt in header units; the restart initial row can have n>0. Match current/spin physical times explicitly, not row numbers or optical half-step ticks."
+    ]
+  },
+  "contracts": [
+    "salmonpy.outputs/1",
+    "salmonpy.research-record/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.outputs/1": [
+      {
+        "api": "salmonpy.outputs.OutputArchive.open",
+        "checks": [
+          "salmonpy/outputs.py:OutputArchive.open"
+        ],
+        "scope": "archive structure and finite arrays; changed bytes checked with default verify=True"
+      }
+    ],
+    "salmonpy.research-record/1": [
+      {
+        "api": "salmonpy.outputs.save_research_record",
+        "checks": [
+          "salmonpy/outputs.py:save_research_record",
+          "salmonpy/outputs.py:_research_metadata"
+        ],
+        "scope": "finite structured record metadata; not scientific certification"
+      },
+      {
+        "api": "salmonpy.outputs.read_research_record",
+        "checks": [
+          "salmonpy/outputs.py:read_research_record",
+          "salmonpy/outputs.py:_research_metadata"
+        ],
+        "scope": "record structure; artifact bytes checked with verify=True, no unit or convergence certification"
+      }
+    ]
+  },
+  "order": 90
+}

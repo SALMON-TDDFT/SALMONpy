@@ -1,0 +1,147 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "band_edge_fit",
+  "parameters": {
+    "material": "tio2-siefke-2016",
+    "band_ev": [
+      1.5,
+      6.0
+    ],
+    "transparent_max_ev": 3.0,
+    "workers": 1,
+    "cases": [
+      {
+        "id": "tl-relative",
+        "initial": {
+          "model": "tl",
+          "epsilon_infinity": 1.0467794287715442,
+          "gap": 3.280136604110603,
+          "oscillators": [
+            {
+              "amplitude": 193.54786535850286,
+              "resonance": 4.176520521184659,
+              "damping": 1.4343259955629128
+            },
+            {
+              "amplitude": 74.79252147621233,
+              "resonance": 7.955272840956602,
+              "damping": 9.999999999999998
+            }
+          ],
+          "units": "ev",
+          "quadrature_order": 32
+        },
+        "fit": {
+          "imaginary_weighting": "relative",
+          "imaginary_floor": 0.05,
+          "minimum_epsilon_infinity": 1.0,
+          "starts": 3,
+          "seed": 11,
+          "max_evaluations": 600
+        }
+      },
+      {
+        "id": "tl-log",
+        "initial": {
+          "model": "tl",
+          "epsilon_infinity": 1.0467794287715442,
+          "gap": 3.280136604110603,
+          "oscillators": [
+            {
+              "amplitude": 193.54786535850286,
+              "resonance": 4.176520521184659,
+              "damping": 1.4343259955629128
+            },
+            {
+              "amplitude": 74.79252147621233,
+              "resonance": 7.955272840956602,
+              "damping": 9.999999999999998
+            }
+          ],
+          "units": "ev",
+          "quadrature_order": 32
+        },
+        "fit": {
+          "imaginary_weighting": "log",
+          "imaginary_floor": 1e-08,
+          "minimum_epsilon_infinity": 1.0,
+          "starts": 3,
+          "seed": 11,
+          "max_evaluations": 600
+        }
+      },
+      {
+        "id": "cl-relative",
+        "initial": {
+          "model": "cl",
+          "epsilon_infinity": 1.0467794287715442,
+          "gap": 3.280136604110603,
+          "oscillators": [
+            {
+              "amplitude": 193.54786535850286,
+              "resonance": 4.176520521184659,
+              "damping": 1.4343259955629128
+            },
+            {
+              "amplitude": 74.79252147621233,
+              "resonance": 7.955272840956602,
+              "damping": 9.999999999999998
+            }
+          ],
+          "units": "ev",
+          "quadrature_order": 32,
+          "edge_width": 4.0,
+          "urbach_energy": 0.08
+        },
+        "fit": {
+          "imaginary_weighting": "relative",
+          "imaginary_floor": 0.05,
+          "minimum_epsilon_infinity": 1.0,
+          "starts": 3,
+          "seed": 11,
+          "max_evaluations": 600
+        }
+      },
+      {
+        "id": "cl-log",
+        "initial": {
+          "model": "cl",
+          "epsilon_infinity": 1.0467794287715442,
+          "gap": 3.280136604110603,
+          "oscillators": [
+            {
+              "amplitude": 193.54786535850286,
+              "resonance": 4.176520521184659,
+              "damping": 1.4343259955629128
+            },
+            {
+              "amplitude": 74.79252147621233,
+              "resonance": 7.955272840956602,
+              "damping": 9.999999999999998
+            }
+          ],
+          "units": "ev",
+          "quadrature_order": 32,
+          "edge_width": 4.0,
+          "urbach_energy": 0.08
+        },
+        "fit": {
+          "imaginary_weighting": "log",
+          "imaginary_floor": 1e-08,
+          "minimum_epsilon_infinity": 1.0,
+          "starts": 3,
+          "seed": 11,
+          "max_evaluations": 600
+        }
+      }
+    ],
+    "check_quadrature_order": 64,
+    "plots": true,
+    "plot_log_threshold": 1e-08,
+    "initial_provenance": {
+      "record": "evidence-b80c1fd3fb5d4a4a68c1",
+      "sha256": "0eb8bee108e0afe1682a709c2b01a90799c1bd6afb71344214527723514c2193",
+      "scope": "recorded TL2 fit is a starting guess, not a physical acceptance certificate"
+    }
+  }
+}

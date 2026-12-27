@@ -1,0 +1,73 @@
+{
+  "id": "nickel_soc_smoke",
+  "intent": "Niの短時間SOC検査（CI用・セミコア付きUPF）",
+  "intent_i18n": {
+    "ja": "Niの短時間SOC検査（CI用・セミコア付きUPF）",
+    "en": "Short Ni SOC test with semicore NC-UPF"
+  },
+  "keywords": [
+    "Ni",
+    "nickel",
+    "ニッケル",
+    "SOC",
+    "semicore",
+    "セミコア",
+    "CI",
+    "SCF restart",
+    "SOC checkpoint",
+    "再開",
+    "300 K",
+    "checked",
+    "performance",
+    "深部数値異常",
+    "監査付き",
+    "性能モード",
+    "alignment-study",
+    "1000回 SCF",
+    "long SCF",
+    "補助磁場 比較",
+    "history.csv",
+    "scf-alignment.png",
+    "orbital SOC",
+    "mixed SOC MPI",
+    "SOC spatial unsupported",
+    "数値オーバーフロー",
+    "safe rejection",
+    "SOC spatial CPU",
+    "Pauli0 Jm",
+    "spin current O2 correction",
+    "空間SOCスピン流"
+  ],
+  "api": [],
+  "inputs": "An existing audited Libxc-enabled build.json, pinned Ni NC-UPF with 3s/3p semicore, NEW output directory. Explicit --allow-download is required if no local potential is supplied.",
+  "outputs": "Short Ni SOC work-array smoke and explicit manual SCF/TDDFT memory and disk restart tests. Ni18 electrons/36 states,300 K,SALMON original2x2x2. Independent currents and direct restart match exactly at1/2 internal MPI ranks. Fresh-process RT resume reloads saved GS with zero SCF iterations, restores RT step4, executes only steps5–8; currents and measured electron numbers match continuous control exactly. Same binary/layout; unconverged-GS software probe, not physical convergence. Disk tests retain GS/electronic data and require storage authorization. Checked mode restores accepted SOC state after real overflow or stage20–24 faults before any current/energy/spin output. Performance omits per-step diagnostic checks/backups, matches checked normal results, and supports explicitly requested protected operations. Verified Ni Libxc-PBE CPU k-point MPI1/2; no process/MPI-crash recovery. Fault hooks exist only in separate test builds. Physical convergence is not implied.",
+  "guide": "NICKEL_SOC.md",
+  "guides": {
+    "ja": "NICKEL_SOC.md",
+    "en": "NICKEL_SOC.en.md"
+  },
+  "examples": [],
+  "external_input_source": "packaged-examples",
+  "environment": {
+    "import_requires": [],
+    "execution_requires": [
+      "GNU-compatible audited Libxc build and compiler for explicit test linkage; allocated compute resources"
+    ],
+    "validation": "Local Apple Silicon1/2-thread smoke test passed; manual CI configured but not remotely executed."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "NICKEL_SOC.md",
+      "en": "NICKEL_SOC.en.md"
+    },
+    "notes": [
+      "CPU spatial SOC requires orthogonal cells and sp_tddft_soc_spatial_protocol()=1 from the rebuilt library. GPU/undeclared binaries are rejected before initialization. Ni tests orbital2, k×orbital4, and x/y spatial2 layouts. Checked recovery from actual overflow and explicit performance rollback are distinct guarantees; no physical convergence claim.",
+      "Pauli0 matches native matter current Jm at matching times/units; Python charge current is j=-Jm. Keep magnetization/spin-current time axes and units explicit. For research results, check grid, k-point, timestep and duration convergence for the observable of interest.",
+      "Before starting SOC TDDFT from a retained GS, remove any SCF auxiliary spin field with state.set_scf_spin_field([0., 0., 0.]), continue SCF at zero field, and review convergence, residuals and magnetization changes. gs.tddft_model rejects a nonzero auxiliary field; zeroing the field alone is not convergence.",
+      "SOC observations: spin_current axes are (sample, spin polarization xyz, flow xyz); spin_curr_z_x is [:,2,0]. pauli_current includes identity channel 0, compared with matter Jm, not charge j. Magnetization retains header unit none and the documented integrated density-matrix signs, not mu_B. No hbar/2 or unit conversion is automatic. Occupations/k weights are already applied. Time is electronic n*dt in header units; the restart initial row can have n>0. Match current/spin physical times explicitly, not row numbers or optical half-step ticks."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 670
+}

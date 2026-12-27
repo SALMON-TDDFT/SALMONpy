@@ -1,0 +1,120 @@
+! Isolated diagnostic state test. The fixture generator inserts the actual
+! lookup and observer procedures. No MPI, checkpoint IO or solver is linked.
+module salmonpy_tddft_context
+ use iso_c_binding
+ implicit none
+ integer::observations=0
+contains
+ subroutine rt_observe_dense_ace(ctx,staged,steps,factors,history,scalars,counts,stats,rc)
+  integer,intent(in)::ctx
+  logical,intent(in)::staged
+  integer(c_int32_t),intent(out)::steps(2),counts(6,8)
+  integer(c_int64_t),intent(out)::factors(2,512,2,8),history(2,512,2,3,8),scalars(2),stats(8,8)
+  integer,intent(out)::rc
+  observations=observations+1
+  steps=[ctx,merge(2,4,staged)]
+  factors=0;history=0;scalars=0;counts=0;stats=0
+  rc=merge(0,1,ctx>0)
+ end subroutine
+end module
+
+module fixture
+ use iso_c_binding
+ implicit none
+ type handle_slot
+  integer,pointer::context=>null()
+  integer(c_int64_t)::generation=1,ace_trial=0
+  integer::ace_phase=0
+  logical::broken=.false.
+ end type
+ type(handle_slot),allocatable::handles(:)
+ integer(c_int64_t),parameter::handle_stride=2147483648_c_int64_t
+ logical::handle_mode=.true.
+ integer::handle_group=1
+contains
+ logical function attached_main_thread()
+  attached_main_thread=.true.
+ end function
+ subroutine comm_get_globalinfo(group,rank,count)
+  integer,intent(out)::group,rank,count
+  group=1;rank=0;count=1
+ end subroutine
+ subroutine agree(status)
+  integer::status
+  error stop 'unexpected collective'
+ end subroutine
+ subroutine comm_bcast(reference,group)
+  integer::reference(2),group
+  error stop 'unexpected broadcast'
+ end subroutine
+! INSERT_LOOKUP_AND_OBSERVER
+end module
+
+program test_ace_handle_observe
+ use fixture
+ use salmonpy_tddft_context,only:observations
+ implicit none
+ integer(c_int64_t),parameter::a=handle_stride+1,b=handle_stride+2,next=2*handle_stride+1
+ integer(c_int64_t),parameter::t=7,u=8
+ integer(c_int32_t)::steps(2),counts(6,8)
+ integer(c_int64_t)::factors(2,512,2,8),history(2,512,2,3,8),scalars(2),stats(8,8)
+ integer,target::one=1,two=2
+ allocate(handles(2))
+ handles(1)%context=>one;handles(2)%context=>two
+ if(sp_ace_trial_begin(a,t)/=0)error stop 1
+ if(sp_ace_trial_begin(a,u)==0)error stop 2
+ if(read_phase(a,t,2)==0)error stop 3
+ call ace_observe_transition(1,2,0)
+ if(read_phase(b,t,2)==0)error stop 4
+ if(read_phase(a,u,2)==0)error stop 5
+ if(read_phase(a,t,4)==0)error stop 6
+ if(observations/=0)error stop 7
+ if(read_phase(a,t,2)/=0)error stop 8
+ if(any(steps/=[1,2]))error stop 9
+ if(read_phase(a,t,2)==0)error stop 10
+ if(read_phase(a,t,4)==0)error stop 11
+ call ace_observe_transition(1,3,0)
+ if(read_phase(a,u,4)==0)error stop 12
+ if(read_phase(a,t,4)/=0)error stop 13
+ if(any(steps/=[1,4]))error stop 14
+ if(read_phase(a,t,4)==0)error stop 15
+ if(sp_ace_trial_begin(a,t)==0)error stop 16
+ if(sp_ace_trial_begin(a,u)/=0)error stop 17
+ call ace_observe_transition(1,2,1)
+ if(read_phase(a,u,2)==0)error stop 18
+ if(sp_ace_trial_begin(b,t)/=0)error stop 19
+ call ace_observe_transition(2,2,0)
+ call ace_observe_transition(2,3,0)
+ if(read_phase(b,t,4)==0)error stop 20
+ handles(1)%generation=2;handles(1)%ace_trial=0
+ if(sp_ace_trial_begin(next,t)/=0)error stop 21
+ call ace_observe_transition(1,2,0)
+ if(read_phase(a,t,2)==0)error stop 22
+ if(sp_ace_trial_cancel(a,t)==0)error stop 23
+ if(sp_ace_trial_cancel(next,u)==0)error stop 24
+ if(sp_ace_trial_cancel(next,t)/=0)error stop 25
+ if(read_phase(next,t,2)==0)error stop 26
+ if(sp_ace_trial_begin(next,u)/=0)error stop 27
+ call ace_observe_transition(1,2,0)
+ call ace_observe_transition(1,4,0)
+ if(read_phase(next,u,2)==0)error stop 28
+ if(observations/=2)error stop 29
+ if(sp_ace_trial_begin(b,u)/=0)error stop 30
+ call ace_observe_transition(2,2,0)
+ if(read_phase(b,u,2)/=0)error stop 31
+ if(any(steps/=[2,2]))error stop 32
+ call ace_observe_transition(2,3,1)
+ if(read_phase(b,u,4)==0)error stop 33
+ handles(2)%broken=.true.
+ if(sp_ace_trial_begin(b,u+1)==0)error stop 34
+ nullify(handles(1)%context)
+ if(sp_ace_trial_begin(next,u+1)==0)error stop 35
+ if(observations/=3)error stop 36
+ print '(a)','ACE handle fixture PASS (36 checks, 3 mock reads)'
+contains
+ integer function read_phase(token,trial,phase)
+  integer(c_int64_t),intent(in)::token,trial
+  integer,intent(in)::phase
+  read_phase=sp_ace_trial_read(token,trial,phase,steps,factors,history,scalars,counts,stats)
+ end function
+end program

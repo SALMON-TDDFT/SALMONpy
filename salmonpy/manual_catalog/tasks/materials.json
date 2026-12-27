@@ -1,0 +1,55 @@
+{
+  "id": "materials",
+  "intent": "自作物質モデルを直列・MPIで使い、適合性を確認する",
+  "intent_i18n": {
+    "ja": "自作物質モデルを直列・MPIで使い、適合性を確認する",
+    "en": "Write one custom material model for serial and MPI, and check conformance"
+  },
+  "keywords": [
+    "custom material",
+    "user model",
+    "check_material",
+    "bind_material",
+    "自作",
+    "構成則",
+    "適合性"
+  ],
+  "api": [
+    "salmonpy.materials.bind_material",
+    "salmonpy.materials.check_material",
+    "salmonpy.materials.MaterialCheck"
+  ],
+  "inputs": "User model with explicit endpoint TimeSpec and caller-supplied representative A FieldSamples; stable algorithm/parameters/data identity",
+  "outputs": "MaterialCheck or an existing MaterialBinding for one-rank material groups; no automatic internal MPI parallelism",
+  "guide": "MATERIALS.md",
+  "guides": {
+    "ja": "MATERIALS.md",
+    "en": "MATERIALS.en.md"
+  },
+  "examples": [
+    "from salmonpy.examples.custom_material import ExampleMaterial, waveform\nfrom salmonpy.materials import check_material, bind_material\nmodel=ExampleMaterial()\nreport=check_material(model,waveform())\nbinding=bind_material(model,key='example',identity=model.identity)\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "scope": "serial A-driven endpoint states; optional mpi4py point distribution; not solver collective solver reentrancy"
+  },
+  "sample_files": [
+    {
+      "path": "examples/custom_material.py",
+      "module": "salmonpy.examples.custom_material"
+    }
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "MATERIALS.md",
+      "en": "MATERIALS.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 260
+}

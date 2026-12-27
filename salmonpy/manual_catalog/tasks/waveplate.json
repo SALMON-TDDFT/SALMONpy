@@ -1,0 +1,64 @@
+{
+  "id": "waveplate",
+  "intent": "Validate birefringent principal-axis FDTD waveplates using carrier Stokes and slab transfer",
+  "keywords": [
+    "waveplate",
+    "birefringence",
+    "Stokes",
+    "quarter wave",
+    "half wave",
+    "波長板",
+    "複屈折",
+    "偏光回転"
+  ],
+  "api": [
+    "salmonpy.fdtd.FDTD",
+    "salmonpy.fdtd.SalmonExecutable",
+    "salmonpy.analysis.waveplate_diagnostic"
+  ],
+  "inputs": "matching audited MPI build record; new output directory; synthetic diagonal lossless slab; --run explicitly required for sample execution",
+  "outputs": "RT E/H and polarization.json with carrier Stokes vs Fresnel slab; preview mode launches no solver",
+  "guide": "FDTD_MATERIALS.md",
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "examples": [
+    "from math import pi\nfrom salmonpy.examples.fdtd_waveplate import configuration\ncalculation, thickness = configuration(angle=pi/6)\ntext = calculation.input_text()\nassets = calculation.input_assets()\n# Preparation only; no solver launched."
+  ],
+  "external_input_source": "user-optical-data",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/fdtd_waveplate.py",
+      "module": "salmonpy.examples.fdtd_waveplate"
+    }
+  ],
+  "offdiagonal_scope": "reciprocal symmetric SPD background + PSD pole strengths in FDTD updates of E and H, all spatial geometries; tensor_rtol/tensor_maxiter; finite budget exhaustion warns; no nonzero Bloch phase; export input_assets too",
+  "guide_section": {
+    "ja": "対角テンソルFDTDと波長板",
+    "en": "Diagonal tensor FDTD and waveplates"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "synthetic validation, not real-material accuracy",
+      "full pulse/ringdown must lie inside time window",
+      "no off-diagonal FDTD approximation",
+      "sample preview never launches a calculation automatically",
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: fdtd_waveplate. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 590
+}

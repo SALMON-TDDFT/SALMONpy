@@ -1,0 +1,66 @@
+{
+  "id": "fdtd_materials",
+  "intent": "任意のLD・誘電体材料を組み合わせて多層構造を計算する",
+  "intent_i18n": {
+    "en": "Create custom LD/dielectric multilayers with material-ID-independent interfaces",
+    "ja": "独自材料の多層FDTD計算"
+  },
+  "keywords": [
+    "multilayer",
+    "material",
+    "interface",
+    "多層膜",
+    "材料",
+    "界面",
+    "LD"
+  ],
+  "api": [
+    "salmonpy.ld.LorentzDrude",
+    "salmonpy.fdtd.Dielectric",
+    "salmonpy.fdtd.FDTD",
+    "salmonpy.geometry.Shape"
+  ],
+  "inputs": "Validated isotropic material coefficients in atomic units, geometry, grid/dt convergence criteria, memory/CPU budget; runtime interface v2",
+  "outputs": "Per-observer E/H time series, material-ID cube and run provenance",
+  "guide": "FDTD_MATERIALS.md",
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "examples": [
+    "from salmonpy.ld import LorentzDrude\na = LorentzDrude(plasma_frequency=20., strength=[1.], resonance=[0.], damping=[2.])\nb = LorentzDrude(plasma_frequency=15., strength=[.7,.3], resonance=[25.,35.], damping=[2.,3.])"
+  ],
+  "sample_modules": [
+    "salmonpy.examples.fdtd_layers"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "offdiagonal_scope": "reciprocal symmetric SPD background + PSD pole strengths in FDTD updates of E and H, all spatial geometries; tensor_rtol/tensor_maxiter; finite budget exhaustion warns; no nonzero Bloch phase; export input_assets too",
+  "guide_section": {
+    "ja": "FDTDの独自材料と界面",
+    "en": "Custom FDTD materials and interfaces"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "E ownership uses lower-coordinate nonvacuum cell only when both adjacent cells are nonvacuum; retain legacy vacuum interfaces. H uses first nonvacuum cell in fixed spatial order. No dispersive coefficient averaging.",
+      "IDs only identify materials. Renumber both material tuple and geometry consistently; overlapping shapes remain order-dependent.",
+      "Different materials may have different pole counts; every run owns its own states. Coefficients and dt are fixed per run.",
+      "Requires runtime interface v2. Do not use old v1 runtime for touching materials. No automatic rebuild on import.",
+      "Supported batch E/H FDTD materials include isotropic/diagonal/reciprocal off-diagonal passive LD and constant dielectric tensors on matching runtimes. Optical data must be fitted into a supported model; arbitrary current callbacks and electronic TDDFT/SBE coupling use their separate interfaces (native_coupled), not the batch material tuple.",
+      "Synthetic example is finite, not a converged infinite-film reflection/transmission calculation."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 150
+}

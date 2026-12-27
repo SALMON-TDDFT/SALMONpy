@@ -1,0 +1,242 @@
+{
+  "id": "convergence",
+  "intent": "格子幅・dtの診断。電子数の減少率1e-5を基本に数値破綻と保存誤差を分ける",
+  "intent_i18n": {
+    "en": "Plan grid and timestep trials; distinguish numerical breakdown from electron-norm error",
+    "ja": "格子・時間刻み・電子数の保存を診断する"
+  },
+  "keywords": [
+    "convergence",
+    "grid",
+    "timestep",
+    "dt",
+    "norm",
+    "electron number",
+    "収束",
+    "格子幅",
+    "ノルム",
+    "電子数",
+    "1e-5",
+    "current convergence",
+    "RMS",
+    "5%",
+    "電流誤差",
+    "時間ステップ",
+    "収束アプリ",
+    "格子収束",
+    "時間刻み収束",
+    "grid scan",
+    "dt scan"
+  ],
+  "api": [
+    "salmonpy.convergence.plan_grid_scan",
+    "salmonpy.convergence.run_grid_scan",
+    "salmonpy.convergence.plan_dt_scan",
+    "salmonpy.convergence.run_dt_scan",
+    "salmonpy.tddft.TDDFTState.electron_number",
+    "salmonpy.convergence.run_current_grid_scan",
+    "salmonpy.pseudopotentials.cutoff_radius_candidates",
+    "salmonpy.convergence.plan_k_scan",
+    "salmonpy.convergence.run_current_k_scan",
+    "salmonpy.convergence.gs_response_evaluator",
+    "salmonpy.convergence.write_convergence_report"
+  ],
+  "guide": "CONVERGENCE.md",
+  "guides": {
+    "ja": "CONVERGENCE.md",
+    "en": "CONVERGENCE.en.md"
+  },
+  "examples": [
+    "from salmonpy.convergence import plan_dt_scan\nplan = plan_dt_scan(material_id=\"silicon\", impulse=[1e-4,0,0])",
+    "from salmonpy.convergence import plan_dt_scan\nplan = plan_dt_scan(material_id=\"silicon\", expected_electrons=32)\n# report = run_dt_scan(plan, lambda dt: initial.new_state(dt=dt))",
+    "# Preparation only; shell command:\n# python -m salmonpy.examples.convergence_plan NEW_PLAN.json --input YOUR_CONFIG.json",
+    "# Si calculation example; inspect help first:\n# python -m salmonpy.examples.tddft_convergence --help",
+    "from salmonpy.convergence import plan_grid_scan\n# Supply confirmed cell, species radii and PP hashes:\n# plan = plan_grid_scan(cell, radii=radii, material_id=\"sample\",\n#     refinement=\"count-increment\", multiples=(2,2,2),\n#     refine_axes=(True,True,True))"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "planning is offline; diagnostics require matching checksum-verified solver wheel; calculation implementation owns MPI and actual norm measurement"
+  },
+  "outputs": "Separate nonbreaking_dt_au, norm_acceptable_dt_au and optional current_converged_dt_au. Primary relative norm target1e-5; record loss and gain. Exceeding tolerance does not stop a trial. NaN/Inf numerical failures stop only that trial. Runtime and cleanup errors stay separate.",
+  "entrypoints": {
+    "preparation_only": {
+      "command": "python -m salmonpy.examples.convergence_plan NEW_PLAN.json --input YOUR_CONFIG.json",
+      "starts_calculation": false,
+      "limits": "Replace illustrative radius/hash. External grid_scan settings select count-increment, refine_axes, multiples and lower_spacing. Plan only; no GS/RT."
+    },
+    "grid_execution": {
+      "api": "salmonpy.convergence.run_current_grid_scan",
+      "requires": "Caller-supplied material-specific evaluate_grid using a matching reviewed saved GS and independent run_dt_scan states per grid; no universal material CLI. New GS calculations are a separate stage followed by residual plots and human review."
+    },
+    "timestep_execution": {
+      "api": "salmonpy.convergence.run_dt_scan",
+      "example": "python -m salmonpy.examples.tddft_convergence --input INPUT.json --run --build BUILD_JSON --output NEW_OUTPUT",
+      "starts_calculation": true,
+      "limits": "External JSON chooses dt/grid/k, material, PP/hash, even grids/meshes, SCF, MPI decomposition and comparisons. --write-input exports only; --prepare PLAN.json imports no MPI/calculation libraries. --run explicitly computes in-memory GS/RT. Template: short Si connection test, not physical convergence; confirmed radius records required for grid mode. Nk fixes initial_dt. No GS restart/density/wavefunction archives. JSON gs_source.mode selects compute or saved; saved entries map grid/kmesh to actual directories/input files, never automatic SCF fallback."
+    },
+    "assessment": "Show current-comparison and electron-number plots. Norm-only pass is not current convergence. Present Nk comparison plan and proceed when environment and execution authorization are available; plan_k_scan/run_current_k_scan require an explicit material-specific evaluator.",
+    "kpoint_execution": {
+      "planning": "salmonpy.convergence.plan_k_scan",
+      "execution": "salmonpy.convergence.run_current_k_scan",
+      "requires": "Explicit even mesh series/directions/fixed_settings. Caller evaluator reports actual kmesh/fixed_settings/scf_converged and run_dt_scan dt_report. Identical dt required; explicit user rtol. Execution only with compatible environment and permission. No implicit GS/RT backend."
+    },
+    "gs_tddft_evaluator": {
+      "api": "salmonpy.convergence.gs_response_evaluator",
+      "construction_starts_calculation": false,
+      "invocation_starts_calculation": true,
+      "requires": "Caller-owned compatible GS session, DFT configuration and same-material dt plan. For human-reviewed research, supply gs_source with a reviewed saved GS; RT trials then run without SCF or fallback. Without gs_source, the generic evaluator computes GS and immediately runs RT, so it cannot pause for human review. Nk uses levels=1/fixed dt. Existing backend restrictions apply.",
+      "ownership": "Default owns and closes computed GS/RT states/models; supplied gs_source owns GS lifetime. Borrowed GS is not closed. Caller session remains live.",
+      "fixed_settings_keys": [
+        "grid",
+        "kmesh",
+        "xc",
+        "pp_sha256",
+        "dt_au",
+        "duration_au",
+        "impulse_A_over_c"
+      ],
+      "gs_source": "Optional context-manager factory (trial, expected_model) -> GS. Borrow with nullcontext or explicitly load/close via session.load. Model/declaration+asset identity checked before RT; no implicit SCF fallback. Imported declarations require f90nml. Unknown/unconverged GS needs explicit reviewed provisional use. CLI selects compute/saved explicitly; no auto-discovery. For DFT output, session.load(actual_GS_directory, input_file=\"gs.inp\") uses the existing input; do not alter source or construct symlink-only bundles. Existing Si 16^3/k2^3 reload consistency is checked; no universal format/physical certification."
+    },
+    "figures": {
+      "api": "salmonpy.convergence.write_convergence_report",
+      "starts_calculation": false,
+      "requires": "Existing dt/current-grid/current-k report, new output directory; reporting rank only under MPI. Optional Matplotlib.",
+      "outputs": [
+        "report.json",
+        "trials.csv",
+        "summary.json",
+        "currents.png",
+        "current-errors.png",
+        "electron-number.png"
+      ],
+      "failure_policy": "Plotting failures warn and retain JSON/CSV. Unknown values stay null; failed/unresolved traces are excluded, never zeroed. No numerical acceptance is recomputed."
+    },
+    "application_preparation": {
+      "export": "python -m salmonpy.examples.tddft_convergence --write-input INPUT.json",
+      "prepare": "python -m salmonpy.examples.tddft_convergence --input INPUT.json --prepare PLAN.json",
+      "starts_calculation": false
+    },
+    "saved_gs_cli": {
+      "parameter": "parameters.gs_source",
+      "modes": [
+        "compute",
+        "saved"
+      ],
+      "entries": "saved: grid, kmesh, directory, input_file (e.g. gs.inp); relative paths resolve against input JSON. No auto-discovery.",
+      "preparation": "Records missing_trial_sources without GS reads; compatibility_checked=False.",
+      "execution": "No SCF fallback. No mapped trial rejects before MPI; partial mapping can proceed with missing trials recorded as runtime_failure, without comparisons bridging missing evidence. Actual source file/identity failures follow loader input errors.",
+      "validation": "Existing Si16^3/k2^3, 2 MPI: CLI currents/norms/decisions exactly match explicit Python loader; source hashes unchanged, evaluator_started_scf=False."
+    }
+  },
+  "material_workflow": {
+    "first": "Search pinned SALMON-inputs examples for same material, then justified similar material; inspect actual inputs and README. No applicable input: GS tests from scratch.",
+    "preparation": "Materials Project/local structure file or ASE construction; explicit compatible PseudoDojo/other norm-conserving PP acquisition in connected preparation environment, with permission, provenance and SHA256.",
+    "sampling": "Even Nr_i and Nk_i in scanned periodic directions, SALMON native shifted k generator. Single-k vacuum directions only by explicit user-approved exception; no silent Gamma insertion.",
+    "grid_sequence": "Start near min(confirmed species cutoff radius)/3; round Nr upward to even. Refine selected directions by exactly +2, report actual spacing. Resolve MPI multiple conflicts explicitly.",
+    "implementation_limit": "plan_grid_scan(refinement=\"count-increment\", multiples=(2,2,2), refine_axes=(True,True,True)) generates even +2 counts. Selected directions stop at lower_spacing; unselected counts stay fixed. External convergence_plan JSON grid_scan config selects the policy. spacing-ratio is separate. A material-specific GS/RT evaluator is still required.",
+    "large_system": "Where appropriate screen on a small crystal of the same material. Report target-system checks still needed; no bulk-to-supercell convergence certification.",
+    "k_sampling": "First show directions, even-mesh series, fixed grid/dt/duration/excitation, observable, stopping guide and resources. Proceed when compatible environment and execution authorization are available; otherwise prepare inputs/job instructions and report missing resources. Match GS per mesh, use independent response states, show current/spectrum comparison plots for user judgment. Use plan_k_scan and run_current_k_scan with a material-specific evaluator."
+  },
+  "related_sources": [
+    "salmon-inputs",
+    "salmon-knowledge"
+  ],
+  "resource_measurements": {
+    "times": "Per dt initialization/propagation/observations/comparison/cleanup; GS elapsed and total GS/scan/cleanup. Monotonic elapsed seconds.",
+    "memory": "Process lifetime high-water RSS in bytes, children excluded. Not current/incremental/trial-only/simultaneous aggregate. Null and reason if unavailable.",
+    "mpi": "One final reporting-rank gather in the calculation example; no per-timestep measurement collective.",
+    "context": "OS, library SHA, electrons/states, decomposition and thread environment. No automatic cross-environment extrapolation or hard budget stop."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "CONVERGENCE.md",
+      "en": "CONVERGENCE.en.md"
+    },
+    "notes": [
+      "Numerical checks and comparisons execute in Fortran; Python dispatches and records.",
+      "Norm must be measured by the Fortran/C calculation implementation with occupations/k weights/volume; configured nelec is not a measurement.",
+      "Explicit species radius definitions and PP hashes required. cutoff_radius_candidates inspects explicit UPF2 projector attributes only; user confirms the radius. No mesh-extent/core-charge radius substitution.",
+      "SCF nonconvergence retains residual evidence for review. With the GS-response evaluator, continue provisionally only after review and explicit allow_unconverged=True; do not silently enable it. Such grid evidence remains provisional.",
+      "Norm conservation is not a phase/current or k-point convergence certificate.",
+      "New explicitly built crystalline PZ/TB-mBJ/Libxc-PZ/PBE process and solver shared/registry TDDFT states expose measured electron_number; all internal MPI ranks query in the same order. Old runtimes do not gain this ABI from a wheel update.",
+      "Grid trials stop on a confirmed adjacent SCF-converged pair meeting declared tolerance;0.1 angstrom is a limit, not a mandatory endpoint. Set stop_when_converged=False for a full scan.",
+      "run_dt_scan drives crystalline A/c states. Isolated E-driven states expose measured electron_number but require their own E-driving/clock adapter; do not pass them this A/c scan unchanged. HSE norm-scan support is not declared by this task.",
+      "Primary grid criterion: compare currents at norm-qualified dt, relative RMS/L2 error<=0.05 with the finer grid as reference; align nested physical sample times. Energy agreement is supplementary only.",
+      "Each grid must have a completed norm-qualified dt trial; unresolved dt is excluded. SCF nonconvergence makes evidence provisional. Zero reference current requires an explicit absolute RMS tolerance for any acceptance.",
+      "Consult accessible SALMON-KNOWLEDGE evidence with pinned commit and recorded applicability. TS-014 limits transverse/off-diagonal interpretation on tested shifted-even fcc meshes; TS-009 motivates post-pulse field/current/work diagnostics. Do not change sampling or force A to zero automatically.",
+      "After every newly computed or changed GS, even if converged or part of an approved series, save the GS/output and residual history, show the residual plot and stop. The user decides on downstream use or further SCF. Wait for human review before starting the next calculation; series approval does not waive this pause. Do not automatically change mixing, enable allow_unconverged, repeat SCF or start TDDFT/bands. Reuse the saved result after the decision. This is research-agent guidance, not a solver-enforced approval lock.",
+      "The dt report separates nonbreaking_dt_au, norm_acceptable_dt_au and optional current_converged_dt_au. Current comparison and norm qualification are independent; a current match can coexist with failed norm conservation. Check both trial-level diagnostics, duration and errors before proposing adoption, then show comparison plots for human judgment. The 5% grid-current RMS screen is not the optional dt comparison metric or a universal spectrum tolerance. Electronic dt, field dt, observation duration and k sampling require separate comparisons.",
+      "Nk adoption is a research decision from whole current traces and spectra, especially beyond coarse screening. Scalar current errors, norm conservation and selected_kmesh are diagnostics, not automatic acceptance. Compare supported components, relevant time/frequency range, peaks/linewidths and weak features with consistent analysis settings. The human chooses sufficient Nk and further scope/cost; do not infer Nk from grid-spacing rules. Use stop_when_converged=False for an approved finite full-series comparison and never add unapproved meshes.",
+      "Use the grid → electronic timestep → k-sampling sequence. At the k stage, fix the chosen spatial grid and timestep, use the corresponding GS for each mesh, and keep excitation, propagation duration, analysis time window and spectral processing identical when overlaying the full current traces and spectra. RMS is auxiliary. The generic k scanner still defaults to first-match stopping and selected_kmesh is only a screening candidate; use stop_when_converged=False for approved finite research series. K reports now include linear/log saved-current spectrum overlays and complex arrays with common explicit window/time/frequency settings. They do not normalize individual peaks, subtract background or certify physical convergence; incompatible time grids remain explicit plotting gaps. Grid/dt criteria are unchanged."
+    ]
+  },
+  "contracts": [
+    "salmonpy.grid-scan/1",
+    "salmonpy.dt-scan/1",
+    "salmonpy.k-scan/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.grid-scan/1": [
+      {
+        "api": "salmonpy.convergence.plan_grid_scan",
+        "checks": [
+          "salmonpy/convergence.py:plan_grid_scan"
+        ],
+        "scope": "offline constructor validation and even +2 alignment; not physical radius certification"
+      },
+      {
+        "api": "salmonpy.convergence.run_grid_scan",
+        "checks": [
+          "salmonpy/convergence.py:run_grid_scan"
+        ],
+        "scope": "wrong plan schema rejected before evaluator/kernel; numerical scalar observable has caller-owned units/settings"
+      }
+    ],
+    "salmonpy.dt-scan/1": [
+      {
+        "api": "salmonpy.convergence.plan_dt_scan",
+        "checks": [
+          "salmonpy/convergence.py:plan_dt_scan"
+        ],
+        "scope": "offline finite dt/duration/impulse and level checks, equal planned durations"
+      },
+      {
+        "api": "salmonpy.convergence.run_dt_scan",
+        "checks": [
+          "salmonpy/convergence.py:run_dt_scan"
+        ],
+        "scope": "plan admission and numerical-trial diagnostics; fresh-state/actual norm measurement semantics belong to the caller factory"
+      }
+    ],
+    "salmonpy.k-scan/1": [
+      {
+        "api": "salmonpy.convergence.plan_k_scan",
+        "checks": [
+          "salmonpy/convergence.py:plan_k_scan"
+        ],
+        "scope": "explicit even monotone mesh planning with fixed-direction declarations; no k-point construction or calculation"
+      },
+      {
+        "api": "salmonpy.convergence.run_current_k_scan",
+        "checks": [
+          "salmonpy/convergence.py:_run_current_sampling_scan"
+        ],
+        "scope": "evaluator reported mesh/settings/material/dt/duration checked; not proof of user-backend internals or physical convergence"
+      }
+    ]
+  },
+  "sample_files": [
+    {
+      "path": "examples/convergence_plan.py",
+      "module": "salmonpy.examples.convergence_plan"
+    },
+    {
+      "path": "examples/tddft_convergence.py",
+      "module": "salmonpy.examples.tddft_convergence"
+    }
+  ],
+  "order": 540
+}

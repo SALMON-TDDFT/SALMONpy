@@ -1,0 +1,203 @@
+{
+  "id": "thermal_disorder",
+  "intent": "フォノンから構造スナップショットを作り、各構造のGS・光応答へ渡す",
+  "intent_i18n": {
+    "ja": "フォノンから構造スナップショットを作り、各構造のGS・光応答へ渡す",
+    "en": "Generate phonon-based structural snapshots for per-structure GS and optical response"
+  },
+  "keywords": [
+    "熱振動",
+    "thermal disorder",
+    "phonopy",
+    "SDM",
+    "QE",
+    "フォノン",
+    "零点振動",
+    "DFPT",
+    "q2r",
+    "QE execution",
+    "外部スナップショット",
+    "sampling external",
+    "snapshot SHA256"
+  ],
+  "api": [
+    "salmonpy.thermal_disorder.PhononModel.from_phonopy",
+    "salmonpy.thermal_disorder.harmonic_sample",
+    "salmonpy.thermal_disorder.import_displaced_structure",
+    "salmonpy.qe_phonons.UPFRef",
+    "salmonpy.qe_phonons.plan_qe_phonons",
+    "salmonpy.qe_phonons.verify_qe_phonon_plan",
+    "salmonpy.qe_phonons.run_qe_phonons",
+    "salmonpy.qe_phonons.read_qe_phonons",
+    "salmonpy.thermal_disorder.PhononModel.from_qe",
+    "salmonpy.thermal_disorder.special_displacement",
+    "salmonpy.disordered_response.prepare_disordered_response",
+    "salmonpy.disordered_response.verify_disordered_response",
+    "salmonpy.disordered_response.run_disordered_response",
+    "salmonpy.disordered_response.collect_disordered_response",
+    "salmonpy.disordered_response.thermal_dielectric",
+    "salmonpy.disordered_response.save_thermal_dielectric"
+  ],
+  "guide": "THERMAL_DISORDER.md",
+  "guides": {
+    "ja": "THERMAL_DISORDER.md",
+    "en": "THERMAL_DISORDER.en.md"
+  },
+  "inputs": "Phonopy model/seed for structure sampling, or explicit QE conditions/local pinned NC-UPF files; execution additionally requires a prepared plan, audited executable hashes, launcher, threads, timeout and a NEW output directory",
+  "outputs": "Independent harmonic or experimental B-pair SDM structures and diagnostics, QE outputs or checked phonopy models. Real-material, ZG.x and combined optical validation remain pending.",
+  "examples": [],
+  "contracts": [
+    "salmonpy.qe-phonon-plan/1",
+    "salmonpy.qe-phonon-check/1",
+    "salmonpy.thermal-response-conditions/1",
+    "salmonpy.thermal-response-collection/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.qe-phonon-plan/1": [
+      {
+        "api": "salmonpy.qe_phonons.plan_qe_phonons",
+        "scope": "QE input preparation numeric selections, q/supercell agreement and local UPF identity only; no convergence or execution certification.",
+        "checks": [
+          "salmonpy/qe_phonons.py:plan_qe_phonons",
+          "salmonpy/qe_phonons.py:_potential"
+        ]
+      },
+      {
+        "api": "salmonpy.qe_phonons.verify_qe_phonon_plan",
+        "scope": "Preparation-only format, pinned inventory bytes and optional manifest hash; no electronic calculation.",
+        "checks": [
+          "salmonpy/qe_phonons.py:verify_qe_phonon_plan"
+        ]
+      },
+      {
+        "api": "salmonpy.qe_phonons.run_qe_phonons",
+        "scope": "External stage failure handling, executable hash and nonnested MPI launch preflight, and non-Gamma rejection only; not a physical phonon validation.",
+        "checks": [
+          "salmonpy/_qe_execution.py:run_qe_phonons",
+          "salmonpy/_qe_execution.py:_step",
+          "salmonpy/_qe_execution.py:_check_gamma"
+        ]
+      }
+    ],
+    "salmonpy.qe-phonon-check/1": [
+      {
+        "api": "salmonpy.qe_phonons.read_qe_phonons",
+        "scope": "Retained QE file/structure consistency, full commensurate-q frequency comparison and NAC input checks within the registered evidence; synthetic validation only.",
+        "checks": [
+          "salmonpy/_qe_phonon_import.py:_check_header",
+          "salmonpy/_qe_phonon_import.py:read_qe_phonons",
+          "salmonpy/_qe_phonon_import.py:_compare"
+        ]
+      },
+      {
+        "api": "salmonpy.thermal_disorder.PhononModel.from_qe",
+        "scope": "Retained QE file/structure consistency, full commensurate-q frequency comparison and NAC input checks within the registered evidence; synthetic validation only.",
+        "checks": [
+          "salmonpy/_qe_phonon_import.py:_check_header",
+          "salmonpy/_qe_phonon_import.py:read_qe_phonons",
+          "salmonpy/_qe_phonon_import.py:_compare"
+        ]
+      }
+    ],
+    "salmonpy.thermal-response-conditions/1": [
+      {
+        "api": "salmonpy.disordered_response.prepare_disordered_response",
+        "scope": "Scalar NC-UPF/XC and displacement correspondence checks; input preparation only, not physical certification.",
+        "checks": [
+          "salmonpy/disordered_response.py:prepare_disordered_response"
+        ]
+      },
+      {
+        "api": "salmonpy.disordered_response.verify_disordered_response",
+        "scope": "Inventory and xyz impulse contract, no calculation or full SALMON input semantics.",
+        "checks": [
+          "salmonpy/disordered_response.py:verify_disordered_response"
+        ]
+      },
+      {
+        "api": "salmonpy.disordered_response.run_disordered_response",
+        "scope": "Explicit sequential scalar DFT/TDDFT wrapper, executable and exact saved-GS checks; mock-backend orchestration evidence only, not physical validation.",
+        "checks": [
+          "salmonpy/disordered_response.py:run_disordered_response"
+        ]
+      }
+    ],
+    "salmonpy.thermal-response-collection/1": [
+      {
+        "api": "salmonpy.disordered_response.collect_disordered_response",
+        "scope": "Read-only source validation and copied histories with explicit missing directions; source hash links do not authenticate provenance.",
+        "checks": [
+          "salmonpy/disordered_response.py:collect_disordered_response"
+        ]
+      },
+      {
+        "api": "salmonpy.disordered_response.thermal_dielectric",
+        "scope": "Complete direction/shape check and explicit total-field declaration before existing numerical conversion. Background is retained by default, optional subtraction is boolean; finite-time estimate only.",
+        "checks": [
+          "salmonpy/disordered_response.py:thermal_dielectric"
+        ]
+      },
+      {
+        "api": "salmonpy.disordered_response.save_thermal_dielectric",
+        "scope": "Rechecks source collection and embedded phonon conditions; saves valid-frequency tensors, full frequency mask and exact collection manifest/SHA256. Analysis archive only, not convergence or restart certification.",
+        "checks": [
+          "salmonpy/disordered_response.py:save_thermal_dielectric"
+        ]
+      }
+    ]
+  },
+  "advisory": {
+    "guides": {
+      "ja": "THERMAL_DISORDER.md",
+      "en": "THERMAL_DISORDER.en.md"
+    },
+    "notes": [
+      "If atomic snapshots already exist and only electronic calculations are requested, choose structure_batch and its DFT adapter without requiring QE result data, force constants or phonopy. This task is for generating displacements or reference-model diagnostics. Keep source/temperature evidence; do not equate one structure with a thermal ensemble.",
+      "Basic workflow: externally supplied phonons → harmonic/imported snapshots → independent per-structure GS → fixed-ion TDDFT. SALMON forces are not the phonon source. Experimental SDM/ZG.x equivalence is not a prerequisite. One snapshot is not a thermal ensemble average.",
+      "Experimental harmonic structures and explicit QE workflow through force-constant import, ASR/NAC and commensurate-q comparisons. Gamma is TO; real Si QE all-q and short GS/xyz connection checks are recorded; polar-material NAC, full SDM reference equivalence and converged optical spectra remain separate. The CLI still prepares only. A caller-supplied reference table is identified separately from ASE-parsed PH output. Numerical agreement is not convergence certification.",
+      "For the 16-atom Si test use harmonic_sample. For experimental SDM use a supercell whose q mesh has non-self-inverse pairs (the recorded Si check used 4³) and inspect omitted_self_inverse_trace_fraction and tensor error. A 2³ mesh has no B pairs. The regularized Eq54 local search is not the exact ZG.x algorithm or a physical accuracy guarantee.",
+      "The thermal_response example writes external JSON and prepares a structure batch with one GS per structure and independent xyz impulses. It never runs SCF/TDDFT. Explicit run_disordered_response executes sequential scalar GS/xyz calculations only when called; real16-atom Si GS/128-step xyz and saved-analysis connections are recorded; converged physical spectra and production cost calibration remain separate.",
+      "Split thermal jobs with stage=gs, then stage=response with matched existing_gs and selected response_axes. Use distinct new outputs; missing directions are uncomputed, not zero. No scheduler submission or concurrent execution is implicit.",
+      "Collect separate direction jobs using thermal_response_collect without SCF/TDDFT. thermal_dielectric requires three independent directions, field_kind=total and background current retained by default; subtraction only on explicit user choice. Window none preserves the impulse; Hann suppresses its first sample. Plot valid real/imaginary parts and assess amplitude/dt/duration/k/grid convergence; do not infer uncomputed components or automatic thermal averaging.",
+      "save_thermal_dielectric retains background current by default and saves analysis settings plus source collection text/SHA256. QE-derived pristine/displaced conditions retain original plan/run text and hashes. Source hashes indicate correspondence, not authorship; recorded Si pipeline checks do not certify converged physical optics or full ZG.x equivalence.",
+      "For facility jobs export qe_phonon_run JSON and the SLURM data templates described in THERMAL_DISORDER. Export does not execute/submit. One serial Python driver invokes QE through the explicit site launcher. Thermal GS/direction jobs currently use one MPI rank per job; split directions with stage=response, explicit saved GS, and separate new outputs. Match site allocation, timeout and threads manually. Templates are shell/mock-tested, not site-validated.",
+      "Before submission: thermal_response_run CONFIG --check or --prepare-job NEW_JOB checks input inventory/structure and compiled Libxc against requested XC without launching a solver. An incompatible Libxc executable produces no job files. Review site resources/environment and GS correspondence separately. Raw SLURM templates are layout examples, not inspected jobs.",
+      "Use sampling.method=\"external\" in the thermal_response preparation JSON for an ASE-readable snapshot, parameters.path/sha256/source. The source record identifies program/version/inputs_sha256. Relative paths use the JSON location; this starts no GS/TDDFT. Source metadata does not certify the temperature or distribution.",
+      "For a prepared snapshot batch, thermal_response_run --check inspects inputs and compiled XC only; --prepare-job checks and writes one configuration snapshot, binds execution.json by SHA256 in check.json, and submits nothing. Edit the generated job for the site; inspect changed settings again before submission. These operations do not certify saved-GS or physical convergence.",
+      "Recorded Si comparisons isolate an acoustic-sum-rule dependency: ZG crystal agrees with phonopy/Fortran thermal diagonal moments within printed precision, while simple differs. This is not a general ASR equivalence certificate or equality of SDM phases, signs, objectives or individual snapshots. Keep preprocessing differences distinct from sign-search quality.",
+      "Within the human-reviewed research workflows, even an approved series stops after each new GS: save and show residual plots, wait for the human, then start the next not-yet-started calculation. Split generic batch/combined runners if they cannot pause; do not cancel already-running independent work without permission. This does not restrict the generic API."
+    ]
+  },
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "Matching calculation library for harmonic structures; phonons extras for QE I/O and explicitly selected external pw.x/ph.x/q2r.x binaries for QE execution. CLI preparation starts no calculation."
+  },
+  "external_input_source": "user-phonon-data",
+  "sample_files": [
+    {
+      "path": "examples/thermal_response.py",
+      "module": "salmonpy.examples.thermal_response"
+    },
+    {
+      "path": "examples/thermal_response_run.py",
+      "module": "salmonpy.examples.thermal_response_run"
+    },
+    {
+      "path": "examples/thermal_response_collect.py",
+      "module": "salmonpy.examples.thermal_response_collect"
+    },
+    {
+      "path": "examples/qe_phonon_run.py",
+      "module": "salmonpy.examples.qe_phonon_run"
+    },
+    {
+      "path": "examples/jobs/qe_phonons.slurm"
+    },
+    {
+      "path": "examples/jobs/thermal_response.slurm"
+    }
+  ],
+  "order": 860
+}

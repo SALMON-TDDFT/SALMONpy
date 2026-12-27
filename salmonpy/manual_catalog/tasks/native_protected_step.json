@@ -1,0 +1,66 @@
+{
+  "id": "native_protected_step",
+  "intent": "計算処理の場・LD・SBE・TDDFT・HSEをまとめて保護し、数値異常後に通常出力も戻して再試行する",
+  "intent_i18n": {
+    "ja": "計算処理混在ステップの数値状態と通常出力を保護する",
+    "en": "Protect solver mixed-step numerical state and ordinary output for explicit retry"
+  },
+  "keywords": [
+    "native protected step",
+    "whole mixed step",
+    "native_step_targets",
+    "protect-steps",
+    "hse-bundle",
+    "output rollback",
+    "native巻戻し",
+    "出力保護",
+    "混在ステップ",
+    "再試行",
+    "TDDFT HSE together",
+    "multiple points",
+    "many materials",
+    "複数物質点"
+  ],
+  "api": [
+    "salmonpy.native_steps.native_step_targets",
+    "salmonpy.coupled.CoupledStepper.step_protected",
+    "salmonpy.stepping.StepRecoveryError"
+  ],
+  "guide": "NATIVE_STEPPING.md",
+  "guides": {
+    "ja": "NATIVE_STEPPING.md",
+    "en": "NATIVE_STEPPING.en.md"
+  },
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution_requires": "Matching explicitly built CPU MPI managed by the calling program standard/HSE libraries with whole-step protocol1; live caller-owned MPI, verified local GS/PP inputs; no implicit build/download/init"
+  },
+  "external_input_source": "salmon-inputs",
+  "inputs": "Initialized coupled run; current solver whole-step ABI; private append-only root .data output; optional explicit complete custom StepTargets",
+  "outputs": "Accepted frame or collective StepRecoveryError with preservation/cleanup status; handled failures restore numerical state and ordinary output without elapsed propagation replay",
+  "examples": [
+    "from salmonpy.native_steps import native_step_targets\ntargets = native_step_targets(coupled)\nframe = coupled.step_protected(targets)",
+    "from importlib.resources import files\nlayout_json = files('salmonpy').joinpath('examples/mixed_multipoint_layers.json')\n# See the paired guide: this layout requires 64^3 and 16 MPI ranks, not defaults."
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "NATIVE_STEPPING.md",
+      "en": "NATIVE_STEPPING.en.md"
+    },
+    "notes": [
+      "CPU and main thread; legacy solver routes retain one lifetime/process. Explicit full-k shared HSE model states have separate leases and output-scoped journals. Versioned whole-step capability is separate from individual recovery/checkpoint protocols. No automatic old-library fallback or conventional HSE engine.",
+      "Known exact owner types only; user models require complete custom_targets. Rebuild targets after checkpoint replaces live state objects. Pending saved solver states and step backups are mutually exclusive.",
+      "Ordinary RT current/energy and plain field observations only, private regular single-link root .data streams. Capture flushes accepted buffered records. Aux/spatial/frequency/restart output and other output roots reject before update; settings are not silently disabled.",
+      "Tentative appends can be externally visible. No concurrent reader/writer, durable crash-atomic publication, MPI/process/initialization/STOP/allocation/I/O-failure guarantee. Unknown solver initialization failures remain failed.",
+      "Memory overhead of whole-step and per-component backups is not calibrated; report unknowns/observed peaks and warn only. Retry only a preserved state with empty cleanup_errors after fixing the cause; do not advance the clock or replay accepted history.",
+      "Separate --hse-bundle hashes participate in HSE material/initial identity and restart compatibility. The supplied 40^3 seven-rank layout is a synthetic connection regression; field dimension follows geometry and TDDFT cost depends on point count and per-point settings.",
+      "Local resource evidence: 96^3 Maxwell, local LD/SBE/Libxc-PBE2/HSE PT-CN2, 64 accepted steps, field2/4 and total7/9 ranks, two repetitions each. Protected/plain mean loop ratios 1.198/1.082; maximum sums of protected rank peak RSS 2.692/4.417 GiB. Not simultaneous RSS, a universal memory bound, physical convergence or a recommended allocation. Electronic precision unchanged. Preserve unknown memory estimates; budget excess only warns.",
+      "Packaged mixed_multipoint_layers.json: 64^3 Maxwell, field grid2x2x1, SBE4 points x1 rank, TDDFT2 points x2 ranks, HSE2 points x2 ranks =16 ranks; Drude/Lorentz1152 cells each stay field-local. Same material definition, independent evolving states and distinct persistent point IDs. Direct save31/resume64 runs only33 new solver steps. Keep same inputs/binaries/topology; fresh output folder. Full response history is retained, historical ordinary RT streams are not merged. Connection fixture, not physical convergence or 4GiB beginner guarantee."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 460
+}

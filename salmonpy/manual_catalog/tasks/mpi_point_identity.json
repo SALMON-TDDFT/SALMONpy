@@ -1,0 +1,68 @@
+{
+  "id": "mpi_point_identity",
+  "intent": "MPIの物質群へ利用者IDを継承し結果対応表を保存する",
+  "intent_i18n": {
+    "ja": "MPIの点・run・物質IDの照合と出力",
+    "en": "Agree and preserve user point/material/run identities in MPI responses"
+  },
+  "keywords": [
+    "MPI ID",
+    "point_map",
+    "point_record",
+    "point_records",
+    "run_id",
+    "MPI出力"
+  ],
+  "api": [
+    "salmonpy.material_response.ResponseSession",
+    "salmonpy.material_response.SolverContext",
+    "salmonpy.coupled.CoupledStepper",
+    "salmonpy.point_runs.open_point_arrays"
+  ],
+  "inputs": "Identical point-run/1 record and explicit integer transport-to-user point map on all ranks",
+  "outputs": "Immutable callback metadata and collectively saved outputs/1 arrays with ownership mapping",
+  "guide": "MPI_IDENTITY.md",
+  "guides": {
+    "ja": "MPI_IDENTITY.md",
+    "en": "MPI_IDENTITY.en.md"
+  },
+  "sample_files": [
+    "examples/mpi_point_identity.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "MPI/mpi4py required for execution; no solver solver needed for synthetic sample",
+    "scope": "Explicit identity consistency only; unchanged numerical schedule and calculation implementation restrictions, no implicit MPI init or restart restoration"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "MPI_IDENTITY.md",
+      "en": "MPI_IDENTITY.en.md"
+    },
+    "notes": [
+      "save_arrays is collective on the session context: only the field leader supplies directory/arrays/point_axes/metadata and receives an OutputArchive; peers call without arguments. Save time explicitly and mark the point axis (for (time,points,3), point_axes={\"current\":1}). Data rows follow plan.point_ids and the explicit user-ID map, not lexical sorting of user IDs.",
+      "open_point_arrays checks hashes and declared axes/IDs/ownership, not the physical meaning of caller-supplied units, clock, current sign or field kind. Result arrays do not restore numerical state. PointState replay checkpoints and coupled direct restart use separate documented entries.",
+      "After a handled output error, retry save_arrays collectively to a fresh destination with the same point order, explicit point_axes and per-array units/time metadata. This resaves observations without evolving the numerical states; it is not a coupled checkpoint or restart guarantee. Only the field leader supplies payload arguments, while all context ranks participate."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.coupled.CoupledStepper",
+        "checks": [
+          "salmonpy/timing.py:check_loop",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "per-point field/matter declarations during setup"
+      }
+    ]
+  },
+  "order": 360
+}

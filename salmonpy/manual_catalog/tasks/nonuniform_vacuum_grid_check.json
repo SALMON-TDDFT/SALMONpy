@@ -1,0 +1,70 @@
+{
+  "guide": "FDTD_MATERIALS.en.md",
+  "guides": {
+    "ja": "FDTD_MATERIALS.md",
+    "en": "FDTD_MATERIALS.en.md"
+  },
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution_requires": "matching bundled Fortran E/H calculation library",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false
+  },
+  "id": "nonuniform_vacuum_grid_check",
+  "intent": "Explicit 3-D vacuum E/H calculation on nonuniform coordinates, with periodic boundaries or vacuum PML",
+  "keywords": [
+    "vacuum",
+    "nonuniform",
+    "真空",
+    "非一様格子",
+    "prescribed current",
+    "電流源",
+    "source work",
+    "charge continuity",
+    "PML",
+    "absorbing layer",
+    "吸収境界",
+    "PEC"
+  ],
+  "api": [
+    "salmonpy.convergence.run_vacuum_grid_check"
+  ],
+  "inputs": "local-grid plan, explicit dt below vacuum CFL, steps; optional integer modes and seed axis; optional source_profile (3,) or (3,nz,ny,nx), source_samples (steps,) at n+1/2, signed initial_amplitude (default1, zero starts dark); optional pml_thickness (3,2) in bohr, pml_order=4, nominal amplitude pml_reflection=1e-7",
+  "outputs": "energy drift, divergence, Yee component positions and step-indexed probe history; with source: source_history, final node charge, cumulative injected energy and Gauss/work defects; with PML: interior Gauss residual and field-change-plus-work loss, not a conservation error",
+  "examples": [
+    "from salmonpy.convergence import run_vacuum_grid_check\n# Call explicitly on a prepared plan where computation is permitted:\n# result = run_vacuum_grid_check(plan, dt=0.005, steps=1000)",
+    "import numpy as np\nfrom salmonpy.convergence import run_vacuum_grid_check\n# Explicit calculation on an already prepared plan:\n# result = run_vacuum_grid_check(plan, dt=.005, steps=20, initial_amplitude=0.,\n#     source_profile=[0.,1e-5,0.], source_samples=np.ones(20))",
+    "from salmonpy.convergence import run_vacuum_grid_check\n# Explicit pulse calculation on a prepared plan:\n# result = run_vacuum_grid_check(plan, dt=.005, steps=len(samples), initial_amplitude=0.,\n#     source_profile=profile, source_samples=samples, pml_thickness=[[64.,64.],[0.,0.],[0.,0.]])"
+  ],
+  "external_input_source": "packaged-examples",
+  "sample_files": [
+    "examples/grid_propagation_check.py"
+  ],
+  "guide_section": {
+    "ja": "非一様格子の真空伝播を確認する",
+    "en": "Check vacuum propagation on a nonuniform grid"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "FDTD_MATERIALS.md",
+      "en": "FDTD_MATERIALS.en.md"
+    },
+    "notes": [
+      "Calculation is explicit; never launch from grid preparation on a management node.",
+      "Vacuum verification only; no materials, MPI or molecular coupling. The uniform-grid executable namelist is unsupported; use coordinate_fdtd_state for serial owned states.",
+      "External current only on this vacuum check; all values atomic units. Current is sampled on E edges; charge starts at zero. Without pml_thickness, boundaries remain periodic.",
+      "E[n] -> E[n+1] uses source_samples[n] at n+1/2. W=sum dt*volume*J*E_mid; injected_energy=-W. Gauss charge residual is separate from raw divE.",
+      "PML is vacuum-only. Thickness pairs correspond to lower/upper x,y,z in bohr. Any positive width terminates both outer faces of that axis with PEC; an opposite zero-width face is bare PEC. All-zero axes remain periodic.",
+      "pml_reflection is a nominal continuum round-trip amplitude target, not measured grid reflection. Place sources inside vacuum and prefer initial_amplitude=0. PML/source overlap warns and continues.",
+      "PML field_change_plus_source_work includes boundary loss, not a conservation error or material heat; maximum_interior_gauss_charge_error excludes absorber and walls. This verification entry adds no MPI or restart; use coordinate_fdtd_state for serial FDTD states.",
+      "Use balance_history for stored field + material + material heat + external source work + independently accumulated PML boundary work minus initial stored energy. Energies in this history are Hartree; boundary work is not material heat.",
+      "PML itself must be vacuum. Keep actual constitutive contrast and its tensor support outside the absorber/walls. A vacuum-equivalent material ID is allowed. Material-internal PML is unsupported, not silently approximated.",
+      "Dark starts use measured peak energy/work normalization. Source work uses the final corrected E midpoint. With PML, tensor port and Gauss diagnostics use interior nodes. For serial FDTD-state integration use coordinate_fdtd_state. MPI and restart remain unavailable here."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 720
+}

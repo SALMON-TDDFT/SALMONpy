@@ -1,0 +1,23 @@
+{
+  "structure_format": "extxyz",
+  "items": {
+    "structure-a": {
+      "material_id": "my-material",
+      "structure_file": "structure-a.extxyz",
+      "format": "extxyz",
+      "conditions": {
+        "purpose": "input-preparation-only"
+      },
+      "files": {}
+    },
+    "structure-b": {
+      "material_id": "my-material",
+      "structure_file": "structure-b.extxyz",
+      "format": "extxyz",
+      "conditions": {
+        "purpose": "input-preparation-only"
+      },
+      "files": {}
+    }
+  }
+}

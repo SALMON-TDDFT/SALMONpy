@@ -1,0 +1,44 @@
+{
+  "id": "optical_trajectories",
+  "intent": "保存軌跡から時間長・窓関数・重み済みk点電流の寄与を調べる",
+  "keywords": [
+    "window",
+    "duration",
+    "時間長",
+    "窓関数",
+    "k寄与",
+    "postprocessing",
+    "stored trajectory"
+  ],
+  "api": [
+    "salmonpy.analysis.optical_sensitivity",
+    "salmonpy.analysis.k_current_contributions"
+  ],
+  "guide": "OPTICAL_TRAJECTORIES.md",
+  "guides": {
+    "ja": "OPTICAL_TRAJECTORIES.md",
+    "en": "OPTICAL_TRAJECTORIES.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "runtime": "solver observation calculation routine from wheel; no SALMON executable/MPI/network/GS"
+  },
+  "examples": [
+    "from salmonpy.analysis import optical_sensitivity\nr = optical_sensitivity(time, current_x, total_E_x, frequencies=[0., .02, .04], sample_counts=[1000,2000], windows=[\"none\",\"cubic\"], current_convention=\"charge\", field_kind=\"total\", units=\"atomic_gaussian\")"
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "OPTICAL_TRAJECTORIES.md",
+      "en": "OPTICAL_TRAJECTORIES.en.md"
+    },
+    "notes": [
+      "A Hann window removes an impulse located only at the first sample. Compare explicit window choices and inspect valid masks before interpreting duration sensitivity. The spectrum and tensor APIs accept none/hann; optical_sensitivity also supports cubic."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 630
+}

@@ -1,0 +1,138 @@
+{
+  "id": "dipole_radiation",
+  "intent": "点双極子近似で分子の放射・FDTD結合を扱い、空間近接場駆動と区別する",
+  "intent_i18n": {
+    "ja": "点双極子の放射とFDTD結合を空間近接場駆動と区別する",
+    "en": "Point-dipole radiation and FDTD coupling, distinct from spatial near-field driving"
+  },
+  "keywords": [
+    "dipole",
+    "radiation",
+    "分子",
+    "放射",
+    "分極電流",
+    "FDTD",
+    "self field",
+    "local field",
+    "自己場",
+    "電場選択",
+    "centered molecular feedback",
+    "分子帰還",
+    "中点帰還",
+    "trial rollback",
+    "MolecularFeedback",
+    "双方向結合",
+    "two-way coupling",
+    "molecular bundle checkpoint",
+    "save_checkpoint",
+    "restore_checkpoint",
+    "一括保存",
+    "再開",
+    "時間ステップ番号",
+    "diagonal energy balance",
+    "background permittivity",
+    "permeability",
+    "対角LD収支",
+    "off-grid dipole feedback",
+    "DipoleMap.from_grid",
+    "reciprocal eight-site mapping",
+    "格子外分子"
+  ],
+  "api": [
+    "salmonpy.dipole_source.DipoleMap",
+    "salmonpy.dipole_source.drive_native_dipoles",
+    "salmonpy.dipole_source.select_molecular_field",
+    "salmonpy.dipole_source.MolecularDrive",
+    "salmonpy.dipole_source.MolecularFeedback",
+    "salmonpy.dipole_source.MolecularFrame",
+    "salmonpy.dipole_source.MolecularFeedback.save_checkpoint",
+    "salmonpy.dipole_source.MolecularFeedback.restore_checkpoint"
+  ],
+  "inputs": "One-way: laboratory-axis charge dipoles, explicit weights and cell volumes. Two-way: caller-owned comm, local field or None, one E-driven isolated state only on total_root, explicit reference_root, single-molecule DipoleMap and environment_scattered_only policy; optional existing field energy observers.",
+  "outputs": "Immutable accepted MolecularFrame on total_root, None on peers; serializable records include optional six-face field energy and freshness-aware molecular energy",
+  "guide": "DIPOLE_RADIATION.md",
+  "guides": {
+    "ja": "DIPOLE_RADIATION.md",
+    "en": "DIPOLE_RADIATION.en.md"
+  },
+  "sample_files": [
+    "examples/dipole_radiation.py",
+    "examples/molecular_field_selection.py",
+    "examples/molecular_feedback.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "Mapping alone requires no solver runtime; propagation requires explicit in-process NativeEHField and MPI",
+    "scope": "One-way dipole sources or explicit single-molecule midpoint two-way coupling with own-vacuum subtraction; caller owns MPI, fields and isolated state; electron rollback uses a direct live savepoint with no replay; no implicit SCF/build/download; not arbitrary MPI failure recovery"
+  },
+  "direct_restart": {
+    "schema": "salmonpy.molecular-feedback-direct/1",
+    "accepted_indices": "total FDTD n; reference FDTD n; molecule n-1",
+    "resume": "new identical job; call restore_checkpoint without start; no elapsed evolution replay",
+    "requires": "same runtime/model/dt/capacity/MPI layout; shared filesystem; field sp_eh_step_indices; molecular receipt revision5",
+    "sample_options": [
+      "--stop-after 30 --checkpoint NEW",
+      "--resume NEW"
+    ],
+    "scope": "PZ fixed-ion single-molecule; MPI6 with two field ranks per field group verified; no arbitrary OS/MPI recovery"
+  },
+  "energy_observation": {
+    "supported": "vacuum, positive background permittivity/permeability, scalar/diagonal LD; zero Ohmic conductivity; LD mu=1",
+    "weights": "actual staggered Yee coefficients in Fortran; no material-ID inference",
+    "outputs": "modified cross-H energy and conventional centered-H energy separately",
+    "unavailable": "off-diagonal tensor, subpixel, Ohmic conductivity: warning/available=False; calculation continues",
+    "tests": "tools/test_diagonal_field_energy_mpi.py; explicit calculations, no GS, not preflight"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "DIPOLE_RADIATION.md",
+      "en": "DIPOLE_RADIATION.en.md"
+    },
+    "notes": [
+      "Explicit single-molecule fixed-ion spinless coupling requires the matching E-driven molecular worker, local GS and caller-owned field MPI. Use DIPOLE_RADIATION for the actual sampling/update sequence; mapping alone starts no solver.",
+      "DipoleMap preserves total dipole on the declared cells/volumes. It is a coarse dipole source, not a certificate of spatial near-field response, microscopic current resolution or electromagnetic convergence.",
+      "Midpoint E sampling and own-vacuum subtraction follow the selected coupling policy. The intended structure-mediated return must not be confused with a structure-free physical-control calculation. No vacuum radiation-reaction or spontaneous-emission claim.",
+      "A failed candidate restores electrons from a live direct savepoint, with no elapsed-history replay. Retry only if StepRecoveryError.original_preserved is true and the error has been addressed; never automatically retry. Worker/process/MPI loss is outside this guarantee.",
+      "Save combined fields, molecular state and pending source data only at accepted boundaries. The direct checkpoint path is distinct from explicit replay archives; select matching runtime, input, capacity and layout as documented.",
+      "The separate-process molecular worker isolates child MPI connection variables; do not launch another MPI solver inside it. Other-site compatibility and physical convergence need their own validation.",
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: dipole_radiation. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "Route selection: MolecularFeedback is point-E/electric-dipole feedback with full direct-vacuum E subtraction; feedback_steps constructs the separate iterated MolecularFeedbackStepper (spatial E/H, distributed polarization/orbital magnetization, self-longitudinal E removal only). The local-grid demo uses spatial E/H but an electric-dipole return and full direct-vacuum E/H subtraction without within-interval iteration. They are not the same checkpoint format or update method; use each route's documented save/restore and supported MPI layout.",
+      "Read named observables.dipole (charge dipole in e*bohr), not the last three transport values or a crystal current density. Retain electronic endpoint times separately from field midpoint/half-step ticks. DipoleMap uses physical FDTD volumes, not the electronic box. Signed electronic density excludes ions; fixed ionic terms cancel in differences. Electric polarization current and spinless orbital c*curl(M) are distinct: add the latter once only; MolecularFieldTransfer.source_current already includes it. Dipole and spatial-source routes retain different self-field approximations; inspect the guides before choosing."
+    ],
+    "purpose_selection": {
+      "spatial_near_field_excitation": "Use isolated_tddft spatial E/H driving; use molecular_feedback only when spatial back-action is required. Point-field selection does not resolve gradients across a molecule.",
+      "far_field_radiation": "Use DipoleMap as a first dipole-source approximation and observe outer flux/spectra; assess higher multipoles when needed. Structural rescattering is possible without returning fields to the molecule.",
+      "point_field_coupling": "select_molecular_field/MolecularFeedback use point electric fields and dipole sources; their FDTD fields can contain near fields too, but do not resolve microscopic molecular currents.",
+      "back_action": "Select explicit spatial or point-dipole feedback according to the approximation and self-field treatment; never infer feedback from source injection alone."
+    }
+  },
+  "contracts": [
+    "salmonpy.molecular-feedback-direct/1",
+    "salmonpy.molecular-drive/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.molecular-feedback-direct/1": [
+      {
+        "api": "salmonpy.dipole_source.MolecularFeedback.restore_checkpoint",
+        "checks": [
+          "salmonpy/dipole_source.py:MolecularFeedback.restore_checkpoint"
+        ],
+        "scope": "Metadata/integrity admission and independent staging failure preservation with a synthetic communication facade; not actual MPI or numerical resume validation."
+      }
+    ],
+    "salmonpy.molecular-drive/1": [
+      {
+        "api": "salmonpy.dipole_source.select_molecular_field",
+        "checks": [
+          "salmonpy/dipole_source.py:select_molecular_field"
+        ],
+        "scope": "Point electric field/reference declaration matching, not spatial E/H input or solver-certified source history. Vacuum subtraction also removes vacuum radiation reaction."
+      }
+    ]
+  },
+  "order": 410
+}

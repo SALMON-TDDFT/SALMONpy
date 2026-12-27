@@ -1,0 +1,20 @@
+{
+  "material_id": "my-material",
+  "gs": {
+    "directory": "saved-gs",
+    "manifest_sha256": "REPLACE_WITH_RECORDED_GROUND_STATE_JSON_SHA256"
+  },
+  "runner_options": {
+    "build_record": "build.json",
+    "decomposition": "orbital"
+  },
+  "group_sizes": [2, 2],
+  "execution_mode": "performance",
+  "measure_electron_number": true,
+  "allow_unconverged_gs": false,
+  "cases": {
+    "x-pulse": {"drive_file": "x.dat", "dt": 0.02},
+    "y-pulse": {"drive_file": "y.dat", "dt": 0.02},
+    "repeat-x": {"drive_file": "x.dat", "dt": 0.02}
+  }
+}

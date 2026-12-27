@@ -1,0 +1,63 @@
+{
+  "id": "saved_gs_selection",
+  "intent": "保存済みGSを初期状態IDで選んで電流計算する",
+  "intent_i18n": {
+    "ja": "保存GSの整合性を検査してTDDFTへ接続",
+    "en": "Select a pinned saved GS by ID for independent TDDFT"
+  },
+  "keywords": [
+    "initial_state_id",
+    "saved GS",
+    "保存GS",
+    "catalog_tddft",
+    "offline restart"
+  ],
+  "api": [
+    "salmonpy.initial_states.tddft_from_catalog"
+  ],
+  "inputs": "DFT material catalog, GS/1 relative path and manifest SHA256, same verified executable, explicit dt and A/c waveform",
+  "outputs": "Independent TDDFT states with material and initial-state identity; charge current j=-J_SALMON",
+  "guide": "INITIAL_STATES.md",
+  "guides": {
+    "ja": "INITIAL_STATES.md",
+    "en": "INITIAL_STATES.en.md"
+  },
+  "sample_files": [
+    "examples/catalog_tddft.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy",
+      "ase",
+      "f90nml"
+    ],
+    "native": "Explicit local compatible DFT/TDDFT runtime; identical executable SHA256 to GS generator",
+    "scope": "SALMONpy GS/1 only; no implicit SCF, downloads, arbitrary restart conversion or MPI dispatch"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "INITIAL_STATES.md",
+      "en": "INITIAL_STATES.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [
+    "salmonpy.gs/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.gs/1": [
+      {
+        "api": "salmonpy.initial_states.tddft_from_catalog",
+        "checks": [
+          "salmonpy/initial_states.py:_manifest",
+          "salmonpy/initial_states.py:tddft_from_catalog",
+          "salmonpy/initial_states.py:_check_input"
+        ],
+        "scope": "pinned saved GS/1 selection and configured-input consistency; not convergence certification"
+      }
+    ]
+  },
+  "order": 340
+}

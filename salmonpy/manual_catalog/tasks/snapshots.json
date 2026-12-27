@@ -1,0 +1,93 @@
+{
+  "id": "snapshots",
+  "intent": "TDDFT・LD・SBE・場の状態を保存・復元して独立分岐する",
+  "intent_i18n": {
+    "ja": "TDDFT・LD・SBE・場の状態を保存・復元して独立分岐する",
+    "en": "Save, restore and branch process TDDFT/LD/SBE/field states"
+  },
+  "keywords": [
+    "snapshot",
+    "restore",
+    "checkpoint",
+    "巻き戻し",
+    "保存",
+    "復元",
+    "独立分岐"
+  ],
+  "api": [
+    "salmonpy.ld.LDState.snapshot",
+    "salmonpy.ld.LDState.restore",
+    "salmonpy.sbe.SBEState.snapshot",
+    "salmonpy.sbe.SBEState.restore",
+    "salmonpy.snapshots.StateSnapshot",
+    "salmonpy.tddft.TDDFTState.snapshot",
+    "salmonpy.tddft.TDDFTState.restore",
+    "salmonpy.tddft.TDDFTState.save_checkpoint",
+    "salmonpy.tddft.TDDFTState.restore_checkpoint"
+  ],
+  "inputs": "Existing model/state with fixed dt; TDDFT needs an audited worker and resources for two workers during restore",
+  "outputs": "Opaque in-memory tokens; TDDFT-only Zarr replay checkpoint without GS payloads",
+  "guide": "SNAPSHOTS.md",
+  "guides": {
+    "ja": "SNAPSHOTS.md",
+    "en": "SNAPSHOTS.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "LD/SBE steps require explicitly prepared calculation routines; field numerical updates also use the matching bundled Fortran library (not an additional full SALMON executable); process TDDFT needs an audited runtime executable",
+    "scope": "In-memory same-object tokens; TDDFT disk resume across Python processes with identical content/version/dt/runtime/threads/capacity; no in-process/EH/MPI checkpoint"
+  },
+  "sample_files": [
+    {
+      "path": "examples/snapshot_restore.py",
+      "module": "salmonpy.examples.snapshot_restore"
+    }
+  ],
+  "guide_section": {
+    "ja": "保存する履歴",
+    "en": "Supported history"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "SNAPSHOTS.md",
+      "en": "SNAPSHOTS.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [
+    "salmonpy.snapshot/1",
+    "salmonpy.tddft-checkpoint/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.snapshot/1": [
+      {
+        "api": "salmonpy.ld.LDState.restore",
+        "checks": [
+          "salmonpy/snapshots.py:_SnapshotMixin.restore"
+        ],
+        "scope": "same-model process-local LD token restore; not persistent restart"
+      },
+      {
+        "api": "salmonpy.sbe.SBEState.restore",
+        "checks": [
+          "salmonpy/snapshots.py:_SnapshotMixin.restore"
+        ],
+        "scope": "same-model process-local SBE token restore; not persistent restart"
+      }
+    ],
+    "salmonpy.tddft-checkpoint/1": [
+      {
+        "api": "salmonpy.tddft.TDDFTState.restore_checkpoint",
+        "checks": [
+          "salmonpy/_tddft_checkpoint.py:load",
+          "salmonpy/tddft.py:TDDFTState.restore"
+        ],
+        "scope": "managed crystal TDDFT replay admission and failed candidate retention; synthetic worker evidence, not direct restart, MPI repartition or physical convergence"
+      }
+    ]
+  },
+  "order": 250
+}

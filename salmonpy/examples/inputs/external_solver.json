@@ -1,0 +1,32 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "external_solver",
+  "parameters": {
+    "mode": "mock",
+    "solver": "synthetic-linear",
+    "version": "1",
+    "adapter": "endpoint-AJ/1",
+    "material_id": "mock-point",
+    "dt_au": 0.05,
+    "steps": 4,
+    "resources": {
+      "field_ranks": 1,
+      "matter_ranks": 1,
+      "threads": 1
+    },
+    "physical": {
+      "gauge": "velocity",
+      "A_unit": "A/c:au",
+      "J_unit": "charge-current-density:au",
+      "axes": [
+        "x",
+        "y",
+        "z"
+      ],
+      "xc": "not_applicable"
+    },
+    "fixed_files": {},
+    "records": {},
+    "mock_response_coefficient": -2.0
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "id": "molecular_feedback",
+  "intent": "Iterated molecular electric and orbital-magnetic feedback with conservative FDTD source transfer",
+  "intent_i18n": {
+    "ja": "分子の電気・軌道磁気応答をFDTDへ戻し反復する",
+    "en": "Iterate molecular electric and orbital-magnetic feedback"
+  },
+  "keywords": [
+    "molecule",
+    "molecular",
+    "feedback",
+    "E/H",
+    "magnetization",
+    "self Coulomb",
+    "分子",
+    "磁化",
+    "双方向",
+    "自己縦場",
+    "direct checkpoint",
+    "restart",
+    "保存",
+    "再開",
+    "分配履歴",
+    "internal MPI",
+    "軌道MPI",
+    "restore_factory",
+    "復元候補",
+    "spatial MPI",
+    "空間MPI",
+    "orbital-spatial MPI",
+    "軌道×空間",
+    "field MPI",
+    "場の空間並列",
+    "molecular repartition",
+    "分割変更",
+    "field repartition",
+    "FDTD分割変更",
+    "stage_partitions",
+    "Tip grid study",
+    "近接場の格子収束"
+  ],
+  "api": [
+    "salmonpy.near_field.MolecularFieldTransfer",
+    "salmonpy.coupled.MolecularFeedbackStepper",
+    "salmonpy.coupled.MolecularFeedbackStepper.save_checkpoint",
+    "salmonpy.coupled.MolecularFeedbackStepper.restore_checkpoint",
+    "salmonpy.coupled.MolecularFeedbackStepper.from_mpi",
+    "salmonpy.isolated_tddft.MolecularMPIController.savepoint",
+    "salmonpy.isolated_tddft.MolecularMPIController.restore_savepoint",
+    "salmonpy.isolated_tddft.MolecularMPIController.release_savepoint",
+    "salmonpy.near_field.MolecularFieldTransfer.adopt_checkpoint"
+  ],
+  "guide": "COUPLED.en.md",
+  "guides": {
+    "ja": "COUPLED.md",
+    "en": "COUPLED.en.md"
+  },
+  "inputs": [
+    "prepared field and molecular states",
+    "GridFieldSeries geometry template",
+    "source patch start/cells",
+    "electronic dt and optical_steps",
+    "complete StepTargets for custom owners",
+    "for MPI combined restore: restore_factory returning a fresh controller on independent preassigned ranks",
+    "all field ranks call together; only field rank zero supplies molecular controller/restore_factory; peers pass None",
+    "on molecular repartition: receiving controller and each fresh candidate use the new layout; physical field grid and source/transfer settings remain unchanged; supported field partition may change"
+  ],
+  "outputs": [
+    "accepted step number",
+    "convergence residuals",
+    "returned E/H",
+    "work diagnostics",
+    "StepRecoveryError preservation flag",
+    "direct bundle of field/electrons/injected-source history; supported field and molecular MPI repartition; physical grid fixed"
+  ],
+  "examples": [
+    "from salmonpy.examples.molecular_feedback import feedback_steps\nfor result in feedback_steps(field,state,fine_grid,start=source_start,cells=source_cells,steps=3):\n    print(result[\"step_index\"], result[\"converged\"])",
+    "coupling = MolecularFeedbackStepper.from_mpi(field, controller, transfer, restore_factory=make_fresh_controller)\nresult = coupling.step()\ncoupling.save_checkpoint(checkpoint_directory)",
+    "decomposition = (1, 2, 2, 1, 1)  # k, orbital, x, y, z; four molecular ranks\n# Pass this same layout to run_molecular_mpi and MolecularMPIController.\n# A field1 + molecule4 run needs 5 ranks; add 4 per reserved restore candidate.",
+    "controller_arg = controller if field.context.is_leader else None\nfactory_arg = make_fresh_controller if field.context.is_leader else None\ncoupling = MolecularFeedbackStepper.from_mpi(field, controller_arg, transfer, restore_factory=factory_arg)\n# Field2 + molecule4: 6 ranks; add 4 per independent restore candidate."
+  ],
+  "scope": [
+    "experimental; one molecule/one patch",
+    "spinless fixed-ion PZ C2H2 software validation",
+    "mu=1 paired Yee components",
+    "direct combined restart: field1↔2/x2→y2 and molecular repartition checked; physical grid fixed; no simultaneous multi-molecule scheduler",
+    "physical grid/time convergence remains user validation",
+    "molecular MPI feedback: one/two field ranks; one/two orbital ranks, two spatial-x ranks, or orbital2 x spatial-x2 on four molecular ranks; supported field and molecular layouts may change with matching receiving candidates"
+  ],
+  "execution": [
+    "compute-node update only",
+    "no compilation/download/MPI initialization on import",
+    "finite unconverged candidate warns; never treat it as converged",
+    "retry only if original_preserved=True",
+    "save only at accepted electronic boundaries; no default automatic save",
+    "initialize receiving objects matching the field and model settings, then restore; never repeat optical warmup or replay electrons",
+    "retain original GS; runtime/checkpoint formats must match",
+    "custom candidates must be independent and commit without fallible I/O",
+    "MPI restoration consumes one fresh candidate group per attempt; no rank allocation or nested launcher",
+    "candidate preparation failure closes only the candidate; retry needs another unused group",
+    "restore_factory must not wrap the active group or working directory",
+    "use SALMON existing orbital/spatial solver; gather density once without duplicating orbital sums",
+    "for spatial2 use decomposition=(1,1,2,1,1) in both molecular runner and controller; no new MPI launcher",
+    "orbital2 x spatial-x2 uses decomposition=(1,2,2,1,1) in runner/controller/candidates; five ranks normally, nine with one candidate, thirteen with two candidates",
+    "saving job may omit candidates; receiving job may reserve them; physical field grid stays fixed; field partition changes require spatial checkpoint support; molecular candidates match the receiving layout",
+    "with two field ranks and molecule4: six ranks normally, ten with one restore candidate, fourteen with two; only field leader owns molecular payload/controller",
+    "backend checkpoint_compatible(saved_identity) may explicitly admit supported backend-only changes; exact identity is the default; stage owns redistribution",
+    "field stage_partitions(folders) receives all old field domains; Fortran handles numerical redistribution; hash validation is shared across receiving field ranks",
+    "coupled field updates and restart support CPU E/H PlaneWave/PML/point observations; Impulse LR, ASE/ART and online frequency histories are unsupported even with unchanged field division; use ordinary time traces for spectral post-processing; no automatic runtime rebuild",
+    "Before molecular driving, tools/scan_tip_near_field.py prepare writes a rounded-tip field-grid plan only; explicit run starts FDTD plus a passive zero-current rank, never molecular TDDFT or GS. Compare three grids with vacuum controls at fixed off-grid probes; 5% field screening is not molecular-response convergence. Dedicated Impulse coupling is deferred.",
+    "Tip screening: prepare --smoothing explicitly enables existing LD carrier-frequency interface approximation; run then requires --kernels. Check smoothing_applied/smoothing_reference_omega in records. This is not a nonuniform/subgrid solver and is not a broadband metal near-field accuracy guarantee. Default remains off."
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ]
+  },
+  "guide_section": {
+    "ja": "分子の電気・軌道磁気応答を反復して戻す（実験的）",
+    "en": "Iterated molecular electric/orbital-magnetic feedback (experimental)"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "COUPLED.md",
+      "en": "COUPLED.en.md"
+    },
+    "notes": [
+      "Choose spatial near-field excitation separately from far-field observation. dipole_radiation/DIPOLE_RADIATION compares spatial E/H driving, point-field dipole approximation, radiation injection and explicit back-action; a point source is not a spatial molecular-current model.",
+      "Route selection: MolecularFeedback is point-E/electric-dipole feedback with full direct-vacuum E subtraction; feedback_steps constructs the separate iterated MolecularFeedbackStepper (spatial E/H, distributed polarization/orbital magnetization, self-longitudinal E removal only). The local-grid demo uses spatial E/H but an electric-dipole return and full direct-vacuum E/H subtraction without within-interval iteration. They are not the same checkpoint format or update method; use each route's documented save/restore and supported MPI layout.",
+      "Read named observables.dipole (charge dipole in e*bohr), not the last three transport values or a crystal current density. Retain electronic endpoint times separately from field midpoint/half-step ticks. DipoleMap uses physical FDTD volumes, not the electronic box. Signed electronic density excludes ions; fixed ionic terms cancel in differences. Electric polarization current and spinless orbital c*curl(M) are distinct: add the latter once only; MolecularFieldTransfer.source_current already includes it. Dipole and spatial-source routes retain different self-field approximations; inspect the guides before choosing."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2",
+    "salmonpy.molecular-em-direct/1",
+    "salmonpy.molecular-transfer/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.coupled.MolecularFeedbackStepper",
+        "checks": [
+          "salmonpy/coupled.py:MolecularFeedbackStepper.__init__",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "explicit molecular grid drive metadata during setup, not physical accuracy of feedback"
+      }
+    ],
+    "salmonpy.molecular-em-direct/1": [
+      {
+        "api": "salmonpy.coupled.MolecularFeedbackStepper.restore_checkpoint",
+        "checks": [
+          "salmonpy/coupled.py:MolecularFeedbackStepper.restore_checkpoint"
+        ],
+        "scope": "Admission and independent-candidate failure preservation in synthetic custom-backend tests; publication failure preservation is not guaranteed."
+      }
+    ],
+    "salmonpy.molecular-transfer/1": [
+      {
+        "api": "salmonpy.near_field.MolecularFieldTransfer.adopt_checkpoint",
+        "checks": [
+          "salmonpy/near_field.py:MolecularFieldTransfer.adopt_checkpoint"
+        ],
+        "scope": "Exact generated transfer settings and independent live candidate required before adoption; no arbitrary JSON descriptor loader."
+      }
+    ]
+  },
+  "order": 700
+}

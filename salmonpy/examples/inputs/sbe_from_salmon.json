@@ -1,0 +1,15 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "sbe_from_salmon",
+  "parameters": {
+    "time": {
+      "dt": 0.02,
+      "steps": 500
+    },
+    "pulse": {
+      "amplitude": 0.001,
+      "omega": 0.2,
+      "duration": 10.0
+    }
+  }
+}

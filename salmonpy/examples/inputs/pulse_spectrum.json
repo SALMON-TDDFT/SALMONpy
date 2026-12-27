@@ -1,0 +1,27 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "pulse_spectrum",
+  "parameters": {
+    "pulses": [
+      {
+        "amplitude": 0.01,
+        "omega": 0.2,
+        "duration": 100.0,
+        "start": 10.0
+      },
+      {
+        "amplitude": 0.01,
+        "omega": 0.2,
+        "duration": 100.0,
+        "start": 130.0
+      }
+    ],
+    "time": {
+      "start": 0.0,
+      "stop": 250.0,
+      "dt": 0.1
+    },
+    "component": 2,
+    "window": "hann"
+  }
+}

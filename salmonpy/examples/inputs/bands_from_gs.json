@@ -1,0 +1,40 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "bands_from_gs",
+  "parameters": {
+    "path": {
+      "vertices": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0.5,
+          0,
+          0
+        ],
+        [
+          0.5,
+          0.5,
+          0
+        ]
+      ],
+      "segments": [
+        4,
+        4
+      ],
+      "labels": [
+        "Γ",
+        "X",
+        "M"
+      ]
+    },
+    "bands": 24,
+    "reference_ev": 0.0,
+    "dpi": 150,
+    "cli": {
+      "threads": 1
+    }
+  }
+}

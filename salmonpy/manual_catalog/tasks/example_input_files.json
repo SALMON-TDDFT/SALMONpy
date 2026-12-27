@@ -1,0 +1,161 @@
+{
+  "id": "example_input_files",
+  "intent": "サンプルの計算条件を外部JSONで指定する",
+  "intent_i18n": {
+    "ja": "サンプルの条件をファイルで変更する",
+    "en": "Edit example conditions in external JSON"
+  },
+  "keywords": [
+    "サンプル 外部入力",
+    "サンプル パラメータ",
+    "write-input",
+    "example input JSON",
+    "editable sample conditions",
+    "external solver sample",
+    "外部電子ソルバー JSON",
+    "external validation JSON",
+    "external solver mock harness",
+    "外部GS Runtime 管理"
+  ],
+  "api": [],
+  "inputs": "Named example JSON template, edited parameters, explicit runtime paths for execution",
+  "outputs": "Editable JSON only on export; selected example output on explicit execution",
+  "guides": {
+    "ja": "examples/README.md",
+    "en": "examples/README.en.md"
+  },
+  "external_input_source": "packaged-examples",
+  "environment": {
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "Export only; execution requirements depend on the selected example"
+  },
+  "sample_files": [
+    {
+      "path": "examples/ase_bands.py",
+      "module": "salmonpy.examples.ase_bands"
+    },
+    {
+      "path": "examples/ase_energy_forces.py",
+      "module": "salmonpy.examples.ase_energy_forces"
+    },
+    {
+      "path": "examples/bands_from_gs.py",
+      "module": "salmonpy.examples.bands_from_gs"
+    },
+    {
+      "path": "examples/convergence_plan.py",
+      "module": "salmonpy.examples.convergence_plan"
+    },
+    {
+      "path": "examples/dft_si.py",
+      "module": "salmonpy.examples.dft_si"
+    },
+    {
+      "path": "examples/dft_tbmbj.py",
+      "module": "salmonpy.examples.dft_tbmbj"
+    },
+    {
+      "path": "examples/dipole_radiation.py",
+      "module": "salmonpy.examples.dipole_radiation"
+    },
+    {
+      "path": "examples/fdtd_dielectric.py",
+      "module": "salmonpy.examples.fdtd_dielectric"
+    },
+    {
+      "path": "examples/fdtd_layers.py",
+      "module": "salmonpy.examples.fdtd_layers"
+    },
+    {
+      "path": "examples/fdtd_mpi_layers.py",
+      "module": "salmonpy.examples.fdtd_mpi_layers"
+    },
+    {
+      "path": "examples/fdtd_periodic_slab.py",
+      "module": "salmonpy.examples.fdtd_periodic_slab"
+    },
+    {
+      "path": "examples/fdtd_waveplate.py",
+      "module": "salmonpy.examples.fdtd_waveplate"
+    },
+    {
+      "path": "examples/field_coupling.py",
+      "module": "salmonpy.examples.field_coupling"
+    },
+    {
+      "path": "examples/geometry_preview.py",
+      "module": "salmonpy.examples.geometry_preview"
+    },
+    {
+      "path": "examples/ld_fit.py",
+      "module": "salmonpy.examples.ld_fit"
+    },
+    {
+      "path": "examples/ld_response.py",
+      "module": "salmonpy.examples.ld_response"
+    },
+    {
+      "path": "examples/local_fdtd_grid.py",
+      "module": "salmonpy.examples.local_fdtd_grid"
+    },
+    {
+      "path": "examples/optical_response.py",
+      "module": "salmonpy.examples.optical_response"
+    },
+    {
+      "path": "examples/outputs_roundtrip.py",
+      "module": "salmonpy.examples.outputs_roundtrip"
+    },
+    {
+      "path": "examples/point_ld.py",
+      "module": "salmonpy.examples.point_ld"
+    },
+    {
+      "path": "examples/pulse_spectrum.py",
+      "module": "salmonpy.examples.pulse_spectrum"
+    },
+    {
+      "path": "examples/sbe_from_salmon.py",
+      "module": "salmonpy.examples.sbe_from_salmon"
+    },
+    {
+      "path": "examples/sbe_response.py",
+      "module": "salmonpy.examples.sbe_response"
+    },
+    {
+      "path": "examples/tddft_response.py",
+      "module": "salmonpy.examples.tddft_response"
+    },
+    {
+      "path": "examples/external_solver_sample.py",
+      "module": "salmonpy.examples.external_solver_sample"
+    },
+    {
+      "path": "examples/exciting_si_sample.py",
+      "module": "salmonpy.examples.exciting_si_sample"
+    }
+  ],
+  "examples": [],
+  "guide": "examples/README.md",
+  "guide_section": {
+    "ja": "Pythonを書き換えずに計算条件を変える",
+    "en": "Change conditions without editing Python"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "examples/README.md",
+      "en": "examples/README.en.md"
+    },
+    "notes": [
+      "Use --write-input before runtime/GS preparation; it exits without propagation or MPI launch. Most templates use salmonpy.example/1; local_fdtd_grid retains direct plan JSON.",
+      "No implicit download, build or new GS on export. Existing material/mixed-input formats remain unchanged. Runtime paths remain command arguments.",
+      "Without --input use packaged JSON. Explicit CLI values override parameters.cli. Do not put run in JSON; waveplate requires explicit --run.",
+      "salmonpy.example/1 common reader checks schema/name, parameter object, duplicate keys and explicit NaN/Infinity constants; model-specific numeric validity is checked by each example. Extra descriptive parameters are not generally prohibited; CLI default names must be known.",
+      "External solver samples use three JSON documents with --write-inputs and --inputs; mock or saved observations only, no solver launch. The --mock-harness option creates pinned synthetic runtime and GS records, a GS-review stop and separate coupling report. See examples/README.md and examples/README.en.md for details."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 810
+}

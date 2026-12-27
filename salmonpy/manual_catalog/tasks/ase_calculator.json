@@ -1,0 +1,72 @@
+{
+  "id": "ase_calculator",
+  "intent": "ASE Calculatorで全エネルギーと診断用の力を取得する",
+  "keywords": [
+    "Calculator",
+    "力",
+    "forces",
+    "BFGS",
+    "構造最適化",
+    "eggbox",
+    "egg-box",
+    "optimization",
+    "relaxation"
+  ],
+  "api": [
+    "salmonpy.ase_calculator.SalmonCalculator",
+    "salmonpy.dft.GroundStateResult.forces_hartree_per_bohr",
+    "salmonpy.ase_calculator.SalmonCalculator.research_record_data"
+  ],
+  "inputs": "ASE Atoms, PZ/Libxc-PZ/Libxc-PBE and scalar KY/NC-UPF settings, audited runtime and directory; explicit grid/states/kmesh; neutral electrons inferred or checked",
+  "outputs": "energy in eV, solver forces in eV/Angstrom, last_ground_state, separate retained GS directories",
+  "guide": "ASE_CALCULATOR.md",
+  "examples": [
+    "from ase.build import bulk\nfrom salmonpy.ase_calculator import SalmonCalculator\nfrom salmonpy.dft import Pseudopotential, SCFSettings\nfrom salmonpy.fdtd import SalmonExecutable\n\natoms = bulk('Si', 'diamond', a=5.43, cubic=True)\natoms.calc = SalmonCalculator(\n    executable=SalmonExecutable(executable_path, validated_sha256),\n    directory='ase-calculations',\n    pseudopotentials=[Pseudopotential.from_file('Si_rps.dat', atomic_number=14, local_channel=2)],\n    electrons=32, states=32, grid=(32, 32, 32), kmesh=(2, 2, 2),\n    scf=SCFSettings(max_iterations=500, tolerance=1e-12), threads=2,\n)\nenergy = atoms.get_potential_energy()\nforces = atoms.get_forces()\n# forcesは診断用。構造最適化やフォノンの入力へ転用しない。\ngs = atoms.calc.last_ground_state\n",
+    "from salmonpy.ase_calculator import SalmonCalculator\nfrom salmonpy.dft import SCFSettings\n\natoms.calc = SalmonCalculator(\n    executable=engine, directory='new-calculations',\n    pseudopotentials=[pseudo], states=32, grid=(16, 16, 16), kmesh=(2, 2, 2),\n    xc='libxc_pbe', scf=SCFSettings(max_iterations=500, tolerance=1e-11),\n    threads=1, warm_start=True,\n)\nenergy_ev = atoms.get_potential_energy()\nforces_ev_per_angstrom = atoms.get_forces()\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "ase"
+    ],
+    "optional_dependencies": [
+      "ase>=3.26,<4"
+    ],
+    "module_boundary": "Separate optional module; not imported by base salmonpy or salmonpy.ase",
+    "native": "Requires GS and force versioned reports; CPU single rank",
+    "validated": "Local Mac Si PZ/KY, Libxc-PZ/KY and Libxc-PBE/NC-UPF warm-versus-fresh solver energy/force comparison; not force/grid convergence certification"
+  },
+  "sample_files": [
+    {
+      "path": "examples/ase_energy_forces.py",
+      "module": "salmonpy.examples.ase_energy_forces"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "ASE Calculatorで全エネルギーと診断用の力を取得する",
+    "en": "Obtain ASE energy and diagnostic forces"
+  },
+  "guides": {
+    "ja": "ASE_CALCULATOR.md",
+    "en": "ASE_CALCULATOR.en.md"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "ASE_CALCULATOR.md",
+      "en": "ASE_CALCULATOR.en.md"
+    },
+    "notes": [
+      "Only energy/forces; no stress or free_energy",
+      "PZ/Libxc-PZ/Libxc-PBE; scalar KY/NC-UPF with compatible XC; Libxc runtime required when selected",
+      "warm_start=False by default; opt-in reuses only compatible prior wavefunctions; changed cell/settings start fresh SCF; corruption raises; failed calculations clear cache",
+      "Treat SALMON forces as diagnostic outputs, not as trusted inputs for geometry optimization or phonon generation. Use a separate method such as QE for relaxation and force constants, then pass the resulting structures to SALMONpy GS/optical-response calculations. Implementation checks, including NLCC records, do not certify force accuracy.",
+      "Periodic neutral unpolarized fixed-cell scope; isolated/noncollinear/Ehrenfest remain future targets",
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: ase_energy_forces. See examples/README.md#external-inputs and examples/README.en.md#external-inputs.",
+      "Calculator research export never starts ASE calculations. It uses the last successful saved GS and an owned eV/eV-per-angstrom snapshot, preserves NLCC force restrictions, and refuses stale export after a failed next calculation. Editing Atoms alone does not update recorded results."
+    ],
+    "unit_reference": "salmonpy.units/1"
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 130
+}

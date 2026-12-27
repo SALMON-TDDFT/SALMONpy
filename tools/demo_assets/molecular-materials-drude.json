@@ -1,0 +1,19 @@
+[
+  {
+    "id": "metal",
+    "label": "Drude金属",
+    "type": "lorentz_drude",
+    "parameters": {
+      "plasma_frequency": 0.3,
+      "strength": [
+        1.0
+      ],
+      "resonance": [
+        0.0
+      ],
+      "damping": [
+        0.01
+      ]
+    }
+  }
+]

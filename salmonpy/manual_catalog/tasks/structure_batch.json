@@ -1,0 +1,217 @@
+{
+  "id": "structure_batch",
+  "intent": "Prepare and explicitly execute many structures with per-item conditions and research records",
+  "intent_i18n": {
+    "ja": "多数構造を個別条件で準備・実行し結果と費用を記録する",
+    "en": "Prepare and run many structures with per-item settings and evidence"
+  },
+  "keywords": [
+    "batch",
+    "many structures",
+    "ASE",
+    "pymatgen",
+    "多数構造",
+    "バッチ計算",
+    "構造スクリーニング",
+    "研究結果記録",
+    "MPI batch",
+    "二段MPI",
+    "parameter sweep",
+    "パラメトリックラン",
+    "saved GS batch",
+    "TDDFT batch",
+    "保存GSバッチ",
+    "波形並列",
+    "molecular batch",
+    "分子バッチ",
+    "E-driven batch",
+    "grid_file",
+    "格子場バッチ",
+    "grid E/H batch",
+    "near-field batch",
+    "近接場バッチ",
+    "作成済みスナップショット",
+    "構造だけ",
+    "フォノンデータなし",
+    "snapshots without force constants"
+  ],
+  "api": [
+    "salmonpy.preparation.prepare_structure_batch",
+    "salmonpy.preparation.verify_structure_batch",
+    "salmonpy.preparation.run_structure_batch",
+    "salmonpy.outputs.read_research_record",
+    "salmonpy.dft.GroundStateResult.research_record_data",
+    "salmonpy.outputs.OutputArchive.research_record_data",
+    "salmonpy.fdtd.FDTDResult.research_record_data",
+    "salmonpy.bands.BandRun.research_record_data",
+    "salmonpy.ase_calculator.SalmonCalculator.research_record_data",
+    "salmonpy.ase.ASEBandRun.research_record_data",
+    "salmonpy.preparation.read_structure_batch_results",
+    "salmonpy.mpi_batch.plan_structure_batch",
+    "salmonpy.batch_tddft.prepare_from_file",
+    "salmonpy.batch_tddft.saved_gs_group",
+    "salmonpy.batch_tddft.check_cases",
+    "salmonpy.batch_tddft.plot_responses",
+    "salmonpy.batch_molecular.describe_gs",
+    "salmonpy.batch_molecular.prepare_from_file",
+    "salmonpy.batch_molecular.read_case",
+    "salmonpy.batch_molecular.check_cases",
+    "salmonpy.batch_molecular.saved_gs_group"
+  ],
+  "inputs": "Explicit item IDs, material IDs, StructureInput objects, JSON settings and selected local assets; an explicit trusted runner is required only for execution",
+  "outputs": "Per-item research records; optional caller-MPI subgroup execution with a merged report on caller rank zero",
+  "guide": "PREPARATION.md",
+  "guides": {
+    "ja": "PREPARATION.md",
+    "en": "PREPARATION.en.md"
+  },
+  "guide_section": {
+    "ja": "多数構造の準備と実行",
+    "en": "Prepare and run many structures"
+  },
+  "sample_files": [
+    {
+      "path": "examples/structure_batch.py",
+      "module": "salmonpy.examples.structure_batch"
+    },
+    "examples/inputs/structure_batch.json",
+    {
+      "path": "examples/structure_batch_mpi.py",
+      "module": "salmonpy.examples.structure_batch_mpi"
+    },
+    "examples/inputs/structure_batch_mpi.json",
+    "examples/jobs/structure_batch.slurm",
+    {
+      "path": "examples/prepare_tddft_batch.py",
+      "module": "salmonpy.examples.prepare_tddft_batch"
+    },
+    "examples/inputs/prepare_tddft_batch.json",
+    {
+      "path": "examples/plot_tddft_batch.py",
+      "module": "salmonpy.examples.plot_tddft_batch"
+    },
+    "examples/inputs/plot_tddft_batch.json",
+    {
+      "path": "examples/prepare_molecular_batch.py",
+      "module": "salmonpy.examples.prepare_molecular_batch"
+    },
+    "examples/inputs/prepare_molecular_batch.json",
+    "examples/inputs/prepare_molecular_grid_batch.json"
+  ],
+  "external_input_source": "salmon-inputs",
+  "examples": [
+    "from salmonpy.preparation import verify_structure_batch\nverified = verify_structure_batch(\"prepared-batch\")"
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "preparation_requires": "ASE for extxyz structures; pymatgen for pymatgen-json conversion as documented; saved molecular GS geometry also requires f90nml",
+    "execution_requires": "dependencies of the explicitly selected structure reader and user runner; metadata-only verification/result reading needs neither ASE nor solver; explicit MPI mode additionally requires mpi4py compatible with the chosen solver MPI runtime; saved-result figure generation additionally uses Matplotlib, without solver or MPI",
+    "api_import_requires": {
+      "salmonpy.ase_calculator.SalmonCalculator.research_record_data": [
+        "ase"
+      ]
+    }
+  },
+  "advisory": {
+    "guides": {
+      "ja": "PREPARATION.md",
+      "en": "PREPARATION.en.md"
+    },
+    "notes": [
+      "Preparation/verification and the external-JSON example never start calculations. Call run_structure_batch explicitly on an appropriate compute node, not a management node.",
+      "No automatic physics settings, MPI launcher, scheduler or result reuse. Explicit comm/group_sizes enables fixed subgroup queues. Custom JSON conditions are passed through to the trusted adapter.",
+      "Runner receives independent structure/settings and its own output directory; it must release states/processes and never modify prepared inputs.",
+      "Ordinary item errors do not stop other items. Unconverged SCF is review-required, not scientific failure or an automatic continuation.",
+      "Finished enumeration does not certify all results. Missing cost/convergence stay unknown; budget advice belongs to the selected backend.",
+      "Use a new output directory with explicit item_ids to rerun failed items. Preparing/submitting an external job requires outcome=prepared until it actually completes.",
+      "A saved GroundStateResult can supply research_record_data(report_directory=NEW_DIRECTORY) without SCF or copying restart arrays; diagnostics must be outside the saved GS.",
+      "SCF-converged does not establish grid or k-point convergence. Missing measurements stay unknown. TB-mBJ total energy is an unvalidated diagnostic, and this collector does not certify forces.",
+      "Batch runners may return saved GS objects or custom result objects implementing research_record_data(*, report_directory=None). Requested and recorded conditions are retained separately.",
+      "OutputArchive exports recorded metadata and array/file indexes without copying arrays or changing current signs/units/times. Saved diagnostics are retained but convergence remains not-assessed; archive completion does not certify the requested physical duration or scientific validity. No new plots are created by this archive collector.",
+      "FDTDResult exports recorded input hashes and saved observation/plane-file references without recalculating R/T or energy balance. BandRun exports the verified saved array archive and run/input/log references, keeping Hartree energies without Fermi/reference shifts. Both leave unassessed convergence and unknown costs explicit; no new plots or restart copies.",
+      "Calculator research export never starts ASE calculations. It uses the last successful saved GS and an owned eV/eV-per-angstrom snapshot, preserves NLCC force restrictions, and refuses stale export after a failed next calculation. Editing Atoms alone does not update recorded results.",
+      "ASE band export reads saved ASE JSON/reference values, preserving eV data and the explicit reference_ev without shifts or plotting. Underlying saved band evidence is linked, not recomputed.",
+      "Saved batch reading requires no ASE, solver or original inputs and starts no jobs/retries/MPI. verify=False lists metadata while always checking record hashes and item/material/outcome bindings; verify=True also checks evidence. Input bundle verification remains separate. Counts are execution outcomes, not scientific passes.",
+      "Use plan_structure_batch or the MPI example --check before submission; checks never initialize MPI or import the runner. Unknown backend settings and runtime capability require separate selected-backend checks.",
+      "All subgroup ranks call runner with comm=group. Use communicator-aware solver APIs; subprocess DFT.run and nested mpiexec are not supported inside group runners. Only the leader return is recorded.",
+      "Group errors are reconciled after each callback returns on every group rank. Process loss or a callback hung in an internal collective cannot be recovered by this batch executor.",
+      "For periodic ASE→DFT, select the packaged example dft_group as runner_factory with build_record/decomposition options. Run its --check before submission; PP/model/SCF/compiled-Libxc checks are input-only, not full ABI or physical validation.",
+      "runner_factory(comm=group, work_directory=...) yields one collective runner for the whole group queue; initialization/cleanup must be collective and finish before group communicator release. It is an alternative to runner, not a nested launcher.",
+      "DFT conditions include explicit save_restart. True saves a direct SCF checkpoint and requests regular GS restart output where supported; false suppresses both. Unconverged SCF is recorded for review with residual figures, never automatically propagated to TDDFT.",
+      "For saved periodic GS waveforms use prepare_tddft_batch --write-input, edit the external JSON, prepare NEW_CAMPAIGN, then structure_batch_mpi NEW_CAMPAIGN/run.json --check before explicit MPI --run. Preparation never starts SCF, TDDFT or MPI and does not copy GS arrays.",
+      "The saved-GS builtin uses a fresh TDDFT state per case and retains at most one model per group. Source paths must be shared/readable. Measured electron number is optional; background current is retained. Short execution comparisons do not establish physical convergence.",
+      "After execution use plot_tddft_batch with external JSON to plot saved currents and optional measured electron number. It needs Matplotlib but neither original GS/inputs nor solver/MPI. Missing/failed cases remain explicit; figures do not certify convergence.",
+      "Molecular batches use prepare_molecular_batch, then common structure_batch_mpi --check/--run. The supported initial route is scalar isolated fixed-ion PZ/B3LYP/VWN3/VWN5 with uniform E or complete prepared grid E/H; select drive_file or grid_file as described in PREPARATION. Each group_size includes one controller plus electronic ranks. No SCF/GS copies; source convergence is user-reviewed. Dedicated-worker deep failures may terminate the job; ordinary callback recovery is not a native-failure guarantee. PZ requires explicit build-time queried support in the library record; preparation checks it. No PZ support is inferred from B3LYP.",
+      "Select observable=dipole for molecular saved-result plots, current for bulk current. Do not treat molecular dipoles as bulk current densities.",
+      "For grid E/H cases, retain source grid geometry, vacuum atomic units and field-step convention. Preparation/check_cases validate file format and dt before execution. Full histories remain on the controller, not broadcast as arrays to electronic ranks. Stored source-only FDTD fields drive a one-way response; a feedback trajectory is a different calculation. Completion and replay equality do not certify physical convergence.",
+      "Use prepare_molecular_batch --write-grid-input NEW.json to export a grid-E/H configuration template only. It does not read GS, create field histories or start calculations. Edit all paths and dt, then prepare and run the existing --check before explicit execution.",
+      "For prepared grid E/H, the selected molecular audit checks the mapped integration center against each component grid with the same boundary tolerance as the solver. Full electronic-grid, stencil-halo and nonlocal-projector path coverage remains not_checked; this is not a full Hamiltonian-domain certificate. Custom runners are unaffected.",
+      "For already-generated phonon snapshots, this structure-file route requires no force constants, QE result or phonopy. Use distinct item IDs with a common material_id and retain generator/temperature records as extra assets. Select the DFT group adapter for GS; its SCF checkpoints are not process-based GS/1 bundles. Use the retained-GS restart/model interface before TDDFT. This does not certify the source thermal distribution.",
+      "Snapshot-only structure batches do not automatically check phonon XC/pseudopotential correspondence. Compare known generation conditions with the electronic settings and report unknowns or differences; use the reference-model thermal route when its correspondence checks are required.",
+      "Within the human-reviewed research workflows, even an approved series stops after each new GS: save and show residual plots, wait for the human, then start the next not-yet-started calculation. Split generic batch/combined runners if they cannot pause; do not cancel already-running independent work without permission. This does not restrict the generic API.",
+      "The generic batch API continues the queue after ordinary item errors, including an item recorded as SCF review-required; it is not a human-approval lock. For a research stage that must pause after each new GS, select one item with item_ids=[chosen_id], save and show its residuals, then wait for human review before a new call. Do not cancel independent already-running MPI work automatically. finished refers to queue enumeration, not all-success or scientific convergence."
+    ]
+  },
+  "contracts": [
+    "salmonpy.research-record/1",
+    "salmonpy.structure-batch/1",
+    "salmonpy.structure-batch-results/1",
+    "salmonpy.band-run/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.research-record/1": [
+      {
+        "api": "salmonpy.outputs.read_research_record",
+        "checks": [
+          "salmonpy/outputs.py:read_research_record",
+          "salmonpy/outputs.py:_research_metadata"
+        ],
+        "scope": "record structure; artifact bytes checked with verify=True, no unit or convergence certification"
+      }
+    ],
+    "salmonpy.structure-batch/1": [
+      {
+        "api": "salmonpy.preparation.verify_structure_batch",
+        "checks": [
+          "salmonpy/preparation.py:verify_structure_batch"
+        ],
+        "scope": "input item references and file integrity; no execution, custom-condition semantics or scientific certification"
+      },
+      {
+        "api": "salmonpy.batch_molecular.read_case",
+        "checks": [
+          "salmonpy/batch_molecular.py:read_case"
+        ],
+        "scope": "selected scalar molecular GS/geometry identity and field input: exactly one uniform E or prepared-grid E/H history, checked finite arrays and matching zero-origin dt; no solver loading or convergence certification"
+      }
+    ],
+    "salmonpy.structure-batch-results/1": [
+      {
+        "api": "salmonpy.preparation.read_structure_batch_results",
+        "checks": [
+          "salmonpy/preparation.py:read_structure_batch_results"
+        ],
+        "scope": "saved item/outcome/record bindings; verify=False still checks record hashes but skips referenced evidence files; no job execution or input-bundle verification"
+      },
+      {
+        "api": "salmonpy.batch_tddft.plot_responses",
+        "checks": [
+          "salmonpy/batch_tddft.py:plot_responses"
+        ],
+        "scope": "selected item identity, saved evidence and current/time unit agreement before plotting; no scientific assessment or recalculation"
+      }
+    ],
+    "salmonpy.band-run/1": [
+      {
+        "api": "salmonpy.bands.BandRun.research_record_data",
+        "checks": [
+          "salmonpy/bands.py:BandRun.research_record_data"
+        ],
+        "scope": "completed saved-report/output-archive agreement and available raw input hash; unchanged Hartree export, optional evidence references; not full input completeness, raw-band rederivation, energy-reference choice or physical convergence"
+      }
+    ]
+  },
+  "order": 840
+}

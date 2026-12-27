@@ -1,0 +1,182 @@
+{
+  "id": "optical_materials",
+  "intent": "Read measured optical constants and adopted LD/CP or band-edge references; compare fit families for the material and band",
+  "keywords": [
+    "optical_materials",
+    "experimental data",
+    "CC0",
+    "gold",
+    "silver",
+    "copper",
+    "aluminum",
+    "silicon",
+    "実験データ",
+    "光学定数",
+    "材料一覧",
+    "SiO2",
+    "Al2O3",
+    "TiO2",
+    "Ta2O5",
+    "HfO2",
+    "oxide",
+    "tensor",
+    "LiNbO3",
+    "lithium niobate",
+    "second harmonic generation",
+    "difference-frequency generation",
+    "差周波発生",
+    "第2高調波",
+    "ニオブ酸リチウム",
+    "酸化物",
+    "テンソル",
+    "critical point",
+    "CP fit",
+    "臨界点",
+    "epsilon infinity",
+    "Tauc Lorentz",
+    "Cody Lorentz",
+    "TL CL",
+    "透明域",
+    "吸収端",
+    "Urbach",
+    "GaP",
+    "リン化ガリウム",
+    "AAA",
+    "rational approximation",
+    "有理関数近似",
+    "透明域の吸収",
+    "フィット方式",
+    "金属 ギャップ",
+    "fit selection",
+    "model selection"
+  ],
+  "api": [
+    "salmonpy.optical_materials.list_materials",
+    "salmonpy.optical_materials.load_material",
+    "salmonpy.optical_materials.OpticalMaterial",
+    "salmonpy.optical_materials.wavelength_to_frequency",
+    "salmonpy.optical_materials.OpticalMaterial.model",
+    "salmonpy.optical_materials.OpticalFrequencyTensorMaterial.fdtd_ld_model",
+    "salmonpy.fdtd.chi2_axis_current",
+    "salmonpy.critical_point.CriticalPoint",
+    "salmonpy.critical_point.CPTerm",
+    "salmonpy.critical_point_fit.fit_critical_point",
+    "salmonpy.band_edge.BandEdge",
+    "salmonpy.band_edge.BandOscillator",
+    "salmonpy.band_edge.fit_band_edge",
+    "salmonpy.band_edge.reference_diagnostics",
+    "salmonpy.band_edge.BandEdge.impulse_response",
+    "salmonpy.band_edge.approximate_band_edge",
+    "salmonpy.critical_point.CriticalPoint.impulse_response",
+    "salmonpy.optical_materials.OpticalMaterial.band_edge_model",
+    "salmonpy.optical_fit.plan_optical_fit",
+    "salmonpy.optical_fit.fit_optical_candidates"
+  ],
+  "inputs": "Material dataset ID for stored models; for comparisons explicit material class, band, edge presence, actual candidate conditions and reporting windows",
+  "outputs": "The catalog returns source and validation metadata and identifies each dataset's applicable bands and FDTD route. model() returns the adopted scalar LD, scalar CP, tensor LD, or frequency-domain reference and its report for that ID. Use --material ID --usage to see the evaluation API and any time-domain loader. The two LiNbO3 entries provide 400–1700 nm frequency-domain tensors in crystal x, y, z order. fdtd_ld_model(optic_axis=...) gives their equivalent lossless LD tensors for FDTD and takes the optic-axis unit vector in lab coordinates. The LN entries record the 400–1700 nm transmission, reflection and phase benchmark for a 700 nm slab in vacuum. The LiNbO3 metadata includes a separate type-0 SHG d33 magnitude for a 1064 nm fundamental. The X-cut film records numerically validated undepleted-pump configurations for 1064 to 532 nm SHG and 800/1550 to 1653.33 nm DFG, using a bulk d33 proxy. See the optical guide for the coordinate-grid current route. For AlN, Ge and alpha-MoO3, fdtd_cp_model(axis) loads the separate scalar CP model for a selected eigenpolarization. For gap-bulk-three-component, model() gives the 200–1700 nm isotropic bulk GaP reference with independent indirect-edge, direct-transition and UV components. fdtd_cp_model(\"isotropic\") gives the adopted CP243 for coordinate-grid FDTD. The 100 nm vacuum-film benchmark records grid and window errors, the material approximation error near 400 nm and the weak-absorption limit near 550 nm. The same GaP entry documents 1313 to 656.5 nm SHG using measured bulk |d14| and a (110) slab with orthogonal pump and generated polarizations. See nonlinear_optics.shg_d14_1313_nm for the CP243 and quadratic-current example, convergence and [001] polarization control. GaP also documents (110) DFG from 800 and 1550 nm to 1653.33 nm under nonlinear_optics.dfg_d14_800_1550_nm. This record includes the Miller-scaled coefficient, sensitivity to the measurement anchor, both analytic comparisons and the two null controls. band_edge_model() returns continuous-frequency references where provided. Plan-only output shows proposed families and actual cases separately; explicit fits return measured/window/PCHIP-reference errors and optional causal-conversion errors without adopting coefficients or starting FDTD.",
+  "guide": "OPTICAL_DATA.md",
+  "guide_section": {
+    "ja": "カタログ全モデルからFDTDへ",
+    "en": "Use any catalog model in the optical and FDTD workflows"
+  },
+  "examples": [],
+  "external_input_source": "refractiveindex-info-cc0",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct",
+    "execution": "Listing, stored-model loading and planning are offline; fit and plotting optional dependencies depend on the selected operation, as described in advisory notes."
+  },
+  "sample_files": [
+    {
+      "path": "examples/optical_materials.py",
+      "module": "salmonpy.examples.optical_materials"
+    },
+    {
+      "path": "examples/band_edge_fit.py",
+      "module": "salmonpy.examples.band_edge_fit"
+    },
+    {
+      "path": "examples/band_edge_rational.py",
+      "module": "salmonpy.examples.band_edge_rational"
+    },
+    {
+      "path": "examples/optical_fit_selection.py",
+      "module": "salmonpy.examples.optical_fit_selection"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "実験光学定数・採用済みLD/CP・吸収端モデルを読み、材料と帯域に応じた方式を比較する",
+    "en": "Read measured optical constants and adopted LD/CP or band-edge references; compare fit families for the material and band"
+  },
+  "guides": {
+    "ja": "OPTICAL_DATA.md",
+    "en": "OPTICAL_DATA.en.md"
+  },
+  "scipy_fitting": {
+    "optional_extra": "fit",
+    "methods": {
+      "ld": "existing bounded LD fit; native optimizer or optional SciPy TRF",
+      "cp": "passivity-constrained SciPy SLSQP",
+      "tl_cl": "existing band-edge fit with SciPy least-squares",
+      "causal_conversion": "optional SciPy AAA; separate from fitting and FDTD execution"
+    },
+    "scope": "Stored models and plan-only discovery need no SciPy. Fit requirements depend on the selected case; plotting additionally needs Matplotlib.",
+    "quality": "Optimizer termination, residual acceptance and human adoption are distinct. Inspect actual measured/window errors, interpolation-reference curves and conversion errors."
+  },
+  "tensor_contract": {
+    "shape": "(...,3,3)",
+    "axes": [
+      "x",
+      "y",
+      "z"
+    ],
+    "scope": "epsilon_tensor embeds scalar source samples as one isotropic diagonal component; this is not measured anisotropy or a tensor API on every returned model.",
+    "native_limit": "LD tensor interfaces support the reciprocal symmetric cases documented in LD and FDTD_MATERIALS. CP (including adopted oxide approximations) is isotropic in coordinate-grid FDTD; LD tensor, subpixel and LDState support must not be inferred for CP."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "OPTICAL_DATA.md",
+      "en": "OPTICAL_DATA.en.md"
+    },
+    "notes": [
+      "List all stored models with python -m salmonpy.examples.optical_materials. Use --material ID --usage for offline material-specific loader, bands and evidence. The bilingual optical guide links each representation to its FDTD preparation route.",
+      "TiO2, Al2O3, Ta2O5 and HfO2 default to their user-adopted Cody-Lorentz-with-Urbach causal approximations. Continuous-frequency references are available with band_edge_model(). Silver defaults to the adopted cp8-refit-20261209 (one Drude plus seven resonant terms). Its relative RMS is 2.325% and maximum normalized measured-point error is 26.7%; inspect residuals. Silicon defaults to cp5-refit-20261209 (five resonant terms, no Drude): relative RMS 1.2555%, maximum normalized source-point error 3.9156%, calibrated 1.6000–5.9012 eV; no exact zero-loss gap. SiO2 retains its LD default; other CP candidates remain explicit alternatives. HfO2 now defaults to cl2-cl6-urbach-10ev-20261209: independent CL2 + CL6 effective edges, 79 CP terms, 1.5041–9.9949 eV, RMS 0.0740%, maximum normalized source-point error 0.326%. band_edge_model() returns the summed reference; reference.config.components holds its component configurations. This calibration is not an out-of-band or time-propagation guarantee. With multiple cp_fits choose cp_model(name). Background-at-least-one refits trade fit accuracy for timestep cost; inspect the FDTD_MATERIALS comparison. Coordinate FDTDState/MPIFDTDState support isotropic CP only; namelist, embedded/NativeEHField, subpixel, LDState and tensor CP routes are not supported. CP stored energy is not tracked, so affected energy-balance columns are NaN with energy_balance_applicable=False. Passivity uses sampled grids/tail/asymptotic checks, not an all-frequency proof.",
+      "Material-aware fit selection: the user declares metal/gapped/transparent, intended band and edge presence. plan_optical_fit proposes families without calculation. fit_optical_candidates compares explicit cases; failures do not adopt coefficients. Export/edit optical_fit_selection JSON, inspect its plan-only output, obtain human confirmation before --run, then show plots and ask for adoption before any separate FDTD step. Combined free-carrier/gap-edge automated fitting is not provided.",
+      "Plan-only review must inspect material and actual cases as well as suggested_families. Changing plan does not rewrite the fit cases. Fit algorithms differ: LD native/TRF, CP SLSQP, TL/CL least-squares, AAA conversion; do not pass LD optimizer arguments to CP. Catalog browsing and plan-only use require neither SciPy nor Matplotlib. Evaluating the stored AlN and Ge Gaussian references requires salmonpy[analysis]. Selected fits and plots have their own dependencies.",
+      "Comparison windows use neutral max_abs_imag_error and samples. Empty windows have no_samples and null errors, distinct from genuine zero error. Whole-band transparency splits require explicit transparent_max_ev in eV; omitted/null produces no split. Window names and band endpoints are not inferred transparent limits. Causal-conversion transparent_max_energy is a separate explicit atomic-unit setting.",
+      "CP work-based budget is available through coordinate_work_balance(times, values), FDTDState/MPIFDTDState.work_balance_history and explicit CoordinateEHField.gather_energy_balance(). Material work includes reversible storage plus dissipation, not heat alone. See FDTD_MATERIALS: separate stored-energy/heat columns remain inapplicable/NaN for CP. The work residual does not certify material convergence or positivity of individual CP residues."
+    ]
+  },
+  "contracts": [
+    "salmonpy.optical-materials/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.optical-materials/1": [
+      {
+        "api": "salmonpy.optical_materials.list_materials",
+        "checks": [
+          "salmonpy/optical_materials.py:_index"
+        ],
+        "scope": "offline catalog identity and license-byte integrity; not experimental/model quality certification"
+      },
+      {
+        "api": "salmonpy.optical_materials.load_material",
+        "checks": [
+          "salmonpy/optical_materials.py:_index",
+          "salmonpy/optical_materials.py:load_material"
+        ],
+        "scope": "selected local table path/hash and finite ordered supported nk data before conversion; no acquisition or fitting"
+      },
+      {
+        "api": "salmonpy.optical_materials.OpticalMaterial.model",
+        "checks": [
+          "salmonpy/optical_materials.py:OpticalMaterial.model"
+        ],
+        "scope": "selected stored parameter hash before construction; curation/residual warnings remain advisory and scalar tensor embedding assumes isotropy"
+      }
+    ]
+  },
+  "order": 570
+}

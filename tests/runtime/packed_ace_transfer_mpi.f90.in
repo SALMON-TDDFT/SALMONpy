@@ -1,0 +1,256 @@
+ ! Exercise the standalone column helper separately from the dense-only payload routes.
+ subroutine sparse_fixture(p,n,lo,count)
+  type(numeric_payload),intent(out) :: p
+  integer :: n,lo,count,j,k,g,m
+  associate(a=>p%ace)
+   a%packed=.true.;a%grid_rows=11;a%dv=.125d0;a%condition=3d0
+   allocate(a%offset(count+1),a%metric_factor(n,n))
+   a%offset(1)=1
+   do j=1,count
+    g=lo+j-1
+    a%offset(j+1)=a%offset(j)+mod(g*5,12)
+   enddo
+   m=a%offset(count+1)-1
+   allocate(a%row(m),a%values(m))
+   do j=1,count
+    g=lo+j-1
+    do k=a%offset(j),a%offset(j+1)-1
+     a%row(k)=k-a%offset(j)+1
+     a%values(k)=cmplx((100*g+a%row(k))/7d0,merge(-0d0,-g/11d0,a%row(k)==1),8)
+    enddo
+   enddo
+   do j=1,n
+    do k=1,n
+     a%metric_factor(k,j)=cmplx((k+j*100)/9d0,merge(-0d0,k/7d0,j==k),8)
+    enddo
+   enddo
+  end associate
+ end subroutine
+
+ subroutine sparse_equal(p,q)
+  type(numeric_payload) :: p,q
+  integer :: m
+  associate(a=>p%ace,b=>q%ace)
+   if(.not.a%packed.or.a%grid_rows/=b%grid_rows.or.a%dv/=b%dv.or.a%condition/=b%condition)error stop 'packed meta'
+   if(size(a%offset)/=size(b%offset).or.size(a%row)/=size(b%row))error stop 'packed counts'
+   if(any(a%offset/=b%offset).or.any(a%row/=b%row))error stop 'packed indices'
+   if(size(a%values)/=size(b%values).or.any(shape(a%metric_factor)/=shape(b%metric_factor)))error stop 'packed shape'
+   m=2*size(b%values)
+   if(any(transfer(a%values,0_8,m)/=transfer(b%values,0_8,m)))error stop 'packed value bits'
+   m=2*size(b%metric_factor)
+   if(any(transfer(a%metric_factor,0_8,m)/=transfer(b%metric_factor,0_8,m)))error stop 'metric bits'
+  end associate
+ end subroutine
+
+ subroutine orbital_dispatch(exchange,shard,first,lo,count,tl,tc,ios,layout)
+  type(numeric_payload) :: exchange,shard
+  logical :: first
+  integer :: lo,count,tl,tc,ios,span(2)
+  integer(8) :: layout(3)
+  type grid
+   integer :: num(3)
+  end type
+  type system_info
+   integer :: no,nk
+  end type
+  type interval
+   integer :: io_s,io_e
+  end type
+  type context
+   type(grid) :: lg
+   type(system_info) :: system
+   type(interval) :: info
+  end type
+  type(context) :: ctx
+  ctx%lg%num=[1,int(layout(1)),1]
+  ctx%system=system_info(int(layout(2)),int(layout(3)))
+  ctx%info=interval(tl,tl+tc-1)
+  span=[lo,lo+count-1]
+  !ORBITAL_CALL
+ end subroutine
+
+ subroutine packed_trials(rank)
+  integer :: rank,n,old,i,lo,count,tl,tc,fault,status,j,code,m,boxes(1,2,16),used,owners(23),allowners(23),bad,rejected
+  integer(8) :: volume,layout(3)
+  integer :: location(3),empty
+  type(numeric_payload) :: src,dst,expected,before
+  logical :: first
+  location=1
+  do n=9,23,14
+   layout=[11_8,int(n,8),1_8]
+   old=merge(13,7,n==9)
+   tl=1+n*(15-rank)/16;tc=1+n*(16-rank)/16-tl
+   call comm_summation(merge(1,0,tc==0),empty,MPI_COMM_WORLD)
+   if(empty/=max(16-n,0))error stop 'empty receivers'
+   call sparse_fixture(expected,n,tl,tc)
+   do fault=0,10
+    status=0;first=.true.;used=0;volume=0
+    dst=expected
+    dst%ace%condition=99d0
+    do i=old-1,0,-1
+     lo=1+n*i/old;count=1+n*(i+1)/old-lo
+     if(rank==i)call sparse_fixture(src,n,lo,count)
+     if(rank==i)m=size(src%ace%values)
+     call MPI_Bcast(m,1,MPI_INTEGER,i,MPI_COMM_WORLD,code)
+     if(rank/=i)then
+      src=numeric_payload()
+      allocate(src%ace%offset(count+1),src%ace%row(m),src%ace%values(m),src%ace%metric_factor(n,n))
+      src%ace%packed=.true.;src%ace%grid_rows=11;src%ace%dv=.125d0;src%ace%condition=3d0
+     endif
+     call MPI_Bcast(src%ace%offset,count+1,MPI_INTEGER,i,MPI_COMM_WORLD,code)
+     call MPI_Bcast(src%ace%row,m,MPI_INTEGER,i,MPI_COMM_WORLD,code)
+     call MPI_Bcast(src%ace%values,m,MPI_DOUBLE_COMPLEX,i,MPI_COMM_WORLD,code)
+     call MPI_Bcast(src%ace%metric_factor,n*n,MPI_DOUBLE_COMPLEX,i,MPI_COMM_WORLD,code)
+     if(status/=0)cycle
+     before=dst
+     if(rank==0.and.i==old-1)then
+      select case(fault)
+      case(1)
+       src%ace%offset(1)=0
+      case(2)
+       src%ace%row(1)=12
+      case(3)
+       src%ace%values(1)=ieee_value(0d0,ieee_quiet_nan)
+      case(4)
+       src%ace%metric_factor(1,1)=ieee_value(0d0,ieee_positive_inf)
+      case(5)
+       src%ace%metric_distributed=.true.
+      case(6)
+       lo=n+1
+      case(7)
+       cycle
+      case(8)
+       call hse_merge_packed_columns(dst%ace,src%ace,first,lo,count,tl,tc,status)
+       if(status/=0)error stop 'initial duplicate'
+       first=.false.
+       call checkpoint_cover_tile(boxes,used,volume,[lo],[lo+count-1],[1],[n],status)
+      end select
+     endif
+     if(rank==0.and.i==0.and.fault==9)src%ace%metric_factor(1,1)=0d0
+     ! Nonempty partitions use the production payload dispatcher. Zero-width
+     ! shards are supported only by the standalone sparse helper.
+     if(n==23)then
+      call orbital_dispatch(dst,src,first,lo,count,tl,merge(n+1,tc,fault==10),status,layout)
+     else if(fault==10)then
+      call hse_merge_packed_columns(dst%ace,src%ace,first,lo,count,tl,n+1,status)
+     else
+      call hse_merge_packed_columns(dst%ace,src%ace,first,lo,count,tl,tc,status)
+     endif
+     if(status/=0)then
+      if(status/=11)error stop 'wrong refusal'
+      call sparse_equal(dst,before)
+      cycle
+     endif
+     if(count>0)call checkpoint_cover_tile(boxes,used,volume,[lo],[lo+count-1],[1],[n],status)
+     first=.false.
+    enddo
+    ! The helper has no donor ledger. Check complete and unique coverage separately.
+    if(.not.checkpoint_cover_complete(volume,[1],[n]).and.status==0)then
+     if(fault/=7)error stop 'unexpected coverage'
+     status=11
+    endif
+    if(status==0)call sparse_equal(dst,expected)
+    bad=merge(16,1,fault==10)
+    if(fault==0)bad=0
+    call checkpoint_collective_status(status)
+    if(status/=bad)error stop 'packed fault sources'
+    call comm_summation(merge(1,0,status/=0),rejected,MPI_COMM_WORLD)
+    if(rejected/=merge(16,0,bad/=0))error stop 'packed vote'
+    if(fault==0)then
+     owners=0;owners(tl:tl+tc-1)=rank+1
+     call MPI_Allreduce(owners,allowners,n,MPI_INTEGER,MPI_SUM,MPI_COMM_WORLD,code)
+     do j=1,n
+      if(allowners(j)/=16-(16*j-1)/n)error stop 'packed owner'
+     enddo
+    endif
+    if(rank==0)print *, 'PACKED PASS n,empty,fault,rejected',n,empty,fault,rejected
+   enddo
+   call sparse_fixture(src,n,1,n)
+   do j=1,6
+    dst=expected;before=dst;status=0
+    select case(j)
+    case(1)
+     call hse_merge_o_payload(dst,src,.true.,1,n,tl,tc,status)
+    case(2)
+     call hse_merge_r_payload(dst,src,.true.,location,location,location,location,status)
+    case(3)
+     call hse_merge_k_payload(dst,src,.true.,1,1,1,1,status)
+    case(4:6)
+     layout(j-3)=layout(j-3)+1
+     call orbital_dispatch(dst,src,.true.,1,n,1,n,status,layout)
+     layout(j-3)=layout(j-3)-1
+    end select
+    if(status/=11)error stop 'unsupported route accepted packed data'
+    call sparse_equal(dst,before)
+    call checkpoint_collective_status(status)
+    if(status/=16)error stop 'dense refusal vote'
+    if(rank==0)print *, 'REFUSAL PASS n,route,rejected',n,j,status
+   enddo
+  enddo
+ end subroutine
+
+ ! Isolate the periodic, nonsymmetric owner predicate. No GS or RT initialization.
+ integer(c_int) function owner_profile(mesh,norb,pbe,learned,gs) bind(c) result(admit)
+  integer(c_int),value :: mesh,norb,pbe,learned,gs
+  type k_input
+   logical :: use_symmetry=.false.
+  end type
+  type model
+   integer :: kmesh(3),no=23,nspin=1,nk
+   real(8) :: rocc(23,1,1)=2d0,wtk(1)=1d0
+   real(8) :: primitive_a(3,3)=0d0,vec_k(3)=0d0
+   type(k_input) :: kpoint_input
+  end type
+  type layout
+   integer :: isize_k=1,isize_r=1,isize_o,numm=1
+  end type
+  type(model) :: system
+  type(layout) :: info
+  integer :: j
+  logical :: orbital_gs,kspace_gs,kspace_rt,rsh_owner,ok
+  real(8) :: offdiag(3,3)
+  real(8),parameter :: temperature=-1d0,exx_mlwf_radius=0d0,exx_mlwf_norm_fraction=0d0
+  character(*),parameter :: yn_periodic='y',yn_spinorbit='n',yn_dc='n',yn_hse_wannier='n'
+  character(*),parameter :: exx_local_backend='cpu',exx_pair_screening='off',exx_kpoint_backend='cpu'
+  integer,parameter :: hse_q_reduction(3)=1
+  character(*),parameter :: yn_md='n',yn_conventional_from_dcdft='n'
+  character(*),parameter :: propagator='hse_taylor4'
+  character(16) :: theory,exx_factor_mode
+  theory='tddft_response'
+  if(gs/=0)theory='dft'
+  exx_factor_mode='off'
+  if(learned/=0)exx_factor_mode='learned'
+  info%isize_o=norb
+  system%kmesh=mesh;system%nk=mesh**3
+  do j=1,3
+   system%primitive_a(j,j)=8d0
+  enddo
+  !OWNER_PROFILE
+  admit=merge(1,0,ok)
+ contains
+  function system_functional(input) result(name)
+   type(model) :: input
+   character(5) :: name
+   name='hse06'
+   if(pbe/=0)name='pbe0'
+  end function
+ end function
+
+ integer(c_int) function rt_admission(nproc_ob,nproc_k,spatial,nstate,nelec,shift,pbe,learned) bind(c) result(ok)
+  integer(c_int),value :: nproc_ob,nproc_k,spatial,nstate,nelec,shift,pbe,learned
+  integer :: nproc_rgrid(3),num_kgrid(3)
+  real(8) :: dk_shift(3)
+  logical,parameter :: use_symmetry=.false.
+  character(8) :: xc,exx_factor_mode
+  character(*),parameter :: propagator='hse_taylor4',exx_local_backend='cpu',exx_kpoint_backend='cpu'
+  character(*),parameter :: exx_pair_screening='off',yn_conventional_from_dcdft='n'
+  real(8),parameter :: exx_mlwf_radius=0d0,exx_mlwf_norm_fraction=0d0
+  nproc_rgrid=[spatial,1,1];num_kgrid=1;dk_shift=shift
+  xc='hse06';exx_factor_mode='off'
+  if(pbe/=0)xc='pbe0'
+  if(learned/=0)exx_factor_mode='learned'
+  ok=0
+  !RT_ADMISSION
+  ok=1
+900 return
+ end function

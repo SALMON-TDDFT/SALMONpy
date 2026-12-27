@@ -1,0 +1,77 @@
+{
+  "id": "extend_workflow",
+  "intent": "既存の計算に機能を追加し、手元のモデル・GS・波形・出力を再利用する",
+  "intent_i18n": {
+    "ja": "既存の計算に機能を追加",
+    "en": "Extend an existing workflow using saved models, GS, pulses and output"
+  },
+  "keywords": [
+    "既存の計算に機能を追加",
+    "新しい機能",
+    "追加機能",
+    "使い慣れた",
+    "既存計算",
+    "extend existing workflow",
+    "returning user",
+    "add a feature",
+    "reuse existing calculation"
+  ],
+  "api": [
+    "salmonpy.manual.search",
+    "salmonpy.manual.task_details"
+  ],
+  "inputs": "Existing working environment, model or saved GS, waveform/output, desired addition and known resource budget.",
+  "outputs": "Task-specific recipes linking reusable input, additional dependencies, minimal examples and expected results. This guide launches no calculation.",
+  "guide": "examples/README.md",
+  "guides": {
+    "ja": "examples/README.md",
+    "en": "examples/README.en.md"
+  },
+  "sample_files": [
+    "examples/outputs_roundtrip.py",
+    "examples/mpi_mixed_native.py"
+  ],
+  "examples": [],
+  "external_input_source": "packaged-examples",
+  "environment": {
+    "python": ">=3.10",
+    "import_requires": []
+  },
+  "guide_section": {
+    "ja": "今ある計算に機能を追加する",
+    "en": "Add a feature to an existing calculation"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "examples/README.md",
+      "en": "examples/README.en.md"
+    },
+    "notes": [
+      "For a known working installation, skip reinstalling and repeating quickstart. Reuse known memory/CPU/environment answers. Inspect only requirements added by the new feature.",
+      "Read the chosen component guide before execution. GS reuse does not establish physical convergence. Distinguish exact SCF restart from an initial guess, and output archives from restart checkpoints.",
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: outputs_roundtrip. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [
+    "salmonpy.manual/3"
+  ],
+  "contract_bindings": {
+    "salmonpy.manual/3": [
+      {
+        "api": "salmonpy.manual.search",
+        "checks": [
+          "salmonpy/manual.py:_validate_catalog"
+        ],
+        "scope": "catalog references to reviewed contracts and labelled advisory guidance"
+      },
+      {
+        "api": "salmonpy.manual.task_details",
+        "checks": [
+          "salmonpy/manual.py:_validate_catalog"
+        ],
+        "scope": "catalog references to reviewed contracts and labelled advisory guidance"
+      }
+    ]
+  },
+  "order": 680
+}

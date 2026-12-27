@@ -1,0 +1,64 @@
+{
+  "id": "dft_material_config",
+  "intent": "物質設定からDFTを作り、物質IDをGSとTDDFT状態へ引き継ぐ",
+  "intent_i18n": {
+    "ja": "物質設定からDFTとGS経由TDDFTを実行する",
+    "en": "Resolve DFT material inputs and retain identity through GS to TDDFT"
+  },
+  "keywords": [
+    "DFT config",
+    "TDDFT config",
+    "物質設定 DFT",
+    "GS ID",
+    "擬ポテンシャル 設定",
+    "configured_si",
+    "GS model inputs",
+    "GS入力所有",
+    "salmonpy_gs_model",
+    "native GS sequential",
+    "tbmbj",
+    "cval",
+    "dft_tbmbj"
+  ],
+  "api": [
+    "salmonpy.builtin_materials.builtin_material_registry",
+    "salmonpy.builtin_materials.ConfiguredGroundState"
+  ],
+  "inputs": "Explicit local structure/PP/XC/kmesh/states/grid; runtime and SCF settings supplied only at run",
+  "outputs": "DFT model, ID-bearing GS result and existing independent A/c-driven TDDFT states",
+  "guide": "DFT_CONFIG.md",
+  "guides": {
+    "ja": "DFT_CONFIG.md",
+    "en": "DFT_CONFIG.en.md"
+  },
+  "sample_files": [
+    "examples/configured_si.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy",
+      "ase",
+      "f90nml"
+    ],
+    "native": "Explicit verified DFT/TDDFT runtime for execution, none for resolution",
+    "scope": "Existing periodic unpolarized CPU/single-rank contracts; no full input convergence or automatic PP/XC provenance certification, arbitrary saved-GS recipe, MPI assignment or disk ID propagation"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "DFT_CONFIG.md",
+      "en": "DFT_CONFIG.en.md"
+    },
+    "notes": [
+      "DFT.run uses a separate process. Retained in-process GS, HSE, SOC and SCF checkpointing use the separately documented NativeGSSession interfaces and supported configurations; these capabilities are not automatically inherited by every configuration wrapper."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "guide_section": {
+    "ja": "入力レシピ",
+    "en": "Recipe"
+  },
+  "order": 330
+}

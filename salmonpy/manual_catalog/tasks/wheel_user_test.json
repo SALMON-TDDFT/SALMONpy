@@ -1,0 +1,51 @@
+{
+  "id": "wheel_user_test",
+  "intent": "wheel導入から5種類の公式例を利用テストする",
+  "intent_i18n": {
+    "ja": "wheel導入から5種類の公式例を利用テストする",
+    "en": "Test wheel installation and five official examples"
+  },
+  "keywords": [
+    "wheel",
+    "利用テスト",
+    "初見",
+    "installation",
+    "user test",
+    "resource measurement",
+    "資源計測"
+  ],
+  "api": [],
+  "inputs": [
+    "Compatible local wheel",
+    "New output directory",
+    "User memory/CPU allowance"
+  ],
+  "outputs": [
+    "report.json",
+    "Per-stage stdout/stderr and outcomes",
+    "Example output files"
+  ],
+  "guide": "Source checkout: docs/wheel-user-test.md",
+  "guides": {
+    "ja": "docs/wheel-user-test.md",
+    "en": "docs/wheel-user-test.en.md"
+  },
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10; must match wheel",
+    "requires_full_salmon": false,
+    "import_requires": [],
+    "source_tool_required": true
+  },
+  "advisory": {
+    "guides": {
+      "ja": "docs/wheel-user-test.md",
+      "en": "docs/wheel-user-test.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 200
+}

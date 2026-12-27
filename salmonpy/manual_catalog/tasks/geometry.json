@@ -1,0 +1,59 @@
+{
+  "id": "geometry",
+  "intent": "物質構造と格子を確認する",
+  "keywords": [
+    "構造",
+    "geometry",
+    "格子",
+    "shape",
+    "material grid"
+  ],
+  "api": [
+    "salmonpy.geometry.Geometry.material_ids",
+    "salmonpy.geometry.Geometry.slice"
+  ],
+  "inputs": "Grid and ordered Shapes",
+  "outputs": "material ID grid or slice",
+  "guide": "WORKFLOWS.ja.md",
+  "examples": [
+    "from salmonpy.geometry import Grid, Shape, Geometry\ngrid = Grid(counts=(32, 32, 32), spacing=(2., 2., 2.))\ngeometry = Geometry(grid, (Shape(\"ellipsoid\", size=(8., 8., 8.)),))\nmaterial_ids = geometry.material_ids()\nxy = geometry.slice(axis=2, index=16)\n# Preview only: no FDTD or electronic calculation is initialized.\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": false,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/geometry_preview.py",
+      "module": "salmonpy.examples.geometry_preview"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "物質構造と格子を確認する",
+    "en": "Build material geometry and grids"
+  },
+  "guide_section": {
+    "ja": "形状と物質IDの確認",
+    "en": "Geometry and FDTD"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "WORKFLOWS.ja.md",
+      "en": "WORKFLOWS.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: geometry_preview. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 50,
+  "guides": {
+    "ja": "WORKFLOWS.ja.md",
+    "en": "WORKFLOWS.md"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "id": "point_runs",
+  "intent": "物質・初期状態・点・runの対応を維持して直列実行結果を保存する",
+  "intent_i18n": {
+    "ja": "点ごとの独立状態と出力ID対応",
+    "en": "Bind independent serial point states and save output identity"
+  },
+  "keywords": [
+    "point_id",
+    "run_id",
+    "point axes",
+    "点ID",
+    "自作モデル",
+    "point_ld"
+  ],
+  "api": [
+    "salmonpy.point_runs.PointRun",
+    "salmonpy.point_runs.open_point_arrays",
+    "salmonpy.point_runs.PointState.restore"
+  ],
+  "inputs": "Ordered point-to-model mapping; models provide record/new_state; explicit point axes for result arrays",
+  "outputs": "Identity-bearing states and outputs/1 archives with point-run/1 metadata",
+  "guide": "POINT_RUNS.md",
+  "guides": {
+    "ja": "POINT_RUNS.md",
+    "en": "POINT_RUNS.en.md"
+  },
+  "sample_files": [
+    "examples/point_ld.py"
+  ],
+  "examples": [],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native": "None for bindings/archives; model state creation requires its own calculation implementation",
+    "scope": "Serial point bindings and array identity; no MPI scheduling, implicit numerical conversion, hidden-storage certification or automatic point ordering. Process-local snapshots and managed TDDFT replay checkpoints use separate documented APIs."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "POINT_RUNS.md",
+      "en": "POINT_RUNS.en.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: point_ld. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [
+    "salmonpy.point-run/1",
+    "salmonpy.point-snapshot/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.point-run/1": [
+      {
+        "api": "salmonpy.point_runs.open_point_arrays",
+        "checks": [
+          "salmonpy/point_runs.py:_record",
+          "salmonpy/point_runs.py:open_point_arrays"
+        ],
+        "scope": "point identity consistency and declared array axes; cannot detect equal-length numeric point permutations or authenticate model claims"
+      }
+    ],
+    "salmonpy.point-snapshot/1": [
+      {
+        "api": "salmonpy.point_runs.PointState.restore",
+        "checks": [
+          "salmonpy/point_runs.py:PointState.restore"
+        ],
+        "scope": "process-local point identity/schema/version before backend callback; backend owns opaque payload and restoration guarantees"
+      }
+    ]
+  },
+  "order": 350
+}

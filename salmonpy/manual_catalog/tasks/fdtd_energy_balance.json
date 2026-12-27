@@ -1,0 +1,102 @@
+{
+  "id": "fdtd_energy_balance",
+  "title": {
+    "ja": "マクロ点吸収・R/T・エネルギー収支",
+    "en": "Macro-point absorption, R/T and energy balance"
+  },
+  "keywords": [
+    "absorbed_energy_density",
+    "energy_balance",
+    "reflection_transmission",
+    "FDTD",
+    "multiscale",
+    "R(omega)",
+    "T(omega)",
+    "エネルギー保存",
+    "吸収",
+    "surface_flux",
+    "area_weights",
+    "Poynting",
+    "diffraction",
+    "散乱",
+    "回折",
+    "横断面",
+    "native planes",
+    "Yee",
+    "colocation",
+    "自動取得",
+    "位置合わせ",
+    "join_plane_segments",
+    "restart planes",
+    "再開面データ",
+    "embedded planes",
+    "committed snapshots",
+    "埋め込み面取得"
+  ],
+  "guide": "API.md",
+  "guides": {
+    "ja": "API.md",
+    "en": "API.en.md"
+  },
+  "examples": [
+    "from salmonpy.analysis import absorbed_energy_density, reflection_transmission\nfrom salmonpy.fdtd import energy_balance\n# Stored-array CLI: python -m salmonpy.examples.fdtd_energy INPUT.npz NEW_OUTPUT\n"
+  ],
+  "outputs": "Immutable per-point work, R/T/valid and total-energy residual report; no automatic physical accuracy certification.",
+  "intent": "FDTD・マルチスケールのマクロ点吸収、反射透過とエネルギー保存を確認する",
+  "api": [
+    "salmonpy.analysis.absorbed_energy_density",
+    "salmonpy.analysis.reflection_transmission",
+    "salmonpy.fdtd.energy_balance",
+    "salmonpy.analysis.surface_flux",
+    "salmonpy.fdtd.PlaneMonitor",
+    "salmonpy.fdtd.PlaneData",
+    "salmonpy.fdtd.read_native_planes",
+    "salmonpy.fdtd.FDTDResult.reflection_transmission",
+    "salmonpy.fdtd.FDTDResult.energy_balance",
+    "salmonpy.fdtd.join_plane_segments",
+    "salmonpy.coupled.NativeEHField.sample_planes",
+    "salmonpy.fdtd.combine_plane_samples",
+    "salmonpy.fdtd.coordinate_work_balance",
+    "salmonpy.fdtd.FDTDState.work_balance_history",
+    "salmonpy.fdtd.MPIFDTDState.work_balance_history",
+    "salmonpy.coupled.CoordinateEHField.gather_energy_balance"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "native_library": "matching wheel calculation routines required; no solver/MPI needed for stored-array analysis"
+  },
+  "intent_i18n": {
+    "ja": "FDTD・マルチスケールのマクロ点吸収、反射透過とエネルギー保存を確認する",
+    "en": "Check FDTD/multiscale macro-point absorption, reflection/transmission and energy conservation"
+  },
+  "guide_section": {
+    "ja": "FDTD／マルチスケールのエネルギー収支",
+    "en": "FDTD/multiscale energy budget"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "API.md",
+      "en": "API.en.md"
+    },
+    "notes": [
+      "Gaussian AU and collocated fields. Without area_weights, uniform separated plane ports; with area_weights, full nonuniform transverse-periodic planes and all resolved orders.",
+      "Net material work includes reversible storage, not heat alone. Require explicit volumes/area/field energy change; avoid double counting.",
+      "solver Fortran computes work/flux/balance. R/T masks weak drive; energy fluence uses unwindowed raw traces. Budget excess only warns; no MPI collectives or solver changes.",
+      "Compute local E cross H before area sum; never cross mean fields. Do not average rank-local R/T. solver Fortran; no extra MPI calls.",
+      "SurfaceFlux power/energy are totals; PortSpectrum fluence is area-averaged and energy_balance multiplies the checked area once.",
+      "Fresh batch FDTD PlaneMonitor streams owning tiles and colocates E/H in Fortran; no extra MPI collectives. Explicit batch restart segments: read_native_planes(start_step=checkpoint, stop_step=final) and join_plane_segments; verify contiguous checkpoint/global stride/geometry. No replay or implicit duplicate removal. in-process uses explicit committed-only NativeEHField.sample_planes, field-group gather once; rank0 gets immutable snapshots, others None. Diagnostics warn and preserve calculation. No sampling/publication during pending step/restore candidates; combine_plane_samples assembles uniform history. Point probes retain their200-point limit; order decomposition is separate.",
+      "solver saved H is already time-centered. Do not average time twice; matched grid/source/clocks/reference required. Material work/field storage remain explicit.",
+      "Old runtime or incomplete plane data warns and marks diagnostics unavailable; a completed FDTD calculation/point results remain valid. No compile/download/run during import or preparation.",
+      "Observation routing: PlaneMonitor and NativeEHField.sample_planes are for supported uniform-grid executable/shared-library routes. coordinate-grid FDTDState/MPIFDTDState reject plane monitors; sample_fields supplies colocated E/H at requested points. A single point cannot replace transverse-area flux for nonuniform scattering/diffraction.",
+      "With CP materials, coordinate-grid energy_balance_applicable is false: CP stored energy/dissipation as separate quantities are not available; affected balance columns are NaN. R/T or 1-R-T alone does not validate that missing complete budget.",
+      "Use the same physical start/end times and region for work, port fluences and field-energy change. energy_balance does not compare original clocks or bind point IDs to volumes: verify the shared point order explicitly. Work integration accepts increasing nonuniform times; the R/T FFT requires uniform sampling. Negative net work is retained; spectral window selection does not change raw time-domain fluences. Public API charge currents must not be sign-flipped again.",
+      "CP work-based budget is available through coordinate_work_balance(times, values), FDTDState/MPIFDTDState.work_balance_history and explicit CoordinateEHField.gather_energy_balance(). Material work includes reversible storage plus dissipation, not heat alone. See FDTD_MATERIALS: separate stored-energy/heat columns remain inapplicable/NaN for CP. The work residual does not certify material convergence or positivity of individual CP residues."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 650
+}

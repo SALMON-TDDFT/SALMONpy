@@ -1,0 +1,55 @@
+{
+  "id": "salmon_vr",
+  "intent": "SALMON VR公開版で密度の時間発展を可視化する",
+  "intent_i18n": {
+    "en": "Export CUBE sequences for the public SALMON VR desktop viewer",
+    "ja": "SALMON VR公開版で密度の時間発展を可視化する"
+  },
+  "keywords": [
+    "SALMON VR",
+    "visualization",
+    "CUBE",
+    "可視化",
+    "デスクトップ"
+  ],
+  "api": [
+    "salmonpy.salmon_vr.export_cubes",
+    "salmonpy.salmon_vr.VRExport.launch"
+  ],
+  "inputs": [
+    "density-difference CUBE paths, solver steps and dt_au",
+    "optional Ac CUBEs and public Mac application"
+  ],
+  "outputs": [
+    "new viewer directory with config, CUBEs and provenance"
+  ],
+  "guide": "SALMON_VR.md",
+  "examples": [
+    "from salmonpy.salmon_vr import export_cubes"
+  ],
+  "external_input_source": "salmon-vr",
+  "environment": {
+    "native_solver_required": false,
+    "launch_platform": "macOS public app"
+  },
+  "sample_files": [
+    {
+      "path": "examples/salmon_vr_export.py",
+      "module": "salmonpy.examples.salmon_vr_export"
+    }
+  ],
+  "advisory": {
+    "guides": {
+      "ja": "SALMON_VR.md",
+      "en": "SALMON_VR.en.md"
+    },
+    "notes": []
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 140,
+  "guides": {
+    "ja": "SALMON_VR.md",
+    "en": "SALMON_VR.en.md"
+  }
+}

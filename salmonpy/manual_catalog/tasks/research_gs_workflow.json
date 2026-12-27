@@ -1,0 +1,71 @@
+{
+  "id": "research_gs_workflow",
+  "intent": "GS研究手順：数値条件を提案し、人間が段階ごとに確認する。",
+  "intent_i18n": {
+    "ja": "GS研究手順：提案・確認・計算・比較図での判断。",
+    "en": "GS research workflow: propose parameters, obtain human confirmation, compute and review figures."
+  },
+  "keywords": [
+    "GS研究手順",
+    "GS research workflow",
+    "GS workflow",
+    "基底状態の研究手順",
+    "SCF後の確認"
+  ],
+  "api": [],
+  "inputs": "Research question, material/geometry, existing data, resource budget and human stage decisions",
+  "outputs": "A stage-specific parameter proposal, reviewed inputs, planned comparison figures and existing-route execution after confirmation",
+  "guide": "RESEARCH_WORKFLOWS.md",
+  "guides": {
+    "ja": "RESEARCH_WORKFLOWS.md",
+    "en": "RESEARCH_WORKFLOWS.en.md"
+  },
+  "guide_section": {
+    "ja": "1. GSの準備と収束確認",
+    "en": "1. GS preparation and convergence"
+  },
+  "examples": [],
+  "sample_files": [
+    {
+      "path": "examples/dft_si.py",
+      "module": "salmonpy.examples.dft_si"
+    },
+    {
+      "path": "examples/convergence_plan.py",
+      "module": "salmonpy.examples.convergence_plan"
+    },
+    {
+      "path": "examples/tddft_convergence.py",
+      "module": "salmonpy.examples.tddft_convergence"
+    }
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "Read-only workflow discovery; obtain calculation requirements from the linked specialist tasks."
+  },
+  "advisory": {
+    "guides": {
+      "ja": "RESEARCH_WORKFLOWS.md",
+      "en": "RESEARCH_WORKFLOWS.en.md"
+    },
+    "related_tasks": [
+      "dft",
+      "convergence",
+      "material_sources",
+      "pseudopotentials",
+      "runtime_job_validation"
+    ],
+    "notes": [
+      "Research-agent procedure only; no solver-enforced approval token or execution lock. Present concrete parameters, units, rationale, comparisons, outputs/figures, resource/cost basis and stopping point; obtain human confirmation before each important stage. Reuse confirmation only within its unchanged explicit scope.",
+      "Every newly computed/changed GS stops after saving and showing residual plots even if converged or downstream work was originally requested. The human chooses reuse, continuation or termination; do not automatically launch TDDFT/bands.",
+      "Parameter/physical acceptance is the user decision. Plan-only input audits never authorize or start calculation. Consult related_tasks for supported APIs and actual sample execution behavior.",
+      "Approval of a parameter series never overrides the post-SCF pause: save/report each newly computed GS, wait for the human, then start the next calculation. Plan execution boundaries accordingly; do not use an automatic GS batch or GS-to-response helper to bypass review."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "external_input_source": "packaged-examples",
+  "order": 870
+}

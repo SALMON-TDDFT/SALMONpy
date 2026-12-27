@@ -1,0 +1,69 @@
+{
+  "schema": "salmonpy.example/1",
+  "example": "fdtd_dielectric",
+  "parameters": {
+    "calculation": {
+      "grid": {
+        "counts": [
+          32,
+          32,
+          32
+        ],
+        "spacing": [
+          2,
+          2,
+          2
+        ]
+      },
+      "shapes": [
+        {
+          "kind": "ellipsoid",
+          "size": [
+            8,
+            8,
+            8
+          ]
+        }
+      ],
+      "materials": [
+        {
+          "type": "dielectric",
+          "parameters": {
+            "epsilon": 2.0
+          }
+        }
+      ],
+      "dt": 0.001,
+      "steps": 200,
+      "source": {
+        "pulse": {
+          "amplitude": 0.001,
+          "omega": 10.0,
+          "duration": 0.05
+        },
+        "axis": 0,
+        "position": -12.0
+      },
+      "boundaries": [
+        "pml",
+        "pml",
+        "pml",
+        "pml",
+        "pml",
+        "pml"
+      ],
+      "observations": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "planes": [],
+      "observation_stride": 1
+    },
+    "cli": {
+      "threads": 1
+    }
+  }
+}

@@ -1,0 +1,249 @@
+program gamma_ace
+ use mpi
+ use iso_c_binding, only: c_ptr,c_associated
+ use exx_k_exchange, only: exx_k_kernel_init,exx_k_kernel_destroy
+ use exx_rt_state, only: s_exx_rt_state
+ use hse_checkpoint, only: hse_checkpoint_write,hse_checkpoint_read,numeric_payload
+ use iso_fortran_env, only: int64
+ use ieee_arithmetic
+ use communication, only: comm_get_max,comm_summation,comm_hse_sum
+ use exx_ace, only: exx_ace_ready, s_exx_ace,ace_checked_step
+ use exx_orbitals, only: orbital_ace_build,orbital_ace_apply
+ implicit none
+ integer,parameter :: world=MPI_COMM_WORLD,space=MPI_COMM_SELF,n=23,ng=46
+ integer :: rank,np,e,j,g,lo,m,status,mode,unit,failed
+ complex(8),allocatable :: u(:,:,:),w(:,:,:),y(:,:,:),ref(:,:,:)
+ type(s_exx_ace) :: packed,dense,copy,distributed
+ real(8) :: err,peak
+ character(32) :: file
+ call MPI_Init(e)
+ call MPI_Comm_rank(world,rank,e)
+ call MPI_Comm_size(world,np,e)
+ if(np/=16)error stop 'requires 16 ranks'
+ lo=rank*n/np
+ m=(rank+1)*n/np-lo
+ allocate(u(ng,m,1),w(ng,m,1),y(ng,m,1),ref(ng,m,1))
+ u=0;w=0
+ do j=1,m
+  g=lo+j
+  u(g,j,1)=1
+  w(g,j,1)=-real(1+mod(g,4),8)
+  w(n+g,j,1)=cmplx(g/7d0,-g/13d0,8)
+ enddo
+ do mode=0,1
+  ace_checked_step=mode==1
+  call orbital_ace_build(dense,u,w,1d0,space,world,status)
+  if(status/=0.or.dense%packed)error stop 'default build'
+  call orbital_ace_apply(dense,u,ref,space,world,status)
+  if(status/=0)error stop 'dense apply'
+  call orbital_ace_build(packed,u,w,1d0,space,world,status,packed=.true.)
+  if(status/=0.or..not.hse_valid_packed_ace(packed))error stop 'packed build'
+  call orbital_ace_apply(packed,u,y,space,world,status)
+  if(status/=0)error stop 'packed apply'
+  call compare_actions()
+  write(file,'(a,i0,a,i0)')'ace-',rank,'-',mode
+  open(newunit=unit,file=file,status='new',form='unformatted',access='stream')
+  call io_ace(unit,.false.,packed,100000_int64,status)
+  if(status/=0)error stop 'write'
+  close(unit)
+  open(newunit=unit,file=file,status='old',action='read',form='unformatted',access='stream')
+  call io_ace(unit,.true.,copy,100000_int64,status)
+  close(unit)
+  if(status/=0.or..not.hse_valid_packed_ace(copy))error stop 'read'
+  if(any(copy%offset/=packed%offset).or.any(copy%row/=packed%row))error stop 'indices'
+  if(copy%grid_rows/=ng.or.copy%dv/=packed%dv.or.copy%condition/=packed%condition)error stop 'metadata'
+  if(any(transfer(copy%values,[0_int64])/=transfer(packed%values,[0_int64])))error stop 'values'
+  if(any(transfer(copy%metric_factor,[0_int64])/=transfer(packed%metric_factor,[0_int64])))error stop 'metric'
+  ref=y
+  call orbital_ace_apply(copy,u,y,space,world,status)
+  if(status/=0.or.any(transfer(y,[0_int64])/=transfer(ref,[0_int64])))error stop 'reapply'
+  if(rank==0)print *, 'PASS replicated metric + io_ace bits, mode, max error',mode,peak
+  call check_resources()
+  call check_refresh()
+  call orbital_ace_build(distributed,u,w,1d0,space,world,status,packed=.true.,comm_matrix=world)
+  if(status/=0.or..not.distributed%metric_distributed)error stop 'distributed build'
+  call orbital_ace_apply(distributed,u,y,space,world,status)
+  if(status/=0)error stop 'distributed apply'
+  call compare_actions()
+  call MPI_Allreduce(merge(0,1,hse_valid_packed_ace(distributed)),failed,1,MPI_INTEGER,MPI_SUM,world,e)
+  if(failed/=16)error stop 'distributed metric accepted'
+  if(rank==0)print *, 'PASS distributed metric, mode, max error, rejected',mode,peak,failed
+ enddo
+ call MPI_Finalize(e)
+contains
+ !GAMMA_REFRESH
+ subroutine check_refresh()
+  use exx_k_exchange, only: exx_k_kernel_apply
+  type(s_exx_rt_state) :: owner
+  type(numeric_payload),allocatable :: staged
+  type(c_ptr) :: plan
+  complex(8),allocatable :: local(:,:,:)
+  complex(8) :: full(ng,n,1),action(ng,n,1),result(ng,m,1)
+  integer :: grid(3),code,pass,k
+  integer,allocatable :: layout(:)
+  complex(8) :: tmp(ng)
+  real(8) :: h(3),energy
+  grid=[23,2,1];h=1d0
+  owner%native_resources_enabled=.true.
+  full=0
+  do k=1,n
+   full(k,k,1)=.8d0
+   full(n+k,k,1)=(0d0,.6d0)
+  enddo
+  allocate(layout(0:np-1))
+  do k=0,np-1
+   layout(k)=(k+1)*n/np-k*n/np
+  enddo
+  tmp=full(:,2,1)
+  full(:,2,1)=.8d0*tmp+.6d0*full(:,3,1)
+  full(:,3,1)=.8d0*full(:,3,1)-.6d0*tmp
+  do pass=1,3
+   if(pass==3)full(n+1,1,1)=(0d0,-.6d0)
+   local=full(:,lo+1:lo+m,:)
+   call gamma_orbital_refresh(owner,local,grid,h,1d0,.11d0,.25d0,n,lo+1,layout,space,world,code)
+   if(code/=0.or..not.hse_valid_packed_ace(owner%ace))error stop 'gamma refresh'
+   if(allocated(local).neqv.(pass==2))error stop 'collective hit'
+   if(pass==1)plan=owner%native_kernel%forward
+   if(.not.c_associated(plan,owner%native_kernel%forward))error stop 'FFT reuse'
+   call exx_k_kernel_apply(owner%native_kernel,full,full,action,0,1,code)
+   if(code/=0)error stop 'exchange reference'
+   energy=.25d0*real(sum(conjg(full)*action),8)
+   if(abs(energy-owner%exx_exchange_energy)>1d-12)error stop 'energy'
+   write(file,'(a,i0,a,i0,a,i0)')'refresh-',rank,'-',mode,'-',pass
+   open(newunit=unit,file=file,status='new',form='unformatted',access='stream')
+   call hse_checkpoint_write(unit,owner,code)
+   if(code/=0)error stop 'refresh write'
+   rewind(unit)
+   call hse_checkpoint_read(unit,owner,code,staged=staged)
+   close(unit)
+   if(code/=0)error stop 'refresh read'
+   call orbital_ace_apply(staged%ace,full(:,lo+1:lo+m,:),result,space,world,code)
+   if(code/=0)error stop 'refresh action'
+   err=maxval(abs(result-action(:,lo+1:lo+m,:)))
+   call MPI_Allreduce(err,peak,1,MPI_DOUBLE_PRECISION,MPI_MAX,world,e)
+   if(.not.ieee_is_finite(peak).or.peak>1d-12)error stop 'refresh reference'
+   if(rank==0)print *, 'PASS refresh mode,pass,error',mode,pass,peak
+  enddo
+  local=full(:,lo+1:lo+m,:)
+  call gamma_orbital_refresh(owner,local,grid,h,1d0,.11d0,.25d0,n,lo+1+merge(1,0,rank==3),layout,space,world,code)
+  if(code==0.or..not.allocated(local))error stop 'wrong first orbital'
+  if(any(owner%cached_source/=local).or.any(owner%ace%values/=staged%ace%values))error stop 'failed refresh changed owner'
+  if(rank==0)print *, 'PASS wrong orbital owner rejected before cache hit',mode
+  call close_gamma(owner)
+ end subroutine
+
+ subroutine open_gamma(state,grid,spacing,rejected)
+  integer,optional,intent(out) :: rejected
+  type(s_exx_rt_state),intent(inout) :: state
+  integer,intent(in) :: grid(3)
+  real(8),intent(in) :: spacing
+  real(8) :: k(3,1)
+  integer :: code,bad
+  k=0d0
+  if(present(rejected))rejected=0
+  allocate(state%native_kernel,stat=code)
+  if(code==0)then
+  call exx_k_kernel_init(state%native_kernel,grid,[1,1,1],[spacing,1d0,1d0],k,0.11d0,4,code,fft_layout='strided')
+  endif
+  bad=merge(1,0,code/=0)
+  call MPI_Allreduce(MPI_IN_PLACE,bad,1,MPI_INTEGER,MPI_SUM,world,e)
+  if(bad/=0)then
+   call close_gamma(state)
+   if(present(rejected))then
+    rejected=bad
+    return
+   endif
+   error stop 'gamma kernel init'
+  endif
+  associate(op=>state%native_kernel)
+   if(op%nk/=1.or.op%nq/=1.or.op%ng/=ng.or.op%auto_fft)error stop 'kernel layout'
+   if(.not.c_associated(op%forward).or..not.c_associated(op%backward))error stop 'plans'
+  end associate
+  state%native_resources_enabled=.true.
+ end subroutine
+
+ subroutine close_gamma(state)
+  type(s_exx_rt_state),intent(inout) :: state
+  if(.not.allocated(state%native_kernel))return
+  associate(op=>state%native_kernel)
+   call exx_k_kernel_destroy(op)
+   if(c_associated(op%forward).or.c_associated(op%backward).or.allocated(op%work).or.allocated(op%kernel)) &
+    error stop 'resource release'
+  end associate
+  deallocate(state%native_kernel)
+  state%native_resources_enabled=.false.
+ end subroutine
+
+ subroutine check_resources()
+  type(s_exx_rt_state) :: sender,receiver
+  type(numeric_payload),allocatable :: staged
+  type(c_ptr) :: forward,backward
+  integer :: grid(3),trial,code,bad
+  real(8) :: spacing
+  grid=[23,2,1]
+  call open_gamma(sender,grid,merge(-1d0,1d0,rank==3),bad)
+  if(bad/=1.or.allocated(sender%native_kernel).or.sender%native_resources_enabled)error stop 'init cleanup'
+  call close_gamma(sender)
+  call open_gamma(sender,grid,1d0)
+  if(rank==0)print *, 'PASS partial init failure, release and retry',mode
+  sender%ace=packed
+  sender%factor_configured=.true.
+  sender%cached_source=u
+  sender%cached_action=w
+  write(file,'(a,i0,a,i0)')'gamma-',rank,'-',mode
+  open(newunit=unit,file=file,status='new',form='unformatted',access='stream')
+  call hse_checkpoint_write(unit,sender,code)
+  close(unit)
+  if(code/=0)error stop 'HSE write'
+  call close_gamma(sender)
+  do trial=0,4
+   if(trial/=1)then
+    grid=[23,2,1];spacing=1d0
+    if(rank==3.and.trial==2)grid=[2,23,1]
+    if(rank==3.and.trial==3)spacing=1.25d0
+    call open_gamma(receiver,grid,spacing)
+    forward=receiver%native_kernel%forward
+    backward=receiver%native_kernel%backward
+   endif
+   open(newunit=unit,file=file,status='old',action='read',form='unformatted',access='stream')
+   call hse_checkpoint_read(unit,receiver,code,staged=staged)
+   close(unit)
+   if((code/=0).neqv.(rank==3.and.(trial==2.or.trial==3)))error stop 'compatibility'
+   if(allocated(staged).neqv.(code==0))error stop 'staging'
+   if(.not.c_associated(forward,receiver%native_kernel%forward).or. &
+      .not.c_associated(backward,receiver%native_kernel%backward))error stop 'plan changed'
+   if(allocated(receiver%ace%values))error stop 'unexpected install'
+   call MPI_Allreduce(merge(1,0,code/=0),bad,1,MPI_INTEGER,MPI_SUM,world,e)
+   if(bad/=merge(1,0,trial==2.or.trial==3))error stop 'failure agreement'
+   if(bad==0)then
+    if(.not.hse_valid_packed_ace(staged%ace).or.staged%factor_experiment)error stop 'profile'
+    if(any(transfer(staged%ace%values,[0_int64])/=transfer(packed%values,[0_int64])))error stop 'HSE values'
+    if(any(transfer(staged%ace%metric_factor,[0_int64])/=transfer(packed%metric_factor,[0_int64])))error stop 'HSE metric'
+    if(any(staged%ace%offset/=packed%offset).or.any(staged%ace%row/=packed%row))error stop 'HSE indices'
+    if(any(transfer(staged%cached_source,[0_int64])/=transfer(u,[0_int64])))error stop 'HSE source'
+    if(any(transfer(staged%cached_action,[0_int64])/=transfer(w,[0_int64])))error stop 'HSE action'
+    call orbital_ace_apply(staged%ace,u,y,space,world,code)
+    if(code/=0.or.any(transfer(y,[0_int64])/=transfer(ref,[0_int64])))error stop 'HSE reapply'
+   endif
+   if(allocated(staged))deallocate(staged)
+   if(trial/=0)call close_gamma(receiver)
+   if(rank==0)print *, 'PASS gamma mode,trial,failed ranks',mode,trial,bad
+  enddo
+  call close_gamma(receiver)
+ end subroutine
+
+ subroutine compare_actions()
+  integer :: i,k
+  do k=1,m
+   do i=1,ng
+    if(.not.ieee_is_finite(real(y(i,k,1))).or..not.ieee_is_finite(aimag(y(i,k,1))))error stop 'nonfinite'
+    if(.not.ieee_is_finite(real(ref(i,k,1))).or..not.ieee_is_finite(aimag(ref(i,k,1))))error stop 'reference'
+   enddo
+  enddo
+  err=max(maxval(abs(y-w)),maxval(abs(y-ref)))
+  call MPI_Allreduce(err,peak,1,MPI_DOUBLE_PRECISION,MPI_MAX,world,e)
+  if(peak>1d-12)error stop 'action error'
+ end subroutine
+!IO_ACE
+!VALID_PACKED
+end program

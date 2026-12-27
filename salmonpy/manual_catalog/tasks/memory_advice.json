@@ -1,0 +1,84 @@
+{
+  "id": "memory_advice",
+  "intent": "復元用の別状態を含むメモリ見積もりと警告のみの予算確認",
+  "intent_i18n": {
+    "ja": "復元用の別状態を含むメモリ見積もりと警告のみの予算確認",
+    "en": "Estimate live/candidate memory with warning-only budgets"
+  },
+  "keywords": [
+    "memory",
+    "メモリ",
+    "予算",
+    "4GiB",
+    "候補",
+    "memory-budget-gib",
+    "warning",
+    "警告",
+    "unknown",
+    "resource measurement",
+    "observation stride",
+    "field profiling",
+    "観測間隔",
+    "資源計測",
+    "MPI phase profiling",
+    "observation study",
+    "通信内訳",
+    "保護処理",
+    "段階別計測",
+    "observation_stride",
+    "phase_seconds",
+    "leaders_by_phase",
+    "phase_accounting_complete",
+    "resource projection",
+    "time estimate",
+    "資源予測",
+    "時間見積もり",
+    "実測 外挿 不明"
+  ],
+  "api": [
+    "salmonpy.memory.MemoryEstimate",
+    "salmonpy.memory.MemoryReport",
+    "salmonpy.memory.process_memory",
+    "salmonpy.memory.memory_advice",
+    "salmonpy.memory.MemoryBudgetWarning",
+    "salmonpy.memory.project_resources",
+    "salmonpy.memory.resource_reference_from_record"
+  ],
+  "inputs": "Explicit byte estimates/basis/unknowns, or measured reference plus caller-defined compatibility profiles and explicit time/memory factors; optional advisory budgets.",
+  "outputs": "MemoryReport for memory_advice, or a JSON-compatible measured/extrapolated/unknown resource table for project_resources; no job admission or simulation start.",
+  "guide": "MEMORY.md",
+  "guides": {
+    "ja": "MEMORY.md",
+    "en": "MEMORY.en.md"
+  },
+  "examples": [],
+  "sample_files": [
+    "examples/mpi_mixed_native.py",
+    "examples/resource_projection.py",
+    "examples/inputs/resource_projection.json"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "memory_advice/process_memory need no calculation library; project_resources explicitly uses the bundled Fortran library from a matching wheel. Peak RSS probe Linux/macOS only. No compile/download/MPI initialization on import. resource_reference_from_record reads metadata only without loading the calculation library."
+  },
+  "record_costs": "Use resource_reference_from_record or example reference_record to read original elapsed_seconds and explicit aggregate_peak_bytes; missing values stay unknown. Metadata only, hash-bound; no solver starts. Profiles/parallel counts remain caller declarations.",
+  "measurement_validation": "Compare repeated actual timings with the same scope (startup, input construction, allocation and I/O). Show variation, not only the fastest run. LD timing factors do not transfer to DFT/TDDFT or different parallel layouts; timing agreement does not certify physical convergence.",
+  "advisory": {
+    "guides": {
+      "ja": "MEMORY.md",
+      "en": "MEMORY.en.md"
+    },
+    "notes": [
+      "User changed budget action to warning only: never stop solely because the estimate exceeds the budget. Invalid API inputs are separate errors.",
+      "Budget sums ranks in the supplied communicator, not per-rank/per-node. Unknown values are None, never zero. Estimates and reserve are not a hard RSS bound.",
+      "Ordinary mixed restore adds4*solver payload+32*JSON+snapshot allowance above process peak RSS and128MiB/rank reserve. Basis is heuristic and includes overlapping candidates/copies. Child processes and initialization gaps remain unknown.",
+      "Measurement/warning/report-write failures are diagnostic, not scientific failure. Warnings promoted to exceptions are captured. No physical parameters are changed to fit the budget.",
+      "project_resources uses measured elapsed_seconds/aggregate_peak_bytes and explicitly supplied positive factors/basis only, with matching nonempty caller profiles and identical ranks/threads. No grid/k-point law or parallel speedup is inferred. Aggregate memory is never substituted by single-rank RSS. Unknowns remain None; budget exceedance warns only, never admits/refuses calculations. Scaling/comparisons run in bundled Fortran; no automatic build or MPI.",
+      "Measure initialization, propagation, save and restore separately, including coexistence of originals and restore candidates. Sum-of-rank peak RSS is not a simultaneous or unique-physical-memory total; sampled aggregate RSS can miss short peaks and double-count shared pages. Routing times include peer computation waits and overlap across ranks. Logical payload/file bytes are not native MPI network traffic or physical disk I/O; unavailable counters stay unknown. Keep XC/grid/states/k mesh/dt/steps/output fixed and report repeat ranges. The small existing-Si PBE0/RSH measurements are software cost references, not production scaling or speedup guarantees. See the bilingual MEMORY guide."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 440
+}

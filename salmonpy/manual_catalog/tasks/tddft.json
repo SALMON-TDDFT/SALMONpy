@@ -1,0 +1,85 @@
+{
+  "id": "tddft",
+  "intent": "TDDFTでAからJを計算する",
+  "keywords": [
+    "TDDFT",
+    "初期状態",
+    "A→J",
+    "電子の動き",
+    "レーザー",
+    "電子ダイナミクス",
+    "laser induced current",
+    "laser",
+    "current",
+    "electron dynamics"
+  ],
+  "api": [
+    "salmonpy.tddft.TDDFTInitialState.from_salmon",
+    "salmonpy.crystal.respond"
+  ],
+  "inputs": "self-contained GS bundle, input, audited worker; A/c samples",
+  "outputs": "independent state per run; physical charge-current density j in atomic units (solver electronic matter current J = -j; do not negate again)",
+  "guide": "WORKFLOWS.ja.md",
+  "examples": [
+    "from salmonpy.fdtd import SalmonExecutable\nfrom salmonpy.tddft import TDDFTInitialState\nfrom salmonpy.crystal import respond\n\n# Use the SHA256 of your source/object-audited, worker-enabled executable.\nexecutable = SalmonExecutable(executable_path, validated_sha256)\nwith TDDFTInitialState.from_salmon(\n    'prepared_bundle', 'rt.inp', executable=executable,\n    max_steps=len(drive.time)-1, threads=1, timeout=300.) as initial:\n    result = respond(initial, drive)  # closes its process, also on failure\n    with initial.new_state(dt=0.05) as a, initial.new_state(dt=0.05) as b:\n        Ja = a.step([0.001, 0., 0.])\n        Jb = b.step([0.002, 0., 0.])  # no state or native globals shared with a\n"
+  ],
+  "external_input_source": "salmon-inputs",
+  "environment": {
+    "python": ">=3.10",
+    "paths": "Caller-supplied, writable; resolve relative paths from current working directory",
+    "requires_full_salmon": true,
+    "requires_matplotlib": false,
+    "validation_scope": "See PACKAGING.md: wheel validation and external executable validation are distinct"
+  },
+  "sample_files": [
+    {
+      "path": "examples/tddft_response.py",
+      "module": "salmonpy.examples.tddft_response"
+    }
+  ],
+  "intent_i18n": {
+    "ja": "TDDFTでAからJを計算する",
+    "en": "Compute crystalline A-to-J response with TDDFT"
+  },
+  "dimension_guidance": {
+    "status": "advisory",
+    "dimension_scope": "electromagnetic propagation / macro-point layout, not microscopic electronic dimensionality",
+    "field_dimension": "Choose from physical geometry, illumination and requested observables; no TDDFT-specific dimensional restriction or 1D preference.",
+    "cost_guidance": "Resource-estimation caution: many independent TDDFT points can require substantial computation and memory. Account for point count and per-point electronic grid, bands, k sampling and duration; this is not a requirement to reduce point count.",
+    "mixed_models": "TDDFT may occupy selected points in 3D FDTD while LD or other physically appropriate models cover the rest.",
+    "implementation_caveat": "Check the actual field/material adapter, boundary conditions and model validity. Do not automatically reduce geometry or replace TDDFT merely because the field is 3D."
+  },
+  "guide_section": {
+    "ja": "結晶TDDFTをPythonから呼ぶ",
+    "en": "TDDFT called directly from Python with isolated state"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "WORKFLOWS.ja.md",
+      "en": "WORKFLOWS.md"
+    },
+    "notes": [
+      "Editable sample conditions: export with python -m salmonpy.examples.NAME --write-input NEW.json (no runtime paths or calculation), edit JSON, then use --input NEW.json with the normal run arguments. Explicit CLI values override parameters.cli. Applies to: tddft_response. See examples/README.md#external-inputs and examples/README.en.md#external-inputs."
+    ]
+  },
+  "contracts": [
+    "salmonpy.time/2"
+  ],
+  "contract_bindings": {
+    "salmonpy.time/2": [
+      {
+        "api": "salmonpy.crystal.respond",
+        "checks": [
+          "salmonpy/crystal.py:respond",
+          "salmonpy/timing.py:check_port_metadata"
+        ],
+        "scope": "A/c waveform and physical-current declarations before observation/update"
+      }
+    ]
+  },
+  "order": 80,
+  "guides": {
+    "ja": "WORKFLOWS.ja.md",
+    "en": "WORKFLOWS.md"
+  }
+}

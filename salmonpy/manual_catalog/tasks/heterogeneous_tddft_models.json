@@ -1,0 +1,63 @@
+{
+  "id": "heterogeneous_tddft_models",
+  "intent": "異なる物質入力のTDDFTモデルを同じプロセスに登録し、順に計算する",
+  "intent_i18n": {
+    "ja": "異なる物質入力のTDDFTモデルを同じプロセスに登録し、順に計算する",
+    "en": "Register TDDFT models with different material inputs in one process and calculate them sequentially"
+  },
+  "keywords": [
+    "heterogeneous",
+    "TDDFT registry",
+    "different inputs",
+    "異入力",
+    "モデル登録",
+    "モデル切替",
+    "同一プロセス",
+    "open_registry",
+    "PBE",
+    "TB-mBJ",
+    "異なる物質入力",
+    "複数の物質を同じMPI群で計算",
+    "物質ごとに設定を変える"
+  ],
+  "api": [
+    "salmonpy.embedded_tddft.NativeTDDFTBackend.open_registry",
+    "salmonpy.embedded_tddft.NativeTDDFTRegistry.open_model",
+    "salmonpy.embedded_tddft.NativeTDDFTModel.new_state"
+  ],
+  "guide": "TDDFT_REGISTRY.md",
+  "guides": {
+    "ja": "TDDFT_REGISTRY.md",
+    "en": "TDDFT_REGISTRY.en.md"
+  },
+  "external_input_source": "salmon-inputs",
+  "inputs": "Verified registry-protocol1 standard CPU MPI runtime; same calling program communicator; separate immutable local GS/PP/input bundles; per-model dt/capacity/decomposition",
+  "outputs": "Independent charge-current j states, clocks and direct no-replay checkpoints; old entry points unchanged",
+  "example_files": [
+    "examples/tddft_models.py",
+    "native_adapters/standard_tddft_models.h"
+  ],
+  "examples": [
+    "salmonpy/examples/mixed_tddft_model_groups.json"
+  ],
+  "environment": {
+    "import_requires": [],
+    "execution_requires": "Explicit matching CPU MPI managed by the calling program registry runtime, initialized MPI managed by the calling program, shared writable per-model workspaces and verified existing local initial bundles"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "TDDFT_REGISTRY.md",
+      "en": "TDDFT_REGISTRY.en.md"
+    },
+    "notes": [
+      "Explicit registry mode; one MPI attachment/main thread, same subgroup and matching calls; no other solver initializer.",
+      "Full-k periodic unpolarized fixed-ion middlepoint standard PZ/TB-mBJ/Libxc-PZ/PBE only; HSE uses its separate HSE engine.",
+      "Model owns inputs/derived optimization and XC scratch; state owns numerical/MPI/Libxc/protection/output resources. No wavefunction copies on switching.",
+      "Model/registry close prevents new creation, live states can finish; close every state before MPI finalization.",
+      "Ordinary layers support explicit model_groups and NativeTDDFTBackend(registry_model=True); same group size/library/work root, per-model decompositions. Coupled dt stays common; no FDTD subcycling, topology migration or general I/O/MPI failure recovery."
+    ]
+  },
+  "contracts": [],
+  "contract_bindings": {},
+  "order": 520
+}

@@ -1,0 +1,48 @@
+SALMONpy
+Derived from SALMON, Copyright SALMON developers.
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Bundled LD/SBE kernels and independent regression references originate from
+SALMON-TDDFT/SALMON2. Exact upstream and integration revisions are recorded in
+runtime/source.json. The single maintained solver tree is runtime/sources/solver, with its own
+LICENSE, LICENSE.THIRD-PARTY and ACKNOWLEDGEMENTS. Completed changes are integrated
+there. Selected provenance manifests are in runtime/source-history.
+Historical archives and Git history are not included. HSE support uses only the fast-PR implementation.
+
+Binary wheels may bundle compiler/BLAS runtimes under their respective licenses;
+see packaging/ld/licenses and LICENSE.THIRD-PARTY.
+
+Independent repository migration (2026-11-14):
+  Destination: SALMONpy development repository
+  Source branch: SALMON-TDDFT/SALMON2, salmonpy-field-components
+  Last pre-migration commit: 8006261b9e48541b591e496a813b3f06ca5fc1b1
+  Earlier starter/provenance milestones:
+    78e06940 (verified Si starter and charge-current documentation)
+    811bbe1c (pinned Si pseudopotential included in distribution)
+  The full reachable Git history was preserved, not squashed (5,282 commits at
+  migration). The public snapshot omits private history. Historical validation dates/links identify the original
+  environment and do not certify a later build or platform.
+  runtime/source.json continues to identify the separate upstream application
+  source provenance; patch digests identify historical inputs, not a current
+  compatibility-patch installation procedure or the SALMONpy distribution repository.
+
+2026-11-15 source ownership migration: compatibility patches were replaced by
+complete bundled sources and verified replacement files. Original commits and
+legacy patch digests remain provenance, not current-source validation claims.
+
+Small-gradient WPBEh evaluation derives from Libxc 5.2.3 (M.A.L. Marques,
+MPL-2.0); see runtime/NOTICE.md and runtime/licenses/Libxc-MPL-2.0.txt.
+
+The numerical optical reference subset in salmonpy/optical_data is CC0-1.0 data
+from refractiveindex.info-database. Consult its retained license, pinned source
+inventory, original experimental citations and fit-quality records before reuse.
+
+FFTE provenance and acknowledgements
+We thank Prof. Daisuke Takahashi (University of Tsukuba) for FFTE.
+SALMON uses a partially modified version. See LICENSE.THIRD-PARTY and
+runtime/sources/solver/ACKNOWLEDGEMENTS for attribution and terms.
+The reference is SALMON2 commit c9e8ce431f43eefd4a88998134adb4796f8ec837.
+SALMONpy changed src/ext/FFTE/pzfft3dv_mod.f in commit 26723a9b to
+reinitialize the saved transform tables when grid dimensions change.
+The separate src/xc/rvv10_ffte.f wrapper is unchanged from that reference.
+Paths above are relative to runtime/sources/solver.

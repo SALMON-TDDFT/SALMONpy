@@ -1,0 +1,211 @@
+{
+  "id": "scf_resume",
+  "intent": "混合履歴を含むSCFを反復境界でメモリ保存・再開する",
+  "intent_i18n": {
+    "en": "Pause, snapshot and continue solver SCF with mixing history",
+    "ja": "再初期化や過去反復の再計算なしにSCFを継続する"
+  },
+  "keywords": [
+    "SCF",
+    "mixing history",
+    "pause",
+    "resume",
+    "snapshot",
+    "continue",
+    "途中保存",
+    "混合履歴",
+    "SCF再開",
+    "HSE06",
+    "HSE",
+    "PBE pre-SCF",
+    "ACE",
+    "symmetry",
+    "reduced k",
+    "対称性",
+    "縮約k点",
+    "SymmetryOperations",
+    "Cartesian",
+    "force units",
+    "力",
+    "座標基底",
+    "SCF disk restart",
+    "GS reuse",
+    "save_scf",
+    "fresh process",
+    "SCF residual plot",
+    "未収束 残差 グラフ",
+    "SCF common disk checkpoint",
+    "複数SCF 保護付き復元",
+    "SCF candidate cleanup",
+    "復元候補 後片付け",
+    "SCF k repartition",
+    "MPI数変更 再開",
+    "hse_kspace",
+    "multi-k spatial HSE",
+    "複数k点 空間並列",
+    "mixed-repartition3",
+    "reduced k spatial HSE",
+    "縮約k点 空間並列",
+    "hse_kspace compute2",
+    "代表点 重み",
+    "multi-k orbital spatial HSE",
+    "複数k点 軌道 空間 混合並列",
+    "hse_kspace compute3",
+    "compatible_runtime",
+    "scf_restart_origin",
+    "same-source rebuilt runtime",
+    "再ビルド SCF再開",
+    "scf-rebuild/1",
+    "declared runtime",
+    "declared-runtime",
+    "source-version SCF restart",
+    "ソース版間 SCF再開",
+    "scf_compatibility.json",
+    "compatibility_declaration",
+    "scf-rebuild/2",
+    "混合率を下げる",
+    "残差の振動",
+    "SCF oscillation",
+    "reduce mixing",
+    "alpha_mb",
+    "beta_p",
+    "set_scf_mixing",
+    "mixing_rate",
+    "adaptive_mixing",
+    "set_scf_adaptive_mixing",
+    "scf_mixing",
+    "自動混合率",
+    "SCF oscillation cooldown floor",
+    "補助磁場",
+    "磁化方向",
+    "spin field",
+    "Zeeman",
+    "set_scf_spin_field",
+    "scf_spin_field",
+    "spin magnetic moment",
+    "段階的解除",
+    "for_magnetic",
+    "磁性体の閾値",
+    "magnetic SCF tolerance",
+    "extend decreasing residual",
+    "PBE0",
+    "RSH"
+  ],
+  "api": [
+    "salmonpy.native_gs.NativeGSSession.run",
+    "salmonpy.native_gs.NativeGSState.continue_scf",
+    "salmonpy.native_gs.NativeGSState.snapshot",
+    "salmonpy.native_gs.NativeGSState.restore",
+    "salmonpy.native_gs.NativeSCFSnapshot",
+    "salmonpy.native_gs.NativeGSState.checkpoint_capability",
+    "salmonpy.native_gs.NativeGSState.checkpoint_target",
+    "salmonpy.checkpointing.execute_checkpoint",
+    "salmonpy.checkpointing.restore_checkpoint",
+    "salmonpy.dft.SymmetryOperations",
+    "salmonpy.dft.DFT.input_assets",
+    "salmonpy.native_gs.NativeGSState.save_scf",
+    "salmonpy.native_gs.NativeGSState.write_scf_report",
+    "salmonpy.native_gs.NativeGSState.scf_disk_capability",
+    "salmonpy.native_gs.NativeGSState.restore_scf",
+    "salmonpy.native_gs.NativeGSState.close",
+    "salmonpy.native_gs.NativeSCFSnapshot.close",
+    "salmonpy.native_gs.NativeGSState.scf_restart_origin",
+    "salmonpy.dft.SCFSettings.for_magnetic"
+  ],
+  "guide": "NATIVE_GS.md",
+  "guides": {
+    "ja": "NATIVE_GS.md",
+    "en": "NATIVE_GS.en.md"
+  },
+  "examples": [
+    "from salmonpy.dft import SCFSettings\n# state = session.run(calculation, scf=SCFSettings(max_iterations=100), steps=5)\n# saved = state.snapshot(); state.continue_scf(steps=10)\n# state.restore(saved); state.continue_scf(steps=20)\n# saved.close()",
+    "# mpiexec -n 2 python -m salmonpy.examples.scf_resume HSE_BUILD_JSON NEW_OUTPUT --xc hse06",
+    "# checkpoint = execute_checkpoint(comm, groups, states={\"film\": state.checkpoint_target()})\n# payload = checkpoint[\"states\"][\"film\"]\n# execute_checkpoint(comm, groups, operation=\"restore\", saved=checkpoint[\"compatibility\"], states={\"film\": state.checkpoint_target(payload)})\n# payload.close()",
+    "# mpiexec -n 2 python -m salmonpy.examples.scf_resume BUILD_JSON NEW_OUTPUT --protected --xc hse06",
+    "# mpiexec -n 2 python -m salmonpy.examples.scf_resume HSE_BUILD_JSON NEW_OUTPUT --xc hse06 --symmetry c2z --protected"
+  ],
+  "environment": {
+    "import_requires": [
+      "numpy"
+    ],
+    "execution": "explicit matching solver CPU/calling program-MPI build; collective main-thread calls, same live owner/decomposition"
+  },
+  "external_input_source": "salmon-inputs",
+  "outputs": "Opaque memory snapshots or explicit same-binary/model/topology disk checkpoints; SCF metadata/counters, preserved residual history, CSV and optional residual/threshold PNG. Continued/restored arrays match measured continuous controls.",
+  "notes": [
+    "Full-k/spatial HSE: explicit hse_kspace=True and decomposition=(K,1,X,Y,Z); compute1 and mixed-repartition3. Accepted state is local but exchange refresh replicates full-grid FFT scratch. Same-runtime direct restart; no SCF replay. See the final NATIVE_GS section and scf_resume --hse-kspace sample."
+  ],
+  "guide_section": {
+    "ja": "SCFの途中停止・メモリ内保存／再開",
+    "en": "Active SCF pause and in-memory snapshots"
+  },
+  "advisory": {
+    "guides": {
+      "ja": "NATIVE_GS.md",
+      "en": "NATIVE_GS.en.md"
+    },
+    "notes": [
+      "Periodic fixed-ion scalar PZ/Libxc-PZ/PBE and supported CPU HSE06 full/reduced-k profiles. SOC PBE memory snapshots and same-layout SCF disk restart are supported by the matching protocol/runtime; Ni validation covers one/two internal ranks, not SOC rank-changing restart or SOC HSE. +U/DC/ionic-motion continuation is not supported. HSE defaults to k-only MPI; explicit Gamma orbital/spatial/mixed and multi-k orbital/spatial profiles require their declared capabilities and documented flags in NATIVE_GS.md.",
+      "Snapshot is opaque Fortran memory, not a file/pickle/process-restart/topology-change format. No wavefunction-only warm start substitutes for full state restore.",
+      "Original total cap/tolerance/model fixed; steps is a per-call budget. Terminal SCF nonconvergence retains data and raises SCFReviewRequired for residual-history review; intentional paused step budgets remain valid. Never automatically set allow_unconverged=True.",
+      "All group ranks call in matching order. Same owner only; close snapshots or owner to free copies. No general allocation/process-failure atomicity claimed.",
+      "Initializations and executed_iterations show no reinitialization or SCF replay during restore. Deliberate future branches count their own iterations.",
+      "No implicit build/download; old runtime ordinary run/load remains usable.",
+      "HSE snapshots retain numerical ACE/cache/history/phase and actual mixing age; live FFT/calculation implementation resources are not copied or rebuilt. Natural future PBE-to-HSE transitions are not restore-time replay.",
+      "Target-HSE nonconvergence after PBE pre-SCF warns and retains the final iterate without marking it converged. An unfinished PBE-only phase is not a target-HSE result.",
+      "Common targets use rank-local Fortran payloads; JSON alone cannot restart. With SCF candidate protocol1, restore_checkpoint stages detached numerical payloads and votes globally; explicitly publish all returned candidates before resuming. Old runtimes are direct-only, no destructive fallback. Direct multi-component restore is not atomic.",
+      "Candidate staging reserves the same live owner/resources. Handled staging failures discard candidates and preserve original states, which can continue before retry. Candidates are not new runnable GS solvers. solver publication may allocate; fatal OOM/process/MPI or arbitrary publication-error rollback is not promised.",
+      "SymmetryOperations holds explicit immutable fractional (n,3,4) rotations/translations, not automatic symmetry discovery. sym.dat travels with model assets and GS-to-RT; choose operations preserving the actual drive.",
+      "Symmetric forces had a missing direct-lattice-to-Cartesian transform. Corrected Fortran intentionally changes those force values; nonsymmetric force/E/density/fixed-ion J regressions remain unchanged. SCF-converged fixed-grid full8/reduced6 Si now agrees at preset tolerances, including force1e-6 Ha/bohr. This is not full geometry-optimization/NLCC force certification.",
+      "sp_gs_cartesian_force_protocol()==1 declares corrected symmetric-force basis. Old symmetric runtimes without the declaration warn and return unverified-basis values, not falsely labelled Hartree/bohr. No implicit build or Python numerical conversion.",
+      "Default disk restart requires SCF disk protocol1, same runtime SHA256/input/material/assets and actual MPI decomposition. Explicit supported ordinary-XC/HSE repartition is a separate opt-in; check the selected profile in NATIVE_GS.md. No implicit build. Same-owner snapshot() stays memory-only.",
+      "Fortran persists all numerical mixing/HSE payloads; fresh bootstrap prepares static resources but skips guessed orbitals/density, mixing initialization and SCF replay.",
+      "SCF disk checkpoints differ from reusable converged-GS archives. User authorizes saving/reusing GS; select a results directory, never overwrite existing output.",
+      "save_scf writes diagnostics/residuals.csv, optional residuals.png and report.json. Fortran owns accepted-iteration history; no-mix iterations without a residual are excluded. Missing Matplotlib/plotting failures warn, never invalidate the saved SCF checkpoint.",
+      "array(scf_history) is read-only 4×N: iteration, residual, threshold, PBE-prestage flag. write_scf_report(NEW_DIRECTORY) can plot full history after resuming. Nonconvergence warns and retains the last iterate.",
+      "checkpoint_target(directory=...) binds disk save/direct/protected restore to the common API. Binding/capability does no file I/O. Stage authenticates inputs/files; publish every returned candidate only after the ready vote. Recreate targets after a failed attempt.",
+      "restore_scf handles one live owner; direct calls over multiple owners are not atomic. Use restore_checkpoint for coordinated staging. Fatal publication/allocation/process errors remain outside rollback guarantees.",
+      "solver SCF returned candidates support close/context-manager discard. GS close discards its Python-owned pending candidate; snapshot close discards only a candidate derived from that snapshot. Original numerical values are unchanged by discard.",
+      "External C-calling program reservations are never silently discarded. Matching MPI call order remains mandatory; garbage collection performs no MPI cleanup. Fatal process/MPI/publication failures remain outside the recovery guarantee.",
+      "run(restart=...,repartition=True) supports declared ordinary PZ/Libxc-PZ/PBE k/orbital/spatial/mixed layouts and explicitly selected HSE orbital/spatial/multi-k profiles. Preserve the physical grid/k set, input/assets, material ID, mixing and total cap; runtime/checkpoint capabilities determine supported transitions. Fortran redistributes numerical data without SCF replay. PBE0/RSH rank-changing restart remains k-only as specified separately; do not infer SOC repartition support.",
+      "Default and common protected checkpoint targets keep strict MPI-layout compatibility. Loaded cut arrays match exactly; migrated continuation uses preset rtol1e-9/atol1e-10 against source-initialized continuous evolution. Different-layout fresh guesses are a different initial state.",
+      "PBE0/RSH supports SCF memory snapshots and same-layout or explicit k-only MPI rank-changing SCF disk restart (including a separate process) via save_scf/session.run(restart=...). Original material/input assets, material_id and runtime must match. Changing k-only rank count requires repartition=True and sp_gs_scf_k_repartition_protocol=3. Keep the k mesh unchanged; Fortran redistributes saved data without SCF iterations during load. Its TDDFT electronic-state direct checkpoint is a separate operation; see DFT_CONFIG.md."
+    ]
+  },
+  "contracts": [
+    "salmonpy.native-scf-disk/1",
+    "salmonpy.scf-rebuild/2",
+    "salmonpy.native-scf-memory/1"
+  ],
+  "contract_bindings": {
+    "salmonpy.native-scf-disk/1": [
+      {
+        "api": "salmonpy.native_gs.NativeGSSession.run",
+        "checks": [
+          "salmonpy/native_gs.py:_scf_disk_manifest"
+        ],
+        "scope": "SCF disk admission before numerical decoding, including explicitly selected runtime compatibility; metadata tests do not establish numerical equivalence."
+      }
+    ],
+    "salmonpy.scf-rebuild/2": [
+      {
+        "api": "salmonpy.native_gs.NativeGSSession.run",
+        "checks": [
+          "salmonpy/native_gs.py:_scf_disk_manifest"
+        ],
+        "scope": "SCF disk admission before numerical decoding, including explicitly selected runtime compatibility; metadata tests do not establish numerical equivalence."
+      }
+    ],
+    "salmonpy.native-scf-memory/1": [
+      {
+        "api": "salmonpy.native_gs.NativeGSState.restore",
+        "checks": [
+          "salmonpy/native_gs.py:_agree",
+          "salmonpy/native_gs.py:NativeSCFSnapshot.__reduce__"
+        ],
+        "scope": "Owner/type/closed checks in restore/_live raise collectively through _agree; live tokens reject pickling. Synthetic dispatch tests, not numerical replay or real MPI proof."
+      }
+    ]
+  },
+  "order": 550
+}
