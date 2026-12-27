@@ -9,20 +9,24 @@
 - OS・CPU・Python版に合う、更新済みSALMONpy wheel。Python依存はNumPyです。
 - `provenance.json` の現在の `runtime_artifacts` に登録された外側ZIP。
 
-この入門例には対応するApple Silicon用ZIPが必要です。再構築版はローカル検証用で、一般配布は準備中です。2026-11-23版ZIPは使用しないでください。`runtime_artifacts`に登録されたファイル名・ハッシュと環境条件を確認します。対応ZIPがない場合は、まずwheelだけの[LD/SBEテスト](README.md)を使えます。
+この入門例には対応するApple Silicon用ZIPが必要です。Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip)を使用します。`runtime_artifacts`に登録されたファイル名・ハッシュと環境条件を確認します。対応ZIPがない場合は、まずwheelだけの[LD/SBEテスト](README.md)を使えます。
 
 Intel Mac・Linuxでこの入門例を使うには、対応する検証済み配布物が必要です。Windows用のDFT/TDDFT配布物は提供していません。
 
 ## 導入・準備・実行
 
+SALMONpy 0.1.0a10を使用します。内側ZIPの0.1.0a9は作成時の版です。0.1.0a9の入門例ではこのZIPを読み込めません。macOS 26.7.3の1スレッドで検証しました。実行ファイルはアドホック署名で、Appleの公証は受けていません。
+
+SHA256 (ZIP) `480474ac180e1a95f6bb5c29945fddc58b259c6db001b15c37483f63b42801ec`
+
 ```sh
 python -m pip install --only-binary=:all: ./SALMONPY_WHEEL.whl
 python -m salmonpy.quickstart
-python -m salmonpy.examples.si_intro prepare new-si --runtime-artifact RUNTIME_ARTIFACT.zip
+python -m salmonpy.examples.si_intro prepare new-si --runtime-artifact salmonpy-runtime-macos-arm64-0.1.0a10.zip
 python -m salmonpy.examples.si_intro run new-si --threads 1 --memory-budget-gib 4
 ```
 
-仮名のwheelとZIPを受け取った実ファイル名に置き換えます。外側ZIPは自動展開せず、そのまま渡します。`prepare` はZIP・実行ファイル・依存ライブラリ・入力を検査して配置するだけで、計算を始めません。管理ノードでここまで実行し、`run` は割当済み計算資源で実行します。暗黙の通信・ビルドはありません。既存フォルダを上書きしません。
+仮名のwheelを受け取った実ファイル名に置き換えます。外側ZIPは自動展開せず、そのまま渡します。`prepare` はZIP・実行ファイル・依存ライブラリ・入力を検査して配置するだけで、計算を始めません。管理ノードでここまで実行し、`run` は割当済み計算資源で実行します。暗黙の通信・ビルドはありません。既存フォルダを上書きしません。
 
 `--threads` は1〜4。メモリ4 GiBはジョブ全体の申告予算で、OSによるハード上限ではありません。計測不能を計算失敗とは扱わず、未計測値で予算内とも判定しません。
 

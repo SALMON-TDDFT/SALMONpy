@@ -10,7 +10,7 @@ class PublicAPI(unittest.TestCase):
     def test_version_and_inventory(self):
         import salmonpy
         from salmonpy.api import PUBLIC_API
-        self.assertEqual(salmonpy.__version__, '0.1.0a9')
+        self.assertEqual(salmonpy.__version__, '0.1.0a10')
         from salmonpy.api import unit_contract
         units=unit_contract()
         from salmonpy.bands import HARTREE_EV
@@ -158,7 +158,7 @@ import salmonpy
 from salmonpy.api import native_contract
 assert native_contract('fast_hse', route='single')['known']
 assert not any(x in sys.modules for x in ('mpi4py', 'matplotlib.pyplot', 'ase'))
-assert salmonpy.__version__ == '0.1.0a9'
+assert salmonpy.__version__ == '0.1.0a10'
 # Import contracts formerly repeated in six module test files. Keep per-module
 # diagnostics, including ASE/f90nml laziness and the missing-MPI checkpoint path.
 import importlib

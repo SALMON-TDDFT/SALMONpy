@@ -19,11 +19,11 @@
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
 Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-v0.1.0a9はSi電流の参照値を修正した版です。ここでの導入確認はLD/SBEのみです。
+v0.1.0a10には修正済みのSi電流参照値が含まれます。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a10"
 python -m salmonpy.quickstart
 ```
 
@@ -51,7 +51,7 @@ python -m salmonpy.quickstart
 失敗時はログを読み、別の計算プログラムの構築や導入を自動で始めないでください。
 
 次は下の目的別一覧か[サンプル集](examples/README.md)を使います。
-基底状態や電子計算へ進む場合は[DFT](DFT.md)と[計算プログラムの準備](RUNTIME.md)を参照してください。[Si固定入力例](SI_INTRO.md)には対応するApple Silicon用ZIPが必要です。再構築版はローカル検証用で、一般配布は準備中です。2026-11-23版ZIPは使用しないでください。擬ポテンシャルの個別取得は[こちら](PSEUDOPOTENTIALS.md)。
+基底状態や電子計算へ進む場合は[DFT](DFT.md)と[計算プログラムの準備](RUNTIME.md)を参照してください。[Si固定入力例](SI_INTRO.md)には対応するApple Silicon用ZIPが必要です。Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip)を使用します。擬ポテンシャルの個別取得は[こちら](PSEUDOPOTENTIALS.md)。
 導入状態だけを調べる場合は `python -m salmonpy.doctor --json` を使います。
 
 JSON入力・保存レポート・コマンドの出力はUTF-8を使います。WindowsでPythonから出力を受け取る場合も、`subprocess.run(..., text=True, encoding="utf-8")`のように読込み側の文字コードを指定してください。
