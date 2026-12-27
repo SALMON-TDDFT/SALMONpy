@@ -11,11 +11,13 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 
 ## Source candidate 0.1.0a8 · 公開準備版
 
-This candidate is for local review. Redistribution of modified FFTE sources
-is under review. No hosted runtime binaries are registered. Historical binary
-references describe earlier validation. See [third-party notices](LICENSE.THIRD-PARTY).
+SALMONpy includes a partially modified version of FFTE. See the
+[acknowledgements and changes](NOTICE) and [third-party terms](LICENSE.THIRD-PARTY).
+No hosted runtime binaries are registered. Historical binary references
+describe earlier validation.
 
-本候補はローカル検証用です。FFTE改変部分の再配布条件を確認中です。
+SALMONpyはFFTEを一部改変して使用しています。
+[謝辞と変更内容](NOTICE)および[第三者ライセンス](LICENSE.THIRD-PARTY)をご覧ください。
 ランタイム配布先は未登録です。過去の検証記録にあるバイナリは本候補に含みません。
 
 ## Getting started · はじめに
