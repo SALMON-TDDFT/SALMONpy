@@ -111,5 +111,6 @@ and the accompanying manuscript separately.
 
 使用した版を明記して引用してください。ソフトウェアと関連論文は引用ファイルに別々に記載しています。
 
+- SALMONpy v0.1.0a9 · 版別 DOI [10.5281/zenodo.25681048](https://doi.org/10.5281/zenodo.25681048)
 - SALMONpy v0.1.0a8 · 版別 DOI [10.5281/zenodo.25676189](https://doi.org/10.5281/zenodo.25676189)
 - SALMONpy (all versions) · 全版共通 DOI [10.5281/zenodo.25676188](https://doi.org/10.5281/zenodo.25676188)
