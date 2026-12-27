@@ -137,7 +137,7 @@ The command prints the output directory and saves both logs and `summary.json`.
 Continue with the standalone examples below; electronic/FDTD solvers are a separate preparation step.
 
 
-[Si starter](../SI_INTRO.en.md) has been revalidated with the current runtime. Continue after obtaining the updated wheel and matching new Apple Silicon ZIP from the distributor; a new public Release is not available yet.
+The [fixed Si starter](../SI_INTRO.en.md) requires a matching Apple Silicon ZIP. The rebuilt ZIP is for local validation only and is not yet publicly distributed. Do not use the 2026-11-23 ZIP.
 
 Use the same Python environment in which the wheel was installed. All samples
 below ship in the wheel. The code is shared by both language editions.

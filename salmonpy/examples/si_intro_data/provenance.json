@@ -11,41 +11,44 @@
   },
   "runtime_artifacts": [
     {
-      "name": "salmonpy-runtime-macos-arm64-20261123",
+      "name": "salmonpy-runtime-macos-arm64-endpoint",
       "platform": {
         "system": "darwin",
         "machine": "arm64",
         "libc": "",
         "version": "26.7.3"
       },
-      "outer_sha256": "f30987c984414917df65dec2d860214b9ce1464424f33b74084ca687f987f775",
-      "archive_member": "salmonpy-runtime-darwin-arm64.zip",
+      "outer_sha256": "7a58b6ae33af8becb36fc465ba814aa6c4228755f507a1d7e9ca9c60da3c09d9",
+      "archive_member": "salmonpy-runtime-0.1.0a8-darwin-arm64-365a1c367010c0c7dc16e60ea98ae78d17851129d33d6971f6d7385b2425ca9c.zip",
       "distribution_status": "local validation artifact; no public release URL"
     }
   ],
   "files": {
     "Si_rps.dat": "8c51fbf4341de256a868ab446bdb3ed19eef1d1dcc3813cfe5214c07213b8c7c",
     "input.json": "62a4139648f23212ea2c5fbb543c49e86838abacd1d6fc499955fe685de147fc",
-    "expected.json": "c5a838a801720457a47f2579daffcd266ad93db88b3c5c815b85b1cf9cf0a976",
+    "expected.json": "cfdd5f5629ee026efc0c184ac85f643b02640f5c2e808c014ab4aab8a679966b",
     "LICENSE.txt": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
   },
   "reference_runtime": {
-    "runtime_commit": "6f8b36c6c04f7f1f3be4e68e718a35cd22f6453c",
-    "runtime_run_url": "https://github.com/SALMON-TDDFT/SALMON2/actions/runs/43541732653",
-    "expires_at": "2027-02-12T01:37:54Z"
+    "platform": "macOS 26.7.3 arm64; GNU Fortran 15 -O2, OpenBLAS; SALMONpy v0.1.0a8 bundled source, relocated runtime, 1 thread",
+    "sha256": "5d3a3635384ca3e5b59e13a19ae77f843983572052c8ac3a9804643e720eea0f",
+    "source": "SALMONpy v0.1.0a8"
   },
   "historical_runtime_commit": "8006261b9e48541b591e496a813b3f06ca5fc1b1",
-  "runtime_commit": "ed9cfb40373ba417ed6a62a6d6c5de55fc54fd41",
-  "runtime_source_tree_sha256": "ed1839ac5d7adc2c4409789e8e4e7d11138f5ecb04073576b017dad88f51d774",
-  "runtime_validation_status": "fixed-input-source-and-installed-wheel-passed-2026-11-23",
+  "runtime_commit": "9c76b17493c22b7bff5bc6041ca90414a788ce4e",
+  "runtime_source_tree_sha256": "6500c0fd50a6b527e1a7f9bbd751a7e555b12f317a1d27ff89a6742e95c6b752",
+  "runtime_validation_status": "fixed Si starter passed on macOS arm64 against supplied Linux reference",
   "runtime_validation": {
-    "scope": "Apple Silicon local distribution; other OS and public release pending",
-    "gs_calculations": 1,
+    "expected_values_changed": true,
+    "changed_observable": "current",
+    "scope": "Fixed Si starter; nonlocal projectors evaluated at endpoint A/c",
     "scf_iterations": 54,
-    "expected_values_changed": false,
     "energy_absolute_error_hartree": 0.0,
-    "current_max_absolute_error_au": 0.0,
-    "wheel_reused_saved_gs": true,
-    "wheel_current_matches_source_bitwise": true
+    "linux_candidate": {
+      "platform": "Linux x86_64; gfortran 13.3.0 -O2, OpenBLAS; built from SALMONpy v0.1.0a8 bundled source, 1 thread",
+      "sha256": "4f37e35972df82c43ebbc0b9c59f5e8adf796b74a4f793191d770e715ca20c51",
+      "source": "SALMONpy v0.1.0a8"
+    },
+    "linux_current_max_absolute_error_au": 9.825582188149884e-18
   }
 }

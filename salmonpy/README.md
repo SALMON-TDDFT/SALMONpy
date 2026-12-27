@@ -15,11 +15,25 @@
 
 初めての場合は最初の行から進めます。追加の計算プログラムは[準備手順](RUNTIME.md)で導入します。対応するビルド済み配布物を優先し、ない場合だけ同梱ソースを明示的にビルドします。別のSALMONリポジトリを取得する必要はありません。
 
+## GitHubからのビルド
+
+Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
+Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
+v0.1.0a9はSi電流の参照値を修正した版です。ここでの導入確認はLD/SBEのみです。
+
+```sh
+sudo apt install gfortran libopenblas-dev pkg-config git
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
+python -m salmonpy.quickstart
+```
+
+配布用wheelがある場合は次の手順だけで導入できます。
+
 ## 最初の計算：二つのコマンド
 
 OS・CPU・Python版に合う配布用wheelを用意します（Python 3.10以上）。
 現在PyPI未公開なので、下のファイル名は実際に受け取ったwheelへ置き換えます。
-ファイルがなければ配布担当者に確認してください。Fortranコンパイラは不要です。
+ビルド済みwheelを使う場合はFortranコンパイラは不要です。
 
 ```sh
 python -m pip install --only-binary=:all: "PATH_TO_COMPATIBLE_WHEEL.whl"
@@ -37,7 +51,7 @@ python -m salmonpy.quickstart
 失敗時はログを読み、別の計算プログラムの構築や導入を自動で始めないでください。
 
 次は下の目的別一覧か[サンプル集](examples/README.md)を使います。
-基底状態や電子計算へ進む場合は[DFT](DFT.md)と[計算プログラムの準備](RUNTIME.md)を参照してください。[Si固定入力例](SI_INTRO.md)は現行ランタイムで再検証済みです。新しい対応wheel・ZIPを配布者から受け取って利用します（新ZIPの公開Releaseは未作成）。擬ポテンシャルの個別取得は[こちら](PSEUDOPOTENTIALS.md)。
+基底状態や電子計算へ進む場合は[DFT](DFT.md)と[計算プログラムの準備](RUNTIME.md)を参照してください。[Si固定入力例](SI_INTRO.md)には対応するApple Silicon用ZIPが必要です。再構築版はローカル検証用で、一般配布は準備中です。2026-11-23版ZIPは使用しないでください。擬ポテンシャルの個別取得は[こちら](PSEUDOPOTENTIALS.md)。
 導入状態だけを調べる場合は `python -m salmonpy.doctor --json` を使います。
 
 JSON入力・保存レポート・コマンドの出力はUTF-8を使います。WindowsでPythonから出力を受け取る場合も、`subprocess.run(..., text=True, encoding="utf-8")`のように読込み側の文字コードを指定してください。

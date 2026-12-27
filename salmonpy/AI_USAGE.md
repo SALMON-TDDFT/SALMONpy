@@ -39,19 +39,19 @@ DFT・TDDFT・FDTDの追加準備と混同しません。機械用の同じ説�
 
 ## 追加入力なしの最初の計算（導入確認を希望した場合のみ）
 
-1. 使用するPythonと、OS・CPU・Python版が合う配布用wheelの所在を確認します。現在PyPI未公開です。配布先URLを推測しません。wheelがなければ所在だけを利用者に確認します。
-2. 同じPython環境へ導入します。
+1. 使用するPythonと、OS・CPU・Python版が合う配布用wheelの所在を確認します。現在PyPI未公開です。配布先URLを推測しません。wheelがなければ、利用者が明示的に選択した場合のみ[Gitからの導入](README.md)を行い、quickstartへ進みます。
+2. 配布用wheelを使う場合は同じPython環境へ導入します。
 
    ```sh
    python -m pip install --only-binary=:all: "PATH_TO_COMPATIBLE_WHEEL.whl"
    python -m salmonpy.quickstart
    ```
 
-   最初の引数は実際のwheelファイルへ置き換えます。NumPyが未導入でネット接続できない場合は、対応するNumPy wheelも管理ノード等で用意します。ソースビルドへ切り替えません。
+   最初の引数は実際のwheelファイルへ置き換えます。NumPyが未導入でネット接続できない場合は、対応するNumPy wheelも管理ノード等で用意します。暗黙にソースビルドへ切り替えません。
 3. `SALMONpy first calculations: PASS` と表示されたら完了です。表示された保存先の `summary.json`、LD/SBEログ、`sbe/` の結果を確認し、成功・実行時間・保存先を報告します。保存先は自動作成され、指定済みフォルダを上書きしません。永続保存先を選ぶ場合は `--output NEW_DIRECTORY` を使います。
 
 計算は各1スレッドです。LDは1000更新、SBEは合成2バンド模型の500更新です。
-Fortranコンパイラ、MPI、SALMON実行ファイル、擬ポテンシャル、基底状態は不要です。
+導入済みwheelの実行にはFortranコンパイラ、MPI、SALMON実行ファイル、擬ポテンシャル、基底状態は不要です。
 数秒程度の実行を想定しますが、導入・取得時間を含む保証ではありません。
 この例は導入確認であり、実物質の物性や収束を検証した結果ではありません。
 

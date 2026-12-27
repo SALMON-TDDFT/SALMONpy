@@ -14,7 +14,7 @@
     "beginner silicon"
   ],
   "api": [],
-  "inputs": "Updated wheel and matching pinned 2026-11-23 Apple Silicon runtime outer ZIP supplied by distributor; no public new release URL yet. Fixed packaged inputs, potential and reference values.",
+  "inputs": "Matching wheel and pinned Apple Silicon outer ZIP (local only). Do not use the 2026-11-23 ZIP.",
   "outputs": "Real SCF GS, 21 samples of physical charge-current density j (solver J = -j), current.csv/current.npz and separate calculation/validation/resource outcomes",
   "guide": "SI_INTRO.md",
   "guides": {
@@ -28,7 +28,7 @@
       "numpy"
     ],
     "runtime": "Pinned prebuilt single-rank PZ runtime; macOS arm64/x86_64 and Linux x86_64 artifacts; no full-solver Windows configuration",
-    "validation": "Fixed-input source SCF/TDDFT and installed-wheel saved-GS TDDFT passed on Apple Silicon on 2026-11-23; other OS and public new Release pending."
+    "validation": "Apple Silicon fixed Si starter passed against the supplied Linux endpoint-current reference."
   },
   "sample_files": [
     {
@@ -36,7 +36,7 @@
       "module": "salmonpy.examples.si_intro"
     }
   ],
-  "status": "current-local-runtime-validated; public-release-pending",
+  "status": "local-runtime-validated; public-zip-pending",
   "advisory": {
     "guides": {
       "ja": "SI_INTRO.md",

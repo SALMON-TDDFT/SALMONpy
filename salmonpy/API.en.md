@@ -87,7 +87,7 @@ Independent sequential states do not imply simultaneous threaded calls. A protec
 
 ## Current API policy
 
-SALMONpy is unpublished and does not provide backward-compatibility branches,
+SALMONpy is an alpha release and does not provide backward-compatibility branches,
 old argument aliases, format migration or a deprecation period. Use the current
 documented API, runtime and writers together. Units, current sign and time layout
 must remain explicit. Package versions identify releases; pin the tested version.

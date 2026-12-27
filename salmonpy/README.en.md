@@ -20,11 +20,25 @@ Start with the first row. For additional programs, follow the [installation guid
 Prefer a matching prebuilt distribution; explicitly build the bundled sources only when needed.
 A separate upstream SALMON checkout is not required.
 
+## Build from GitHub
+
+For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
+The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
+Version 0.1.0a9 includes the corrected Si current reference. This quickstart checks LD/SBE only.
+
+```sh
+sudo apt install gfortran libopenblas-dev pkg-config git
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
+python -m salmonpy.quickstart
+```
+
+Alternatively, use a prebuilt wheel as follows.
+
 ## First calculation: two commands
 
 Obtain a distribution wheel matching your OS, CPU and Python version (Python 3.10+).
-SALMONpy is not yet on PyPI. Replace the filename below with the actual supplied wheel;
-ask its distributor for the file if it is missing. No compiler is needed.
+SALMONpy is not yet on PyPI. Use the actual wheel filename below.
+A prebuilt wheel requires no Fortran compiler.
 
 ```sh
 python -m pip install --only-binary=:all: "PATH_TO_COMPATIBLE_WHEEL.whl"
@@ -44,8 +58,7 @@ If a calculation fails, read its log; do not automatically compile or install ot
 
 Next, choose a task below or inspect the [examples](examples/README.en.md).
 For ground-state and electronic calculations, continue with [DFT](DFT.md) and
-[compatible calculation programs](RUNTIME.en.md). The [fixed Si starter](SI_INTRO.en.md)
-has been revalidated with the current runtime on Apple Silicon. Obtain the updated wheel and matching new ZIP from the distributor; a new public Release is not available yet. See [explicit pseudopotential downloads](PSEUDOPOTENTIALS.en.md). For diagnosis only:
+[compatible calculation programs](RUNTIME.en.md). The [fixed Si starter](SI_INTRO.en.md) requires a matching Apple Silicon ZIP. The rebuilt ZIP is for local validation only and is not yet publicly distributed. Do not use the 2026-11-23 ZIP. See [explicit pseudopotential downloads](PSEUDOPOTENTIALS.en.md). For diagnosis only:
 `python -m salmonpy.doctor --lang en --json`.
 
 JSON inputs, saved reports and command output use UTF-8. When capturing output from Python on Windows, specify the reader encoding too, for example `subprocess.run(..., text=True, encoding="utf-8")`.
