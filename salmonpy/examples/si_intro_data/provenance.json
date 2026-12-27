@@ -11,16 +11,20 @@
   },
   "runtime_artifacts": [
     {
-      "name": "salmonpy-runtime-macos-arm64-endpoint",
+      "name": "salmonpy-runtime-macos-arm64-0.1.0a10",
       "platform": {
         "system": "darwin",
         "machine": "arm64",
         "libc": "",
         "version": "26.7.3"
       },
-      "outer_sha256": "7a58b6ae33af8becb36fc465ba814aa6c4228755f507a1d7e9ca9c60da3c09d9",
-      "archive_member": "salmonpy-runtime-0.1.0a8-darwin-arm64-365a1c367010c0c7dc16e60ea98ae78d17851129d33d6971f6d7385b2425ca9c.zip",
-      "distribution_status": "local validation artifact; no public release URL"
+      "outer_sha256": "480474ac180e1a95f6bb5c29945fddc58b259c6db001b15c37483f63b42801ec",
+      "archive_member": "salmonpy-runtime-0.1.0a9-darwin-arm64-39dba888c1a9f6f7cd2c01c39b101651238cc5356f0568124cf6db5cd7e31d9d.zip",
+      "distribution_status": "GitHub release v0.1.0a10",
+      "url": "https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip",
+      "packaged_with": "0.1.0a9",
+      "executable_sha256": "834313b10be8109c9f5d1fb439390d177d4c1108c42aa3ccdd005b435d93860a",
+      "build": "GNU Fortran 15.2, libgomp, static sequential OpenBLAS 0.3.33 with locking"
     }
   ],
   "files": {

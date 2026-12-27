@@ -9,16 +9,15 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 分散誘電体や実時間TDDFTなどの物質モデルを割り当てられます。
 物質応答、電子状態計算、解析の各機能は単独でも利用できます。
 
-## Source release v0.1.0a9 · ソース公開版
+## Release v0.1.0a10 · 公開版
 
 SALMONpy includes a partially modified version of FFTE. See the
 [acknowledgements and changes](NOTICE) and [third-party terms](LICENSE.THIRD-PARTY).
-No hosted runtime binaries are registered. Historical binary references
-describe earlier validation.
+[Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank). See the [Si guide](salmonpy/SI_INTRO.en.md).
 
 SALMONpyはFFTEを一部改変して使用しています。
 [謝辞と変更内容](NOTICE)および[第三者ライセンス](LICENSE.THIRD-PARTY)をご覧ください。
-ランタイム配布先は未登録です。過去の検証記録にあるバイナリは本公開版に含みません。
+Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip)を使用します。[Si入門](salmonpy/SI_INTRO.md)をご覧ください。
 
 ## Getting started · はじめに
 
@@ -33,15 +32,15 @@ Already using SALMONpy? Choose [a feature to add](salmonpy/examples/README.en.md
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
 The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-Version 0.1.0a9 includes the corrected Si current reference. This quickstart checks LD/SBE only.
+Version 0.1.0a10 includes the corrected Si current reference. This quickstart checks LD/SBE only.
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
 Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-v0.1.0a9はSi電流の参照値を修正した版です。ここでの導入確認はLD/SBEのみです。
+v0.1.0a10には修正済みのSi電流参照値が含まれます。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a10"
 python -m salmonpy.quickstart
 ```
 

@@ -137,7 +137,7 @@ The command prints the output directory and saves both logs and `summary.json`.
 Continue with the standalone examples below; electronic/FDTD solvers are a separate preparation step.
 
 
-The [fixed Si starter](../SI_INTRO.en.md) requires a matching Apple Silicon ZIP. The rebuilt ZIP is for local validation only and is not yet publicly distributed. Do not use the 2026-11-23 ZIP.
+The [fixed Si starter](../SI_INTRO.en.md) requires a matching Apple Silicon ZIP. [Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank).
 
 Use the same Python environment in which the wheel was installed. All samples
 below ship in the wheel. The code is shared by both language editions.

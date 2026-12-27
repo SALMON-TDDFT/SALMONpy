@@ -8,20 +8,24 @@ Compute the fixed Si SCF input and compare 21 samples of A/c-driven charge curre
 
 Obtain an updated SALMONpy wheel for your OS, CPU and Python, plus an outer runtime ZIP listed in the current `runtime_artifacts` of `provenance.json`. NumPy is the only Python dependency of this example.
 
-This example requires a matching Apple Silicon ZIP. The rebuilt ZIP is for local validation only and is not yet publicly distributed. Do not use the 2026-11-23 ZIP. Check the filenames, hashes and platform conditions in `runtime_artifacts`. If no matching ZIP is available, use the wheel-only [LD/SBE test](README.en.md).
+This example requires a matching Apple Silicon ZIP. [Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank). Check the filenames, hashes and platform conditions in `runtime_artifacts`. If no matching ZIP is available, use the wheel-only [LD/SBE test](README.en.md).
 
 Intel Mac and Linux use requires a matching validated distribution for this example. No Windows DFT/TDDFT distribution is provided.
 
 ## Install, prepare, run
 
+Use SALMONpy 0.1.0a10. The inner ZIP records its build version 0.1.0a9. The 0.1.0a9 starter cannot accept this archive. Tested on macOS 26.7.3 with one thread. The executable is ad hoc signed and not notarized.
+
+SHA256 (ZIP) `480474ac180e1a95f6bb5c29945fddc58b259c6db001b15c37483f63b42801ec`
+
 ```sh
 python -m pip install --only-binary=:all: ./SALMONPY_WHEEL.whl
 python -m salmonpy.quickstart
-python -m salmonpy.examples.si_intro prepare new-si --runtime-artifact RUNTIME_ARTIFACT.zip
+python -m salmonpy.examples.si_intro prepare new-si --runtime-artifact salmonpy-runtime-macos-arm64-0.1.0a10.zip
 python -m salmonpy.examples.si_intro run new-si --threads 1 --memory-budget-gib 4
 ```
 
-Replace the wheel and ZIP placeholders with actual supplied files. Pass the outer ZIP without unpacking it. `prepare` verifies and places files; it never starts a calculation. Prepare on a management machine and invoke `run` within allocated compute resources. There is no implicit download/build or overwrite of existing directories.
+Replace the wheel placeholder with your wheel filename. Pass the outer ZIP without unpacking it. `prepare` verifies and places files; it never starts a calculation. Prepare on a management machine and invoke `run` within allocated compute resources. There is no implicit download/build or overwrite of existing directories.
 
 Threads may be 1–4. The 4 GiB budget describes the whole job and is not an OS-enforced cap. Unavailable resource measurements are separate from calculation failure and do not certify compliance with the budget.
 

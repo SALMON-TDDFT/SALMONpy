@@ -14,7 +14,7 @@
     "beginner silicon"
   ],
   "api": [],
-  "inputs": "Matching wheel and pinned Apple Silicon outer ZIP (local only). Do not use the 2026-11-23 ZIP.",
+  "inputs": "SALMONpy 0.1.0a10 and its pinned macOS 26+ Apple Silicon outer ZIP.",
   "outputs": "Real SCF GS, 21 samples of physical charge-current density j (solver J = -j), current.csv/current.npz and separate calculation/validation/resource outcomes",
   "guide": "SI_INTRO.md",
   "guides": {
@@ -36,7 +36,7 @@
       "module": "salmonpy.examples.si_intro"
     }
   ],
-  "status": "local-runtime-validated; public-zip-pending",
+  "status": "validated on macOS 26.7.3 arm64, one thread",
   "advisory": {
     "guides": {
       "ja": "SI_INTRO.md",

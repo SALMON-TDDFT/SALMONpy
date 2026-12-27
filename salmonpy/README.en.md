@@ -24,11 +24,11 @@ A separate upstream SALMON checkout is not required.
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
 The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-Version 0.1.0a9 includes the corrected Si current reference. This quickstart checks LD/SBE only.
+Version 0.1.0a10 includes the corrected Si current reference. This quickstart checks LD/SBE only.
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a10"
 python -m salmonpy.quickstart
 ```
 
@@ -58,7 +58,7 @@ If a calculation fails, read its log; do not automatically compile or install ot
 
 Next, choose a task below or inspect the [examples](examples/README.en.md).
 For ground-state and electronic calculations, continue with [DFT](DFT.md) and
-[compatible calculation programs](RUNTIME.en.md). The [fixed Si starter](SI_INTRO.en.md) requires a matching Apple Silicon ZIP. The rebuilt ZIP is for local validation only and is not yet publicly distributed. Do not use the 2026-11-23 ZIP. See [explicit pseudopotential downloads](PSEUDOPOTENTIALS.en.md). For diagnosis only:
+[compatible calculation programs](RUNTIME.en.md). The [fixed Si starter](SI_INTRO.en.md) requires a matching Apple Silicon ZIP. [Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank). See [explicit pseudopotential downloads](PSEUDOPOTENTIALS.en.md). For diagnosis only:
 `python -m salmonpy.doctor --lang en --json`.
 
 JSON inputs, saved reports and command output use UTF-8. When capturing output from Python on Windows, specify the reader encoding too, for example `subprocess.run(..., text=True, encoding="utf-8")`.
