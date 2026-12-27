@@ -136,7 +136,7 @@ python -m salmonpy.quickstart
 ログと `summary.json` が残ります。電子計算・FDTDの追加プログラムは、初回テストとは別に準備します。
 
 対応するSALMONpy wheelを導入したPython環境で実行します。ソースツリーでも実行できますが、
-[Si固定入力例](../SI_INTRO.md)は現行ランタイムで再検証済みです。対応する更新wheelと新しいApple Silicon用ZIPを配布者から受け取った場合に進みます（公開Releaseは未作成）。
+[Si固定入力例](../SI_INTRO.md)には対応するApple Silicon用ZIPが必要です。再構築版はローカル検証用で、一般配布は準備中です。2026-11-23版ZIPは使用しないでください。
 
 LD/SBEにはビルド済みの計算用共有ライブラリが必要です。import時にコンパイルは行いません。
 下記の `python` はSALMONpyをインストールした環境のPythonを指します。

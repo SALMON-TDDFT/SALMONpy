@@ -8,7 +8,7 @@ Compute the fixed Si SCF input and compare 21 samples of A/c-driven charge curre
 
 Obtain an updated SALMONpy wheel for your OS, CPU and Python, plus an outer runtime ZIP listed in the current `runtime_artifacts` of `provenance.json`. NumPy is the only Python dependency of this example.
 
-The verified distribution is for Apple Silicon Macs. It is not available as a public Release; obtain the matching wheel and ZIP from the distributor. Check the filenames, hashes and platform conditions in `runtime_artifacts`. If no matching ZIP is available, use the wheel-only [LD/SBE test](README.en.md).
+This example requires a matching Apple Silicon ZIP. The rebuilt ZIP is for local validation only and is not yet publicly distributed. Do not use the 2026-11-23 ZIP. Check the filenames, hashes and platform conditions in `runtime_artifacts`. If no matching ZIP is available, use the wheel-only [LD/SBE test](README.en.md).
 
 Intel Mac and Linux use requires a matching validated distribution for this example. No Windows DFT/TDDFT distribution is provided.
 
@@ -35,7 +35,7 @@ Both `calculation` and `validation` must be `passed` in `new-si/result/report.js
 
 Output is atomic-unit physical charge-current density **j**, with solver matter current `J = -j`. Do not negate the returned current again.
 
-Expected GS energy is approximately −31.7465390575 Hartree. Acceptance uses energy absolute error 1e−7 Hartree and component-wise current `atol=1e-9, rtol=1e-5`; time differences are roundoff-only. Iteration count is diagnostic. The source run on 2026-11-23 took 54 iterations and matched the expected energy and all 21 current samples exactly.
+Expected GS energy is approximately −31.7465390575 Hartree. Acceptance uses energy absolute error 1e−7 Hartree and component-wise current `atol=1e-9, rtol=1e-5`; time differences are roundoff-only. Iteration count is diagnostic. The current reference now uses nonlocal projectors evaluated at endpoint A/c. On Apple Silicon, SCF took 54 iterations and the energy matched exactly. Across 21 samples the maximum absolute current difference from the supplied Linux reference was 9.83e−18 a.u.
 
 ## Scope and next calculations
 

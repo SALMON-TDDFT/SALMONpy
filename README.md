@@ -31,6 +31,22 @@ SALMONpyはFFTEを一部改変して使用しています。
 
 Already using SALMONpy? Choose [a feature to add](salmonpy/examples/README.en.md#add-to-existing) / [既存計算への追加](salmonpy/examples/README.md#add-to-existing).
 
+For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
+The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
+The v0.1.0a8 tag supports this LD/SBE check but predates the Si current reference fix.
+
+Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
+Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
+v0.1.0a8タグでLD/SBEの導入確認ができますが、Si電流の参照値修正は含まれません。
+
+```sh
+sudo apt install gfortran libopenblas-dev pkg-config git
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a8"
+python -m salmonpy.quickstart
+```
+
+[Questions and bug reports · お問い合わせ](https://github.com/SALMON-TDDFT/SALMONpy/issues)
+
 Use Python 3.10 or later. This release is not on PyPI. For a local build,
 follow the [build and audit instructions](salmonpy/PACKAGING.md). Install
 the verified wheel in a fresh virtual environment. Run the following

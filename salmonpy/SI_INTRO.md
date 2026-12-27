@@ -9,7 +9,7 @@
 - OS・CPU・Python版に合う、更新済みSALMONpy wheel。Python依存はNumPyです。
 - `provenance.json` の現在の `runtime_artifacts` に登録された外側ZIP。
 
-確認済みの配布物はApple Silicon Mac用です。公開Releaseは未提供のため、配布者から対応するwheelとZIPを受け取ってください。`runtime_artifacts`に登録されたファイル名・ハッシュと環境条件を確認します。対応ZIPがない場合は、まずwheelだけの[LD/SBEテスト](README.md)を使えます。
+この入門例には対応するApple Silicon用ZIPが必要です。再構築版はローカル検証用で、一般配布は準備中です。2026-11-23版ZIPは使用しないでください。`runtime_artifacts`に登録されたファイル名・ハッシュと環境条件を確認します。対応ZIPがない場合は、まずwheelだけの[LD/SBEテスト](README.md)を使えます。
 
 Intel Mac・Linuxでこの入門例を使うには、対応する検証済み配布物が必要です。Windows用のDFT/TDDFT配布物は提供していません。
 
@@ -36,7 +36,7 @@ python -m salmonpy.examples.si_intro run new-si --threads 1 --memory-budget-gib 
 
 原子単位の**電荷電流密度j**です。ソルバーの電子物質電流Jとは `J = -j` の関係で、返値を再度反転しません。
 
-期待GSエネルギーは約−31.7465390575 Hartree。エネルギー絶対誤差1e−7 Hartree、電流各成分は `atol=1e-9, rtol=1e-5`、時刻は丸め誤差だけを許します。反復数は診断値で完全一致を要求しません。2026-11-23のソース実行では54反復、全21時刻の電流・エネルギーの期待値との差はゼロでした。
+期待GSエネルギーは約−31.7465390575 Hartree。エネルギー絶対誤差1e−7 Hartree、電流各成分は `atol=1e-9, rtol=1e-5`、時刻は丸め誤差だけを許します。反復数は診断値で完全一致を要求しません。端点A/cで評価した非局所射影子に合わせて電流の参照値を更新しました。Apple SiliconではSCFが54反復で収束し、エネルギー差はゼロ、提供されたLinux参照値との全21時刻の電流差は最大9.83e−18 a.u.でした。
 
 ## この例が検証する範囲
 
