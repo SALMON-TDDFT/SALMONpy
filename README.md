@@ -9,7 +9,7 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 分散誘電体や実時間TDDFTなどの物質モデルを割り当てられます。
 物質応答、電子状態計算、解析の各機能は単独でも利用できます。
 
-## Source candidate 0.1.0a8 · 公開準備版
+## Source release v0.1.0a8 · ソース公開版
 
 SALMONpy includes a partially modified version of FFTE. See the
 [acknowledgements and changes](NOTICE) and [third-party terms](LICENSE.THIRD-PARTY).
@@ -18,7 +18,7 @@ describe earlier validation.
 
 SALMONpyはFFTEを一部改変して使用しています。
 [謝辞と変更内容](NOTICE)および[第三者ライセンス](LICENSE.THIRD-PARTY)をご覧ください。
-ランタイム配布先は未登録です。過去の検証記録にあるバイナリは本候補に含みません。
+ランタイム配布先は未登録です。過去の検証記録にあるバイナリは本公開版に含みません。
 
 ## Getting started · はじめに
 
@@ -31,7 +31,7 @@ SALMONpyはFFTEを一部改変して使用しています。
 
 Already using SALMONpy? Choose [a feature to add](salmonpy/examples/README.en.md#add-to-existing) / [既存計算への追加](salmonpy/examples/README.md#add-to-existing).
 
-Use Python 3.10 or later. This candidate is not on PyPI. For a local build,
+Use Python 3.10 or later. This release is not on PyPI. For a local build,
 follow the [build and audit instructions](salmonpy/PACKAGING.md). Install
 the verified wheel in a fresh virtual environment. Run the following
 commands outside the source directory, substituting your wheel path.
@@ -90,6 +90,10 @@ SALMONpy is derived from SALMON (Apache-2.0). See [LICENSE](LICENSE),
 macOSはApple Siliconに対応します。分子SOC混成は対象外です。
 MPI結合と分子の反復フィードバックは実験機能です。excitingは別途導入します。
 
-Cite the version you used with [CITATION.cff](CITATION.cff).
-The accompanying manuscript is listed separately.
-引用時は使用した版を明記してください。関連論文は引用ファイル内に別記しています。
+Cite the version you used. [CITATION.cff](CITATION.cff) lists the software
+and the accompanying manuscript separately.
+
+使用した版を明記して引用してください。ソフトウェアと関連論文は引用ファイルに別々に記載しています。
+
+- SALMONpy v0.1.0a8 · 版別 DOI [10.5281/zenodo.25676189](https://doi.org/10.5281/zenodo.25676189)
+- SALMONpy (all versions) · 全版共通 DOI [10.5281/zenodo.25676188](https://doi.org/10.5281/zenodo.25676188)
