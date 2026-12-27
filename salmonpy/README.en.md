@@ -24,11 +24,11 @@ A separate upstream SALMON checkout is not required.
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
 The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-The v0.1.0a8 tag supports this LD/SBE check but predates the Si current reference fix.
+Version 0.1.0a9 includes the corrected Si current reference. This quickstart checks LD/SBE only.
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a8"
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
 python -m salmonpy.quickstart
 ```
 

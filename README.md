@@ -9,7 +9,7 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 分散誘電体や実時間TDDFTなどの物質モデルを割り当てられます。
 物質応答、電子状態計算、解析の各機能は単独でも利用できます。
 
-## Source release v0.1.0a8 · ソース公開版
+## Source release v0.1.0a9 · ソース公開版
 
 SALMONpy includes a partially modified version of FFTE. See the
 [acknowledgements and changes](NOTICE) and [third-party terms](LICENSE.THIRD-PARTY).
@@ -33,15 +33,15 @@ Already using SALMONpy? Choose [a feature to add](salmonpy/examples/README.en.md
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
 The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-The v0.1.0a8 tag supports this LD/SBE check but predates the Si current reference fix.
+Version 0.1.0a9 includes the corrected Si current reference. This quickstart checks LD/SBE only.
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
 Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-v0.1.0a8タグでLD/SBEの導入確認ができますが、Si電流の参照値修正は含まれません。
+v0.1.0a9はSi電流の参照値を修正した版です。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a8"
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
 python -m salmonpy.quickstart
 ```
 

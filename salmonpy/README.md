@@ -19,11 +19,11 @@
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
 Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-v0.1.0a8タグでLD/SBEの導入確認ができますが、Si電流の参照値修正は含まれません。
+v0.1.0a9はSi電流の参照値を修正した版です。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a8"
+python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a9"
 python -m salmonpy.quickstart
 ```
 
