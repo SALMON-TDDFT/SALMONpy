@@ -6,6 +6,8 @@ authors:
   - family-names: Otobe
     given-names: Tomohito
 version: "0.1.0a11"
+doi: "10.5281/zenodo.25709930"
+date-released: "2026-12-28"
 repository-code: "https://github.com/SALMON-TDDFT/SALMONpy"
 license: Apache-2.0
 references:
