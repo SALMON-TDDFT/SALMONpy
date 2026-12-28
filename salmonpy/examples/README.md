@@ -1,5 +1,7 @@
 # Pythonサンプル集
 
+[導入手順（Linux・Windows・macOSのwheelとSi ZIP）](../WHEEL.md)
+
 [English](README.en.md)
 
 [初回テスト](#first-test) · [既存計算への追加](#add-to-existing)
@@ -136,7 +138,7 @@ python -m salmonpy.quickstart
 ログと `summary.json` が残ります。電子計算・FDTDの追加プログラムは、初回テストとは別に準備します。
 
 対応するSALMONpy wheelを導入したPython環境で実行します。ソースツリーでも実行できますが、
-[Si固定入力例](../SI_INTRO.md)には対応するApple Silicon用ZIPが必要です。Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip)を使用します。
+[Si固定入力例](../SI_INTRO.md)には各OSに対応するZIPが必要です。上記の導入手順でLinux、Windows、Apple Silicon用のZIPを選択します。
 
 LD/SBEにはビルド済みの計算用共有ライブラリが必要です。import時にコンパイルは行いません。
 下記の `python` はSALMONpyをインストールした環境のPythonを指します。

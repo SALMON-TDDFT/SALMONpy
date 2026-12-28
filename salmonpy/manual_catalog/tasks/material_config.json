@@ -70,7 +70,7 @@
       {
         "api": "salmonpy.config.load_materials",
         "checks": [
-          "salmonpy/config.py:load_materials",
+          "salmonpy/config.py:_read_json",
           "salmonpy/config.py:resolve_materials"
         ],
         "scope": "strict JSON read followed by explicit registered resolver validation"

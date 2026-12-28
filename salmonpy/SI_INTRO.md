@@ -1,5 +1,7 @@
 # Si入門例：基底状態から電流へ
 
+[導入手順（Linux・Windows・macOSのwheelとSi ZIP）](WHEEL.md)
+
 [English](SI_INTRO.en.md)
 
 固定Si入力でSCFを計算し、A/cで駆動した21時刻の電荷電流を期待値と比べます。
@@ -9,13 +11,13 @@
 - OS・CPU・Python版に合う、更新済みSALMONpy wheel。Python依存はNumPyです。
 - `provenance.json` の現在の `runtime_artifacts` に登録された外側ZIP。
 
-この入門例には対応するApple Silicon用ZIPが必要です。Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip)を使用します。`runtime_artifacts`に登録されたファイル名・ハッシュと環境条件を確認します。対応ZIPがない場合は、まずwheelだけの[LD/SBEテスト](README.md)を使えます。
+この入門例には各OSに対応するZIPが必要です。上記の導入手順でLinux、Windows、Apple Silicon用のZIPを選択します。`runtime_artifacts`に登録されたファイル名・ハッシュと環境条件を確認します。対応ZIPがない場合は、まずwheelだけの[LD/SBEテスト](README.md)を使えます。
 
-Intel Mac・Linuxでこの入門例を使うには、対応する検証済み配布物が必要です。Windows用のDFT/TDDFT配布物は提供していません。
+Intel Macは対象外です。以下は公開済みMac用ZIPの例です。
 
 ## 導入・準備・実行
 
-SALMONpy 0.1.0a10を使用します。内側ZIPの0.1.0a9は作成時の版です。0.1.0a9の入門例ではこのZIPを読み込めません。macOS 26.7.3の1スレッドで検証しました。実行ファイルはアドホック署名で、Appleの公証は受けていません。
+SALMONpy 0.1.0a11を使用します。内側ZIPの0.1.0a9は作成時の版です。0.1.0a9の入門例ではこのZIPを読み込めません。macOS 26.7.3の1スレッドで検証しました。実行ファイルはアドホック署名で、Appleの公証は受けていません。
 
 SHA256 (ZIP) `480474ac180e1a95f6bb5c29945fddc58b259c6db001b15c37483f63b42801ec`
 

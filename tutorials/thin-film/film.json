@@ -1,0 +1,13 @@
+{
+  "thickness_nm": 120,
+  "wavelength_nm": 600,
+  "pulse_fs": 8,
+  "material": "demo",
+  "models": {
+    "demo": {"plasma_eV": 5, "resonance_eV": 4, "damping_eV": 0.45},
+    "weak": {"plasma_eV": 3, "resonance_eV": 5, "damping_eV": 0.25}
+  },
+  "grids_nm": [20, 10, 5],
+  "dt_fs": 0.008,
+  "duration_fs": 36
+}

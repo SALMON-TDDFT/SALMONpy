@@ -4,6 +4,7 @@ Uses the packaged short Si starter, not converged optical physics. Requires an
 explicit preinstalled PZ single-rank DFT/TDDFT runtime and optional ASE/f90nml.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import time
@@ -16,7 +17,7 @@ from salmonpy.dft import SCFSettings
 from salmonpy.fields import AcosPulse
 from salmonpy.preparation import prepare_inputs
 from salmonpy.runtime import load_runtime
-from salmonpy.examples.si_intro import _assets, _thread_environment, compare_result
+from salmonpy.examples.si_intro import _assets, _record_si, _thread_environment, compare_result
 
 
 def run(runtime, directory):
@@ -58,6 +59,9 @@ def run(runtime, directory):
               **material.record(), 'status': 'running', 'executable_sha256': engine.sha256,
               'resources': {'threads_per_worker': 1, 'max_simultaneous_workers': 2,
                             'memory_enforced': False, 'peak_memory': None}}
+    _record_si(output, configuration, drive, engine, __file__,
+               assets={k: hashlib.sha256(v).hexdigest() for k, v in assets.items()},
+               catalog=catalog.as_dict(), replay=True)
     started = time.monotonic()
     try:
         with _thread_environment(1):

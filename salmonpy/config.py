@@ -240,6 +240,12 @@ def load_materials(path, *, registry):
 
     OS errors propagate. JSON content never imports modules or launches solvers.
     """
+    path = Path(path).absolute()
+    data = _read_json(path)
+    return resolve_materials(data, registry=registry, base_directory=path.parent)
+
+
+def _read_json(path, raw=None):
     def pairs(items):
         result = {}
         for key, value in items:
@@ -251,10 +257,10 @@ def load_materials(path, *, registry):
     def constant(value):
         raise InputError(f'JSON: non-finite number {value}')
 
-    path = Path(path).absolute()
     try:
-        data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=pairs,
+        text = path.read_text(encoding='utf-8') if raw is None else raw.decode('utf-8')
+        data = json.loads(text, object_pairs_hook=pairs,
                           parse_constant=constant)
     except (ValueError, RecursionError) as exc:
         raise InputError(f'{path.name}: invalid JSON: {exc}') from exc
-    return resolve_materials(data, registry=registry, base_directory=path.parent)
+    return _copy_json(data)

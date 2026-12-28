@@ -330,6 +330,12 @@ def load_runtime(directory, *, required=(), host=None, validation=None):
             source_patch_sha256=meta.get('provenance', {}).get('patch_sha256'),
             source_tree_sha256=meta.get('provenance', {}).get('source_tree_sha256'))
         object.__setattr__(engine, '_nlcc_force_xc', scope)
+    provenance = meta.get('provenance')
+    identity = {k: meta.get(k) for k in ('packaged_with', 'interface')}
+    if isinstance(provenance, dict):
+        identity.update({k: provenance[k] for k in ('source_tree_sha256', 'integration_commit',
+                         'upstream_commit') if k in provenance})
+    object.__setattr__(engine, '_runtime_identity', tuple(identity.items()))
     object.__setattr__(engine, '_runtime_validation_stats', tuple(report.items()))
     return engine
 

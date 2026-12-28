@@ -1,5 +1,9 @@
 # SALMONpy: material response, electronic dynamics and light propagation in Python
 
+[Thin-film tutorial](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/tutorials/thin-film/README.en.md) · [Release notes](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/RELEASE_NOTES.md)
+
+[Install the wheel and Si ZIP on Linux, Windows or macOS](WHEEL.en.md)
+
 [日本語](README.md)
 
 Already using SALMONpy? Go directly to [adding a feature to an existing calculation](examples/README.en.md#add-to-existing).
@@ -20,15 +24,15 @@ Start with the first row. For additional programs, follow the [installation guid
 Prefer a matching prebuilt distribution; explicitly build the bundled sources only when needed.
 A separate upstream SALMON checkout is not required.
 
-## Build from GitHub
+## Build from the v0.1.0a11 source root
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
-The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-Version 0.1.0a10 includes the corrected Si current reference. This quickstart checks LD/SBE only.
+The earlier a10 Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
+Run from the extracted a11 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a10"
+python -m pip install .
 python -m salmonpy.quickstart
 ```
 
@@ -58,7 +62,7 @@ If a calculation fails, read its log; do not automatically compile or install ot
 
 Next, choose a task below or inspect the [examples](examples/README.en.md).
 For ground-state and electronic calculations, continue with [DFT](DFT.md) and
-[compatible calculation programs](RUNTIME.en.md). The [fixed Si starter](SI_INTRO.en.md) requires a matching Apple Silicon ZIP. [Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank). See [explicit pseudopotential downloads](PSEUDOPOTENTIALS.en.md). For diagnosis only:
+[compatible calculation programs](RUNTIME.en.md). The [fixed Si starter](SI_INTRO.en.md) requires a matching platform ZIP. Choose the Linux, Windows or Apple Silicon ZIP in the installation guide above. See [explicit pseudopotential downloads](PSEUDOPOTENTIALS.en.md). For diagnosis only:
 `python -m salmonpy.doctor --lang en --json`.
 
 JSON inputs, saved reports and command output use UTF-8. When capturing output from Python on Windows, specify the reader encoding too, for example `subprocess.run(..., text=True, encoding="utf-8")`.
@@ -286,3 +290,46 @@ then follow the needed references and Workflow.
 
 Specifications: [Codex Hooks](https://learn.chatgpt.com/docs/hooks) and
 [Claude Code Hooks](https://code.claude.com/docs/en/hooks).
+
+## Check before running
+
+Choose the checks for your case. Use the prepared Si folder and the tutorial path from the source tree. Replace example paths and digests. The MPI example describes a separate local driver. Si and film run serially.
+
+```sh
+python -m salmonpy.check si intro --memory-budget-gib 4 --threads 1
+python -m salmonpy.check runtime intro/runtime --required dft tddft --namelist intro/gs.inp
+python -m salmonpy.check film intro/runtime tutorials/thin-film/film.json
+python -m salmonpy.check materials materials.json
+python -m salmonpy.check bundle prepared --manifest-sha256 TRUSTED_SHA256
+python -m salmonpy.check job driver.py --inputs input.json
+python -m salmonpy.check mpi 4 --cores 8 --threads 2 --blas 1 --cmd python driver.py
+python -m salmonpy.check checkpoint saved --manifest-sha256 TRUSTED_SHA256 --resume plan.json
+```
+
+```python
+from salmonpy.check import diagnose
+report = diagnose("si", directory="intro", threads=1, memory_budget_gib=4)
+print(report["decision"], report["errors"], report["warnings"])
+```
+
+Read the JSON decision. On `reject` (exit 1), correct the reported error using `hint` and check again. Review `warn` messages even on exit 0. An `allow` covers only the selected checks. Neither approval nor execution is implied. Invalid CLI syntax exits 2. The array sizes are partial estimates. Peak memory and physical convergence remain unknown.
+
+The job check reads source statically. MPI checks the local CPU plan and optional Python command, without launching MPI. Runtime checks the installed manifest and optionally XC. Materials resolves built-in recipes and reports file hashes. To detect changes against a trusted baseline, use bundle with the independent SHA256 of manifest.json. For native-direct/4 use the independent SHA256 of complete.json. Without a plan only disk integrity and metadata are checked. A same-layout plan must independently specify signature, compatibility, identity, step, field_step and stop_step. Live restore checks and research approval still apply.
+
+## Reproduce a run
+
+Batch DFT and FDTD, the three Si examples and the film tutorial write a new `run-input.json` before starting the solver. Python and material JSON use the same resolved DFT namelist. For the film, see each film/vacuum subdirectory for the final namelist. Keep the inputs, pseudopotentials, driver, binaries and results alongside the record. A record alone cannot recreate these files.
+
+The record includes resolved parameters, SALMONpy/Python/NumPy versions, the executable SHA256, identities from the runtime manifest when available, requested MPI and thread settings, and the checks performed. A bare executable can have a null package version. An MPI layout does not certify process placement. Check completion separately in the original result report.
+
+Save a trusted SHA256 of the whole file separately. The command below checks the record only. Omitting the pin issues a warning. Internal checksums use compact sorted UTF-8 JSON and differ from the file digest. Recheck external assets before reuse.
+
+```sh
+python -m salmonpy.check record OUTPUT_DIR --sha256 TRUSTED_FILE_SHA256
+```
+
+```python
+from salmonpy.run_record import read
+record = read("OUTPUT_DIR", sha256="TRUSTED_FILE_SHA256")
+print(record["resolved_input"], record["parallel"])
+```

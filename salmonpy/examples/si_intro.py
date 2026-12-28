@@ -177,12 +177,13 @@ def _thread_environment(threads):
             else: os.environ[name] = value
 
 
-def run(directory, *, threads=1, memory_budget_gib):
-    """Run exactly the packaged starter inputs; retain failures and comparisons."""
+def _preflight(directory, threads, memory_budget_gib):
+    from salmonpy._preflight import team
     if isinstance(threads, bool) or not isinstance(threads, int) or not 1 <= threads <= 4:
         raise ValueError('threads must be an integer from 1 to 4 within the user CPU budget')
     if isinstance(memory_budget_gib, bool) or not np.isfinite(memory_budget_gib) or memory_budget_gib <= 0:
         raise ValueError('positive finite memory_budget_gib required')
+    cpu = team(threads=threads)
     root = Path(directory).expanduser().resolve()
     assets = _assets()
     for name, data in assets.items():
@@ -196,7 +197,8 @@ def run(directory, *, threads=1, memory_budget_gib):
         raise ValueError('prepared gs.inp differs from the fixed starter input')
     # Validate expected arrays and tolerance schema before any calculation.
     compare_result(expected, expected['energy_hartree'], expected['time'], expected['current'])
-    preparation = json.loads((root/'preparation.json').read_text(encoding='utf-8'))
+    from salmonpy.config import _read_json
+    preparation = _read_json(root/'preparation.json')
     if preparation.get('schema') != 'salmonpy.si-intro-preparation/1' or preparation.get('status') != 'complete':
         raise ValueError('starter preparation is incomplete')
     for name, data in assets.items():
@@ -205,9 +207,35 @@ def run(directory, *, threads=1, memory_budget_gib):
     pinned = json.loads(assets['provenance.json'])['runtime_artifacts']
     if preparation.get('runtime_artifact') not in pinned:
         raise ValueError('unrecognized prepared runtime artifact')
+    artifact = preparation['runtime_artifact']
+    if preparation.get('runtime_artifact_sha256') != artifact['outer_sha256']:
+        raise ValueError('prepared archive digest differs from pinned reference')
     engine = load_runtime(root/'runtime', required=_REQUIRED)
+    if engine.sha256 != artifact['executable_sha256']:
+        raise ValueError('runtime executable changed from pinned reference')
     if engine.sha256 != preparation.get('executable_sha256'):
         raise ValueError('runtime executable changed since preparation')
+    if os.path.lexists(root/'result'):
+        raise FileExistsError(f'{root}/result already exists; prepare a new directory')
+    return root, configuration, expected, model, scf, preparation, engine, cpu
+
+
+def _record_si(output, cfg, drive, engine, driver, *, cpu=None, diagnostics=None,
+               assets, catalog=None, replay=False):
+    from salmonpy._preflight import team
+    from salmonpy.run_record import _save
+    pseudo = cfg['pseudo']
+    resolved = dict(configuration=cfg, time_au=drive.time.tolist(), Ac_au=drive.values.tolist(),
+                    independent_replay=replay, materials=catalog)
+    _save(output, Path(driver).stem, resolved, engine, team() if cpu is None else cpu,
+          pseudos=[dict(pseudo, sha256=assets[pseudo['filename']])], assets=assets,
+          diagnostics=diagnostics, driver=driver)
+
+
+def run(directory, *, threads=1, memory_budget_gib):
+    """Run exactly the packaged starter inputs; retain failures and comparisons."""
+    root, configuration, expected, model, scf, preparation, engine, cpu = _preflight(
+        directory, threads, memory_budget_gib)
     output = root/'result'
     output.mkdir(exist_ok=False)
     report = {'schema': 'salmonpy.si-intro-result/1', 'status': 'started',
@@ -222,11 +250,16 @@ def run(directory, *, threads=1, memory_budget_gib):
               'scope': 'small fixed Si starter; not grid/k-point/time-converged optics'}
     started = _clock()
     try:
+        from salmonpy.check import _report, _si_details
+        diagnostics = _report('si', lambda: _si_details(configuration, preparation, engine, cpu,
+                                                        memory_budget_gib))
+        rt = configuration['rt']
+        drive = AcosPulse(**rt['pulse']).sample(np.arange(rt['steps']+1)*rt['dt'])
+        _record_si(output, configuration, drive, engine, __file__, cpu=cpu,
+                   diagnostics=diagnostics, assets=preparation['asset_sha256'])
         report['calculation']['status'] = 'running'
         with _thread_environment(threads):
             gs = model.run(engine, output/'gs', scf=scf, threads=threads, timeout=600.)
-            rt = configuration['rt']
-            drive = AcosPulse(**rt['pulse']).sample(np.arange(rt['steps']+1)*rt['dt'])
             with gs.tddft_initial_state(executable=engine, max_steps=rt['steps'], threads=threads, timeout=600.) as initial:
                 response = respond(initial, drive, output_directory=output/'rt')
         np.savez(output/'current.npz', time=response.time, A=drive.values, current=response.current)

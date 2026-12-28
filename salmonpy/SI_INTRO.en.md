@@ -1,5 +1,7 @@
 # Si starter: ground state to current
 
+[Install the wheel and Si ZIP on Linux, Windows or macOS](WHEEL.en.md)
+
 [日本語](SI_INTRO.md)
 
 Compute the fixed Si SCF input and compare 21 samples of A/c-driven charge current against the reference.
@@ -8,13 +10,13 @@ Compute the fixed Si SCF input and compare 21 samples of A/c-driven charge curre
 
 Obtain an updated SALMONpy wheel for your OS, CPU and Python, plus an outer runtime ZIP listed in the current `runtime_artifacts` of `provenance.json`. NumPy is the only Python dependency of this example.
 
-This example requires a matching Apple Silicon ZIP. [Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank). Check the filenames, hashes and platform conditions in `runtime_artifacts`. If no matching ZIP is available, use the wheel-only [LD/SBE test](README.en.md).
+This example requires a matching platform ZIP. Choose the Linux, Windows or Apple Silicon ZIP in the installation guide above. Check the filenames, hashes and platform conditions in `runtime_artifacts`. If no matching ZIP is available, use the wheel-only [LD/SBE test](README.en.md).
 
-Intel Mac and Linux use requires a matching validated distribution for this example. No Windows DFT/TDDFT distribution is provided.
+Intel Macs are unsupported. The commands below illustrate the public Mac ZIP.
 
 ## Install, prepare, run
 
-Use SALMONpy 0.1.0a10. The inner ZIP records its build version 0.1.0a9. The 0.1.0a9 starter cannot accept this archive. Tested on macOS 26.7.3 with one thread. The executable is ad hoc signed and not notarized.
+Use SALMONpy 0.1.0a11. The inner ZIP records its build version 0.1.0a9. The 0.1.0a9 starter cannot accept this archive. Tested on macOS 26.7.3 with one thread. The executable is ad hoc signed and not notarized.
 
 SHA256 (ZIP) `480474ac180e1a95f6bb5c29945fddc58b259c6db001b15c37483f63b42801ec`
 

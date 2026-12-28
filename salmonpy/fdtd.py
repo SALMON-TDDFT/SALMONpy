@@ -837,10 +837,12 @@ class FDTDMPI:
         return prefix,observations,suffix+'\n&parallel\n nproc_k = 1\n nproc_ob = 1\n nproc_rgrid = '+', '.join(map(str,self.grid))+'\n/\n'
 
 
-def _worker_environment(threads, environment=None, *, local_ranks=1):
+def _worker_environment(threads, environment=None, *, local_ranks=1, capture=None):
     """Keep solver OpenMP within its budget and avoid nested library threads."""
     from .local_mpi import check, worker_environment
     report = check(local_ranks, threads, 1, budget=os.environ.get('SALMONPY_CPU_BUDGET'))
+    if capture is not None:
+        capture.update(report)
     return worker_environment(report, environment)
 
 
@@ -872,6 +874,7 @@ class SalmonExecutable:
     sha256: str
     mpi_enabled: bool=False
     _nlcc_force_xc: tuple = field(default=(), init=False, repr=False, compare=False)
+    _runtime_identity: tuple = field(default=(), init=False, repr=False, compare=False)
     _runtime_validation_stats: tuple = field(default=(), init=False, repr=False, compare=False)
 
     @property
@@ -987,7 +990,8 @@ class SalmonExecutable:
             from .local_mpi import scheduled_multinode
             if scheduled_multinode(os.environ):
                 local = False
-        env = _worker_environment(threads, local_ranks=mpi.ranks if local else 1)
+        cpu = {}
+        env = _worker_environment(threads, local_ranks=mpi.ranks if local else 1, capture=cpu)
         command=[str(self.path)] if mpi is None else list(mpi.command(self.path))
         directory=Path(directory).expanduser().resolve()
         try:directory.mkdir(parents=True,exist_ok=False)
@@ -1001,6 +1005,10 @@ class SalmonExecutable:
                     mpi=None if mpi is None else asdict(mpi),mpi_ranks=1 if mpi is None else mpi.ranks,
                     ld_tensor_materials=[None if not isinstance(t,LDTensorModelConfig) else dict(representation=t.representation,independent_components=t.independent_components,axes=t.axes,parameters=asdict(t)) for t in calculation.tensor_materials],
                     input_asset_sha256={name:hashlib.sha256(text.encode()).hexdigest() for name,text in assets.items()})
+        from .run_record import _save
+        _save(directory, 'fdtd', dict(config=record['config'], namelist=inp, units=record['units']),
+              self, cpu, ranks=record['mpi_ranks'], layout=None if mpi is None else mpi.grid,
+              assets=record['input_asset_sha256'])
         manifest=directory/'salmonpy-run.json'
         manifest.write_text(json.dumps(record,indent=2), encoding='utf-8')
         try:

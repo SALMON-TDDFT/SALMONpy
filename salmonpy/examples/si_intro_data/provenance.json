@@ -25,6 +25,34 @@
       "packaged_with": "0.1.0a9",
       "executable_sha256": "834313b10be8109c9f5d1fb439390d177d4c1108c42aa3ccdd005b435d93860a",
       "build": "GNU Fortran 15.2, libgomp, static sequential OpenBLAS 0.3.33 with locking"
+    },
+    {
+      "name": "salmonpy-runtime-linux-x86_64-0.1.0a10",
+      "platform": {
+        "system": "linux",
+        "machine": "x86_64",
+        "libc": "glibc",
+        "version": "2.35"
+      },
+      "archive_member": "salmonpy-runtime-0.1.0a10-linux-x86_64-bd23b6511b81a6ce97a05ffc3a0bf3d6af8b39688a230f8d17a500e2b15ff5a9.zip",
+      "outer_sha256": "8333a6b5acdae47f0fe05941cf0831a670713d6c7a2c0837a8d6008c75d575fc",
+      "distribution_status": "Verified for SALMONpy 0.1.0a11",
+      "executable_sha256": "729d0cb470c50b69163a684baa339fcad30e382793742eabe83a7ff676bd312e",
+      "packaged_with": "0.1.0a10"
+    },
+    {
+      "name": "salmonpy-runtime-windows-x86_64-0.1.0a10",
+      "platform": {
+        "system": "windows",
+        "machine": "x86_64",
+        "libc": "",
+        "version": "10.0.20348"
+      },
+      "archive_member": "salmonpy-runtime-0.1.0a10-windows-x86_64-410eb07cb839555e55a74ab60f8f5af7ba58c305878861d16acd718d56db26bb.zip",
+      "outer_sha256": "7a63912f189e99061164e01906b98854f4d20f0c529fd9db60eec42ec6c178c2",
+      "distribution_status": "Verified for SALMONpy 0.1.0a11",
+      "executable_sha256": "4645775a1f32644d5a334c6fa3390f742e885865a4bbe46c227c490e7b22e1ae",
+      "packaged_with": "0.1.0a10"
     }
   ],
   "files": {
@@ -41,7 +69,7 @@
   "historical_runtime_commit": "8006261b9e48541b591e496a813b3f06ca5fc1b1",
   "runtime_commit": "9c76b17493c22b7bff5bc6041ca90414a788ce4e",
   "runtime_source_tree_sha256": "6500c0fd50a6b527e1a7f9bbd751a7e555b12f317a1d27ff89a6742e95c6b752",
-  "runtime_validation_status": "fixed Si starter passed on macOS arm64 against supplied Linux reference",
+  "runtime_validation_status": "Fixed Si starter passed on macOS arm64, Linux x86_64 and Windows x64 with 0.1.0a11 verification wheels",
   "runtime_validation": {
     "expected_values_changed": true,
     "changed_observable": "current",

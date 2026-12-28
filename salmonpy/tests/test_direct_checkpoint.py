@@ -100,6 +100,12 @@ class DirectCheckpointTests(unittest.TestCase):
                                                         resume={**resume, **changes})
             pinned = publish()
             self.assertEqual(check()['next_step'], 3)
+            from salmonpy.check import diagnose
+            for step, decision in ((2, 'allow'), (3, 'reject')):
+                result = diagnose('checkpoint', directory=root, manifest_sha256=pinned,
+                                  resume={**resume, 'step': step})
+                self.assertEqual(result['decision'], decision)
+                self.assertFalse(result['execution_authorized'])
             signature['timing'] = _subcycle_clock(.03, 3, 'linear-extrapolation')
             resume['field_step'] = 6
             pinned = publish()

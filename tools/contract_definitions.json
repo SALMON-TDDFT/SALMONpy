@@ -640,7 +640,7 @@
       },
       {
         "scope": "duplicate JSON keys and nonfinite JSON numbers rejected during file load",
-        "check": "salmonpy/config.py:load_materials",
+        "check": "salmonpy/config.py:_read_json",
         "test": "salmonpy/tests/test_config.py:ConfigTests.test_duplicate_keys_in_json_are_not_silently_overwritten"
       },
       {
@@ -1121,6 +1121,17 @@
       }
     ]
   },
+  "salmonpy.run-input/1": {
+    "kind": "report",
+    "version_compatibility": "Exact schema. Launch inputs only, no completion or authorization.",
+    "evidence": [
+      {
+        "scope": "Canonical input and run metadata checksum verified on read",
+        "check": "salmonpy/run_record.py:read",
+        "test": "salmonpy/tests/test_dft_material_config.py:DFTMaterialConfigTests.test_run_input_matches_python_and_json"
+      }
+    ]
+  },
   "salmonpy.runtime-build/1": {
     "kind": "report"
   },
@@ -1551,6 +1562,9 @@
         "test": "salmonpy/tests/test_coordinate_coupling.py:CrystalCoordinatePorts.test_retile_donor_metadata_rejection_preserves_live_field"
       }
     ]
+  },
+  "salmonpy.check/1": {
+    "kind": "report"
   },
   "salmonpy.checkpoint-frames/1": {
     "kind": "descriptor"

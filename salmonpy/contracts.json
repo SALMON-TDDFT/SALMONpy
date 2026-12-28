@@ -70,6 +70,16 @@
       ],
       "version_compatibility": "exact current receipt identity inside the executable-bound worker /5 proof; absent optional sections do not imply unavailable unrelated routes"
     },
+    "salmonpy.check/1": {
+      "kind": "report",
+      "owner": [
+        "salmonpy/check.py:_report"
+      ],
+      "readers": [],
+      "enforcement": "declared",
+      "evidence": [],
+      "version_compatibility": "not-audited"
+    },
     "salmonpy.checkpoint-frames/1": {
       "kind": "descriptor",
       "owner": [
@@ -1406,7 +1416,7 @@
         },
         {
           "scope": "duplicate JSON keys and nonfinite JSON numbers rejected during file load",
-          "check": "salmonpy/config.py:load_materials",
+          "check": "salmonpy/config.py:_read_json",
           "test": "salmonpy/tests/test_config.py:ConfigTests.test_duplicate_keys_in_json_are_not_silently_overwritten"
         },
         {
@@ -2329,6 +2339,24 @@
       "evidence": [],
       "version_compatibility": "not-audited"
     },
+    "salmonpy.run-input/1": {
+      "kind": "report",
+      "owner": [
+        "salmonpy/run_record.py:<module>"
+      ],
+      "readers": [
+        "salmonpy/run_record.py:read"
+      ],
+      "enforcement": "enforced",
+      "evidence": [
+        {
+          "scope": "Canonical input and run metadata checksum verified on read",
+          "check": "salmonpy/run_record.py:read",
+          "test": "salmonpy/tests/test_dft_material_config.py:DFTMaterialConfigTests.test_run_input_matches_python_and_json"
+        }
+      ],
+      "version_compatibility": "Exact schema. Launch inputs only, no completion or authorization."
+    },
     "salmonpy.runtime-build/1": {
       "kind": "report",
       "owner": [
@@ -2458,11 +2486,11 @@
     "salmonpy.si-intro-preparation/1": {
       "kind": "report",
       "owner": [
-        "salmonpy/examples/si_intro.py:prepare",
-        "salmonpy/examples/si_intro.py:run"
+        "salmonpy/examples/si_intro.py:_preflight",
+        "salmonpy/examples/si_intro.py:prepare"
       ],
       "readers": [
-        "salmonpy/examples/si_intro.py:run"
+        "salmonpy/examples/si_intro.py:_preflight"
       ],
       "enforcement": "enforced",
       "evidence": [

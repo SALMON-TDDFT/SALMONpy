@@ -585,7 +585,12 @@ class DFT:
             for name,data in self.input_assets:(work/name).write_bytes(data)
             record['input_sha256']=_hash(work/'gs.inp');manifest.write_text(json.dumps(record,indent=2), encoding='utf-8')
             env={k:v for k,v in os.environ.items() if k!='SALMONPY_TDDFT_WORKER'}
-            env=_worker_environment(threads,env)
+            cpu = {}
+            env=_worker_environment(threads,env,capture=cpu)
+            from .run_record import _save
+            _save(dest, 'dft', dict(namelist=text, scf=asdict(scf), initial_guess=record.get('initial_guess')),
+                  executable, cpu, pseudos=record['pseudopotentials'],
+                  assets={name: _hash(work/name) for name, _ in self.input_assets})
             with (work/'stdout.log').open('w', encoding='utf-8') as log:
                 started = time.monotonic()
                 try:

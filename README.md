@@ -1,5 +1,7 @@
 # SALMONpy
 
+[3 OSの導入手順](salmonpy/WHEEL.md) / [Installation](salmonpy/WHEEL.en.md)
+
 SALMONpy models light propagation and material response in Python. Assign a
 dispersive dielectric to one region of an FDTD grid and a real-time TDDFT
 model to another, or use the materials, electronic structure and analysis
@@ -9,15 +11,21 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 分散誘電体や実時間TDDFTなどの物質モデルを割り当てられます。
 物質応答、電子状態計算、解析の各機能は単独でも利用できます。
 
-## Release v0.1.0a10 · 公開版
+## v0.1.0a11 · Alpha
+
+[Release notes · 更新内容](RELEASE_NOTES.md) · [Thin film](tutorials/thin-film/README.en.md) · [薄膜の検証](tutorials/thin-film/README.md)
+
+CPython 3.12 wheels cover Linux x86_64, Windows x64 and Apple Silicon. Run quickstart with the wheel alone. Si and the slab tutorial also need the matching runtime ZIP.
+
+CPython 3.12用wheelはLinux x86_64、Windows x64、Apple Siliconに対応します。quickstartはwheelだけで実行できます。Siと薄膜例には同じOSのランタイムZIPも使います。
 
 SALMONpy includes a partially modified version of FFTE. See the
 [acknowledgements and changes](NOTICE) and [third-party terms](LICENSE.THIRD-PARTY).
-[Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank). See the [Si guide](salmonpy/SI_INTRO.en.md).
+Choose the Linux, Windows or Apple Silicon ZIP in the installation guide above. See the [Si guide](salmonpy/SI_INTRO.en.md).
 
 SALMONpyはFFTEを一部改変して使用しています。
 [謝辞と変更内容](NOTICE)および[第三者ライセンス](LICENSE.THIRD-PARTY)をご覧ください。
-Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip)を使用します。[Si入門](salmonpy/SI_INTRO.md)をご覧ください。
+上記の導入手順でLinux、Windows、Apple Silicon用のZIPを選択します。[Si入門](salmonpy/SI_INTRO.md)をご覧ください。
 
 ## Getting started · はじめに
 
@@ -31,16 +39,16 @@ Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](htt
 Already using SALMONpy? Choose [a feature to add](salmonpy/examples/README.en.md#add-to-existing) / [既存計算への追加](salmonpy/examples/README.md#add-to-existing).
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
-The Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-Version 0.1.0a10 includes the corrected Si current reference. This quickstart checks LD/SBE only.
+The earlier a10 Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
+Run from the extracted a11 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
-Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-v0.1.0a10には修正済みのSi電流参照値が含まれます。ここでの導入確認はLD/SBEのみです。
+旧版a10のGitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
+展開したa11ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a10"
+python -m pip install .
 python -m salmonpy.quickstart
 ```
 
@@ -105,10 +113,10 @@ SALMONpy is derived from SALMON (Apache-2.0). See [LICENSE](LICENSE),
 macOSはApple Siliconに対応します。分子SOC混成は対象外です。
 MPI結合と分子の反復フィードバックは実験機能です。excitingは別途導入します。
 
-Cite the version you used. [CITATION.cff](CITATION.cff) lists the software
+For a11 cite Tomohito Otobe, SALMONpy, v0.1.0a11, with the repository URL and exact revision. Earlier DOIs below identify earlier versions. [CITATION.cff](CITATION.cff) lists the software
 and the accompanying manuscript separately.
 
-使用した版を明記して引用してください。ソフトウェアと関連論文は引用ファイルに別々に記載しています。
+a11はTomohito Otobe、SALMONpy、v0.1.0a11、リポジトリURLとコミットを明記します。下の旧版DOIは流用しません。ソフトウェアと関連論文は引用ファイルに別々に記載しています。
 
 - SALMONpy v0.1.0a10 · 版別 DOI [10.5281/zenodo.25683957](https://doi.org/10.5281/zenodo.25683957)
 - SALMONpy v0.1.0a9 · 版別 DOI [10.5281/zenodo.25681048](https://doi.org/10.5281/zenodo.25681048)
