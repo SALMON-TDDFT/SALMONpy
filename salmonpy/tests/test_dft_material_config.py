@@ -47,6 +47,43 @@ class DFTMaterialConfigTests(unittest.TestCase):
         self.assertEqual(set(p['file_sha256']),{'cell.xyz','Si_rps.dat'})
         self.assertEqual(configured.material_id,'si-film')
 
+    def test_run_input_matches_python_and_json(self):
+        import hashlib
+        import json
+        from salmonpy.config import load_materials
+        from salmonpy.fdtd import SalmonExecutable
+        from salmonpy.run_record import read
+        path = self.root/'materials.json'
+        path.write_text(json.dumps(self.recipe), encoding='utf-8')
+        binary = self.root/'solver'
+        binary.write_bytes(b'synthetic')
+        engine = SalmonExecutable(binary, hashlib.sha256(binary.read_bytes()).hexdigest())
+        models = (self.build(self.resolve()).model,
+                  self.build(load_materials(path, registry=builtin_material_registry())))
+        records = []
+        for name, model in zip(('python','json'), models):
+            out = self.root/name
+            with patch('subprocess.run', side_effect=RuntimeError('mock stop')):
+                with self.assertRaisesRegex(RuntimeError, 'mock stop'):
+                    model.run(engine, out)
+            record = read(out)
+            self.assertEqual(record['resolved_input']['namelist'],
+                             (out/'native/gs.inp').read_text(encoding='utf-8'))
+            self.assertEqual(record['pseudopotentials'][0]['sha256'],
+                             hashlib.sha256((self.root/'Si_rps.dat').read_bytes()).hexdigest())
+            self.assertEqual(record['parallel']['blas_threads'], 1)
+            records.append(record)
+        self.assertEqual(records[0], records[1])
+        from salmonpy.check import diagnose
+        pin = hashlib.sha256((out/'run-input.json').read_bytes()).hexdigest()
+        self.assertEqual(diagnose('record', directory=out, sha256=pin)['decision'], 'allow')
+        self.assertEqual(diagnose('record', directory=out)['decision'], 'warn')
+        self.assertEqual(diagnose('record', directory=out, sha256='0'*64)['decision'], 'reject')
+        record['parallel']['mpi_ranks'] = 99
+        (out/'run-input.json').write_text(json.dumps(record), encoding='utf-8')
+        with self.assertRaisesRegex(InputError, 'checksum'):
+            read(out)
+
     def test_count_grid_and_changed_files(self):
         self.recipe['materials']['si-film']['parameters']['grid']={'counts':[16,16,16]}
         catalog=self.resolve();self.assertEqual(self.build(catalog).grid,(16,16,16))

@@ -1,5 +1,7 @@
 # Prepare the calculation programs for DFT, TDDFT and FDTD
 
+[Install the wheel and Si ZIP on Linux, Windows or macOS](WHEEL.en.md)
+
 [日本語](RUNTIME.md)
 
 The first LD/SBE test needs only a matching SALMONpy wheel:

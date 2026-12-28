@@ -90,7 +90,7 @@ class SiIntroTests(unittest.TestCase):
             invalid = []
             for key, value in (('schema', 'salmonpy.si-intro-preparation/0'),
                                ('status', 'started'), ('asset_sha256', {}),
-                               ('runtime_artifact', {})):
+                               ('runtime_artifact', {}), ('runtime_artifact_sha256', 'wrong')):
                 wrong = copy.deepcopy(original)
                 wrong[key] = value
                 invalid.append(wrong)
@@ -118,16 +118,18 @@ class SiIntroTests(unittest.TestCase):
         model, scf = si_intro._model(configuration, root)
         (root/'gs.inp').write_text(model.input_text(scf), encoding='utf-8')
         entry = json.loads(assets['provenance.json'])['runtime_artifacts'][0]
+        self.engine_sha = entry['executable_sha256']
         (root/'preparation.json').write_text(json.dumps({
             'schema': 'salmonpy.si-intro-preparation/1', 'status': 'complete',
             'asset_sha256': {name: hashlib.sha256(data).hexdigest() for name, data in assets.items()},
-            'runtime_artifact': entry, 'executable_sha256': 'fake-engine'}), encoding='utf-8')
+            'runtime_artifact_sha256': entry['outer_sha256'],
+            'runtime_artifact': entry, 'executable_sha256': self.engine_sha}), encoding='utf-8')
         return json.loads(assets['expected.json'])
 
     def test_native_failure_is_not_measurement_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp); self.prepared_fixture(root)
-            with patch.object(si_intro, 'load_runtime', return_value=SimpleNamespace(sha256='fake-engine')), \
+            with patch.object(si_intro, 'load_runtime', return_value=SimpleNamespace(sha256=self.engine_sha)), \
                  patch.object(si_intro.DFT, 'run', side_effect=RuntimeError('native failed')), \
                  patch.object(si_intro.time, 'perf_counter', side_effect=OSError('no clock')):
                 with self.assertRaisesRegex(RuntimeError, 'native failed'):
@@ -144,7 +146,7 @@ class SiIntroTests(unittest.TestCase):
                 tddft_initial_state=lambda **kwargs: nullcontext(object()))
             response = SimpleNamespace(time=np.array(expected['time']),
                 current=-np.array(expected['current']), field_convention='physical charge current j')
-            with patch.object(si_intro, 'load_runtime', return_value=SimpleNamespace(sha256='fake-engine')), \
+            with patch.object(si_intro, 'load_runtime', return_value=SimpleNamespace(sha256=self.engine_sha)), \
                  patch.object(si_intro.DFT, 'run', return_value=gs), \
                  patch.object(si_intro, 'respond', return_value=response):
                 report = si_intro.run(root, threads=1, memory_budget_gib=4)
@@ -152,8 +154,15 @@ class SiIntroTests(unittest.TestCase):
             self.assertEqual(report['calculation']['status'], 'passed')
             self.assertEqual(report['validation']['status'], 'failed')
             self.assertTrue((root/'result/current.npz').is_file())
+            from salmonpy.run_record import read
+            record = read(root/'result')
+            self.assertEqual(record['runtime']['executable_sha256'], self.engine_sha)
+            self.assertEqual(record['preflight']['scope'], 'si')
+            self.assertEqual(len(record['resolved_input']['Ac_au']), 21)
+            with self.assertRaisesRegex(ValueError, 'SHA256'):
+                read(root/'result', sha256='0'*64)
             with self.assertRaises(FileExistsError):
-                with patch.object(si_intro, 'load_runtime', return_value=SimpleNamespace(sha256='fake-engine')):
+                with patch.object(si_intro, 'load_runtime', return_value=SimpleNamespace(sha256=self.engine_sha)):
                     si_intro.run(root, threads=1, memory_budget_gib=4)
 
     def test_broken_clock_does_not_raise(self):

@@ -1093,7 +1093,7 @@ class FDTDTests(unittest.TestCase):
                     with patch('salmonpy.fdtd._worker_environment', side_effect=RuntimeError('site')) as worker:
                         with self.assertRaisesRegex(RuntimeError, 'site'):
                             engine.run(self.calculation(), dest, mpi=mpi, threads=1)
-                        worker.assert_called_once_with(1, local_ranks=1)
+                        worker.assert_called_once_with(1, local_ranks=1, capture={})
                     self.assertFalse(dest.exists())
             launch.assert_not_called()
 
@@ -1124,6 +1124,11 @@ class FDTDTests(unittest.TestCase):
             with patch('salmonpy.fdtd._run_fdtd_mpi',side_effect=KeyboardInterrupt):
                 with self.assertRaises(KeyboardInterrupt): engine.run(self.calculation(),dest,mpi=FDTDMPI((1,1,1)))
             self.assertEqual(json.loads((dest/'salmonpy-run.json').read_text(encoding='utf-8'))['status'],'cancelled')
+            from salmonpy.run_record import read
+            inputs = read(dest)
+            self.assertEqual(inputs['parallel']['layout'], [1, 1, 1])
+            self.assertFalse(inputs['preflight']['execution_authorized'])
+            self.assertNotIn('status', inputs)
 
 
     @unittest.skipUnless(__import__('os').name=='posix','POSIX MPI launcher')

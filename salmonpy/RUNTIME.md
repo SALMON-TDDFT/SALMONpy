@@ -1,5 +1,7 @@
 # DFT・TDDFT・FDTDの計算プログラムを用意する
 
+[導入手順（Linux・Windows・macOSのwheelとSi ZIP）](WHEEL.md)
+
 [English](RUNTIME.en.md)
 
 LD・SBEの最初のテストには追加の計算プログラムは不要です。対応wheelを導入し、

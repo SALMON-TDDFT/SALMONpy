@@ -1,5 +1,7 @@
 # Python samples
 
+[Install the wheel and Si ZIP on Linux, Windows or macOS](../WHEEL.en.md)
+
 [日本語](README.md)
 
 [First test](#first-test) · [Add to an existing calculation](#add-to-existing)
@@ -137,7 +139,7 @@ The command prints the output directory and saves both logs and `summary.json`.
 Continue with the standalone examples below; electronic/FDTD solvers are a separate preparation step.
 
 
-The [fixed Si starter](../SI_INTRO.en.md) requires a matching Apple Silicon ZIP. [Download the Si runtime](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip) for Apple Silicon (macOS 26 or later, single rank).
+The [fixed Si starter](../SI_INTRO.en.md) requires a matching platform ZIP. Choose the Linux, Windows or Apple Silicon ZIP in the installation guide above.
 
 Use the same Python environment in which the wheel was installed. All samples
 below ship in the wheel. The code is shared by both language editions.

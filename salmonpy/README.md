@@ -1,5 +1,9 @@
 # SALMONpy：Pythonで物質応答・電子の動き・光の伝播を計算する
 
+[薄膜チュートリアル](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/tutorials/thin-film/README.md) · [更新内容](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/RELEASE_NOTES.md)
+
+[導入手順（Linux・Windows・macOSのwheelとSi ZIP）](WHEEL.md)
+
 [English](README.en.md)
 
 導入済みの方は、[今ある計算に機能を追加する](examples/README.md#add-to-existing)から目的を選べます。
@@ -15,15 +19,15 @@
 
 初めての場合は最初の行から進めます。追加の計算プログラムは[準備手順](RUNTIME.md)で導入します。対応するビルド済み配布物を優先し、ない場合だけ同梱ソースを明示的にビルドします。別のSALMONリポジトリを取得する必要はありません。
 
-## GitHubからのビルド
+## v0.1.0a11のソースルートからのビルド
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
-Gitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-v0.1.0a10には修正済みのSi電流参照値が含まれます。ここでの導入確認はLD/SBEのみです。
+旧版a10のGitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
+展開したa11ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
-python -m pip install "git+https://github.com/SALMON-TDDFT/SALMONpy.git@v0.1.0a10"
+python -m pip install .
 python -m salmonpy.quickstart
 ```
 
@@ -51,7 +55,7 @@ python -m salmonpy.quickstart
 失敗時はログを読み、別の計算プログラムの構築や導入を自動で始めないでください。
 
 次は下の目的別一覧か[サンプル集](examples/README.md)を使います。
-基底状態や電子計算へ進む場合は[DFT](DFT.md)と[計算プログラムの準備](RUNTIME.md)を参照してください。[Si固定入力例](SI_INTRO.md)には対応するApple Silicon用ZIPが必要です。Apple Silicon（macOS 26以降・単一ランク）用の[Siランタイム](https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v0.1.0a10/salmonpy-runtime-macos-arm64-0.1.0a10.zip)を使用します。擬ポテンシャルの個別取得は[こちら](PSEUDOPOTENTIALS.md)。
+基底状態や電子計算へ進む場合は[DFT](DFT.md)と[計算プログラムの準備](RUNTIME.md)を参照してください。[Si固定入力例](SI_INTRO.md)には各OSに対応するZIPが必要です。上記の導入手順でLinux、Windows、Apple Silicon用のZIPを選択します。擬ポテンシャルの個別取得は[こちら](PSEUDOPOTENTIALS.md)。
 導入状態だけを調べる場合は `python -m salmonpy.doctor --json` を使います。
 
 JSON入力・保存レポート・コマンドの出力はUTF-8を使います。WindowsでPythonから出力を受け取る場合も、`subprocess.run(..., text=True, encoding="utf-8")`のように読込み側の文字コードを指定してください。
@@ -291,3 +295,46 @@ Python環境を移動・交換したら設定を生成し直してください�
 [Claude Code Hooks](https://code.claude.com/docs/en/hooks)。
 
 [開発者向け資料](../docs/development/README.md)
+
+## 起動前診断
+
+対象の検査だけを選びます。Siの準備済みフォルダとソース内の薄膜例を使い、パスとハッシュは実際のものに置き換えてください。MPI例は別のローカルドライバー用です。Si入門と薄膜例は単一ランクです。
+
+```sh
+python -m salmonpy.check si intro --memory-budget-gib 4 --threads 1
+python -m salmonpy.check runtime intro/runtime --required dft tddft --namelist intro/gs.inp
+python -m salmonpy.check film intro/runtime tutorials/thin-film/film.json
+python -m salmonpy.check materials materials.json
+python -m salmonpy.check bundle prepared --manifest-sha256 TRUSTED_SHA256
+python -m salmonpy.check job driver.py --inputs input.json
+python -m salmonpy.check mpi 4 --cores 8 --threads 2 --blas 1 --cmd python driver.py
+python -m salmonpy.check checkpoint saved --manifest-sha256 TRUSTED_SHA256 --resume plan.json
+```
+
+```python
+from salmonpy.check import diagnose
+report = diagnose("si", directory="intro", threads=1, memory_budget_gib=4)
+print(report["decision"], report["errors"], report["warnings"])
+```
+
+JSONの判定を確認します。`reject`（終了値1）では `hint` を参考にエラーを修正して再検査します。`warn` は終了値0でも警告を確認します。`allow` は指定項目の合格のみを示し、実行許可は与えません。引数の構文エラーは終了値2です。配列容量は一部の概算で、ピークメモリと物理的収束は未判定です。
+
+jobは静的解析、mpiはローカルCPU配分と任意のPythonコマンドの検査です。MPIは起動しません。runtimeは導入済みファイルと任意のXC指定を照合します。materialsは組み込み材料定義を解決し、参照ファイルのハッシュを示します。改変の検出には、独立に控えたmanifest.jsonのSHA256をbundleに渡します。native-direct/4ではcomplete.jsonのSHA256を使います。計画なしではディスク上の整合性とメタデータのみ検査します。同一配置の再開計画には独立に用意したsignature、compatibility、identity、step、field_step、stop_stepが必要です。実際の復元時の検査と研究者承認は引き続き必要です。
+
+## 実行条件の再現
+
+バッチDFT・FDTD、Siの3例、薄膜例ではソルバー起動前に出力先に `run-input.json` を新規作成します。Pythonと材料JSONは同じ展開済みDFT入力を記録します。薄膜の最終入力は各薄膜・真空サブフォルダを参照してください。入力、擬ポテンシャル、ドライバー、実行ファイル、結果も保管します。記録単独から元ファイルを復元することはできません。
+
+記録には展開済み条件、SALMONpy・Python・NumPyの版、実行ファイルのSHA256、ランタイムに登録された版情報、MPI・スレッド指定、検査結果が入ります。単体実行ファイルでは配布版がnullの場合があります。MPI指定は実際のプロセス配置を保証しません。正常終了は従来の結果記録で別途確認してください。
+
+ファイル全体のSHA256を独立に控えます。下記の照合対象は記録本体のみです。ハッシュ未指定時は警告します。内部ハッシュはキー順を固定した空白なしのUTF-8 JSONから計算し、ファイル全体のハッシュと区別します。再利用時は外部ファイルも再検査します。
+
+```sh
+python -m salmonpy.check record OUTPUT_DIR --sha256 TRUSTED_FILE_SHA256
+```
+
+```python
+from salmonpy.run_record import read
+record = read("OUTPUT_DIR", sha256="TRUSTED_FILE_SHA256")
+print(record["resolved_input"], record["parallel"])
+```

@@ -4,6 +4,7 @@ python -m salmonpy.examples.ase_tddft RUNTIME_DIRECTORY NEW_OUTPUT_DIRECTORY
 This is a connection test, not converged optical physics. One worker/thread.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import time
@@ -13,7 +14,7 @@ from salmonpy.crystal import respond
 from salmonpy.dft import Pseudopotential, SCFSettings, GroundStateResult
 from salmonpy.fields import AcosPulse, FieldSamples
 from salmonpy.runtime import load_runtime
-from salmonpy.examples.si_intro import _assets, _thread_environment, compare_result
+from salmonpy.examples.si_intro import _assets, _record_si, _thread_environment, compare_result
 
 
 def run(runtime, directory, *, verify_independence=False):
@@ -38,6 +39,9 @@ def run(runtime, directory, *, verify_independence=False):
                             'memory_enforced': False},
               'scope': 'fixed short Si connection regression; not converged optics',
               'executable_sha256': engine.sha256}
+    _record_si(output, configuration, drive, engine, __file__,
+               assets={k: hashlib.sha256(v).hexdigest() for k, v in assets.items()},
+               replay=verify_independence)
     started = time.monotonic()
     try:
         with _thread_environment(1):
