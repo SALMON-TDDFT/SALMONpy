@@ -1,0 +1,42 @@
+name: TestPyPI installation
+on:
+  pull_request:
+    paths: ['.github/workflows/testpypi-install.yml']
+permissions: {}
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # No checkout. Resolve NumPy separately and pin the tested wheels.
+      - name: Install from TestPyPI and run quickstart
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv clean
+          py=clean/bin/python
+          if [[ "$RUNNER_OS" == Windows ]]; then py=clean/Scripts/python.exe; fi
+          "$py" -I -m pip --isolated install --only-binary=:all: 'numpy>=1.23.5'
+          cat > pins.txt <<'EOF'
+          salmonpy==0.1.0a12  --hash=sha256:d253a8556a599f06ac18661d2ce9b960fce2632a10c1c8f1f643fbbb9b1a862a \
+            --hash=sha256:ab539a5b19da10299d36cb887696573bda7808f57bd969e8fb09aa177d39fe06 \
+            --hash=sha256:0e6ebd435b3995e964662ed9511b5c507eb0735f4aa904bb9bf2851484d7847c \
+            --hash=sha256:a71d37ab239ae88beba19f7f82ed4a6c4a81494bff2ab36e2d058ab51b36f842 \
+            --hash=sha256:1ec437cb859a034d902c67551c07da2634d2084a7713953d9a75e76ac506d3d3 \
+            --hash=sha256:a01fc4e54105b3b7217e1639a694ff715c86fa7839120e189a9a08ff2a2ff541 \
+            --hash=sha256:d085f592baf800779e7fc844c7d5a8b19a9b60920461358bb7a6f42c24e55f32 \
+            --hash=sha256:5ad0bd733bb6e32399bd5db556d47fcbffdb91699e949496373352b4665e66f2 \
+            --hash=sha256:63e3a01c1d2ee9129f3c3eed029b4311f357c73e3953476b0517852bd393c541 \
+            --hash=sha256:548e0fb229bf7a48cd52f32f5ddc2c0693e36ce796a05a3ffd88877b80ae75fc
+          EOF
+          "$py" -I -m pip --isolated install --no-cache-dir --no-deps --only-binary=:all: --require-hashes --index-url https://test.pypi.org/simple/ -r pins.txt
+          "$py" -I -m pip check
+          "$py" -I -m salmonpy.quickstart
