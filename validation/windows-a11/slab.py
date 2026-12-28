@@ -5,7 +5,7 @@ from PIL import Image
 import salmonpy
 root=P(salmonpy.__file__).resolve()
 assert root.is_relative_to(P(sys.prefix).resolve())
-p=root.parent/'tutorials'/'thin-film'
+p=root/'tutorials'/'thin-film'
 def run(*args):sp.run([sys.executable,'-I','-u',*args],check=True)
 run('-m','salmonpy.examples.si_intro','prepare','intro','--runtime-artifact','runtime.zip')
 for folder,opts in [('demo',[]),('speed',['--benchmark'])]:

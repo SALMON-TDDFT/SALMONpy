@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [cases, slab]
+        suite: [cases, slab, replay]
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
@@ -42,3 +42,5 @@ jobs:
             validation/windows-a11/result/**/current.npz
             validation/windows-a11/result/demo/*.*
             validation/windows-a11/result/speed/*.*
+            validation/windows-a11/result/results/*.json
+            validation/windows-a11/result/results/*.csv
