@@ -6,11 +6,14 @@ import sys
 import unittest
 from pathlib import Path
 
+_EXPECTED_VERSION = '0.1.0a11'
+
+
 class PublicAPI(unittest.TestCase):
     def test_version_and_inventory(self):
         import salmonpy
         from salmonpy.api import PUBLIC_API
-        self.assertEqual(salmonpy.__version__, '0.1.0a10')
+        self.assertEqual(salmonpy.__version__, _EXPECTED_VERSION)
         from salmonpy.api import unit_contract
         units=unit_contract()
         from salmonpy.bands import HARTREE_EV
@@ -153,12 +156,12 @@ class PublicAPI(unittest.TestCase):
             LorentzDrude(plasma_frequency=-1, strength=[1], resonance=[0], damping=[0])
 
     def test_import_is_quiet_and_optional_dependencies_stay_unloaded(self):
-        code = '''import sys
+        code = f'''import sys
 import salmonpy
 from salmonpy.api import native_contract
 assert native_contract('fast_hse', route='single')['known']
 assert not any(x in sys.modules for x in ('mpi4py', 'matplotlib.pyplot', 'ase'))
-assert salmonpy.__version__ == '0.1.0a10'
+assert salmonpy.__version__ == {_EXPECTED_VERSION!r}
 # Import contracts formerly repeated in six module test files. Keep per-module
 # diagnostics, including ASE/f90nml laziness and the missing-MPI checkpoint path.
 import importlib
