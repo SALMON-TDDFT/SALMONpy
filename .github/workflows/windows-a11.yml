@@ -1,0 +1,44 @@
+name: Windows a11 validation
+on:
+  pull_request:
+    paths: [".github/workflows/windows-a11.yml", "validation/windows-a11/**"]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+  OPENBLAS_NUM_THREADS: '1'
+  MKL_NUM_THREADS: '1'
+  VECLIB_MAXIMUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+  BLIS_NUM_THREADS: '1'
+  OMP_DYNAMIC: 'FALSE'
+  MPLBACKEND: Agg
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [cases, slab]
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - working-directory: validation/windows-a11
+        run: python -I -u test.py ${{ matrix.suite }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.suite }}-${{ runner.os }}
+          retention-days: 2
+          path: |
+            validation/windows-a11/result/*.txt
+            validation/windows-a11/result/*.json
+            validation/windows-a11/result/**/report.json
+            validation/windows-a11/result/**/current.npz
+            validation/windows-a11/result/demo/*.*
+            validation/windows-a11/result/speed/*.*
