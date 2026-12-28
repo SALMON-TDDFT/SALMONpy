@@ -1,12 +1,12 @@
 # 真空中の単層薄膜を検証する
 
-[English](README.en.md) · [導入](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/salmonpy/WHEEL.md)
+[English](README.en.md) · [導入](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a12/salmonpy/WHEEL.md)
 
 無限に広い等方性薄膜に垂直入射する平面波を扱います。合成した単一極のLorentz–Drude（LD）応答です。実材料の光学定数ではありません。
 
 ## 1. 同じ入力で比較する
 
-CPython 3.12の仮想環境でa11 wheelを導入し、上記の手順の `prepare` まで実行します。Siの計算は不要です。下記はソースのルートで実行します。intro/runtime は準備した実際の場所に置き換えます。各出力先は新しい名前にしてください。
+CPython 3.12の仮想環境でa12 wheelを導入し、上記の手順の `prepare` まで実行します。Siの計算は不要です。下記はソースのルートで実行します。intro/runtime は準備した実際の場所に置き換えます。各出力先は新しい名前にしてください。
 
 ```sh
 python -m pip install matplotlib pillow
@@ -46,8 +46,8 @@ Apple Siliconでの既定例では600 nmで最細条件のR/T/Aは0.169724/0.734
 元のrun-input.jsonだけをreceivedに置き、作成者が別途記録したファイル全体のSHA256を使います。対応wheelと検証済みランタイムを導入してから次を実行します。
 
 ```sh
-python -I -m salmonpy.tutorials.thin-film.replay received intro/runtime recovered.json --sha256 TRUSTED_SHA256
-python -I -m salmonpy.tutorials.thin-film.film intro/runtime recovered.json repeated
+python -I -m salmonpy.tutorials.thin_film.replay received intro/runtime recovered.json --sha256 TRUSTED_SHA256
+python -I -m salmonpy.tutorials.thin_film.film intro/runtime recovered.json repeated
 ```
 
 1行目は照合と新規入力作成だけです。出力のbenchmarkがtrueなら2行目に --benchmark を追加します。既定ではドライバー、SALMONpy、Python、NumPy、実行ファイルの一致を求めます。別OSなどで再現する場合に限り1行目に --portable を追加すると、登録済み実行ファイル間での切り替えとPython・NumPyの版の違いを許します。元の記録は変わりません。入力JSONの書式に依存しないinput_sha256、観測時刻とE/H、各spectrum CSVの波長とR/T/Aを比較してください。異なる環境でのビット一致は保証しません。

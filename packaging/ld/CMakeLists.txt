@@ -107,12 +107,10 @@ install(FILES "${ROOT}/salmonpy/__init__.py" "${ROOT}/salmonpy/ld.py"
   "${ROOT}/salmonpy/ASE_CALCULATOR.md" "${ROOT}/salmonpy/ASE_CALCULATOR.en.md" "${ROOT}/salmonpy/DFT.md" "${ROOT}/salmonpy/DFT.en.md" "${ROOT}/salmonpy/ASE.md" "${ROOT}/salmonpy/ASE.en.md" "${ROOT}/salmonpy/BANDS.md" "${ROOT}/salmonpy/BANDS.en.md" "${ROOT}/salmonpy/WORKFLOWS.md" "${ROOT}/salmonpy/OUTPUTS.md" "${ROOT}/salmonpy/OUTPUTS.en.md" "${ROOT}/salmonpy/PACKAGING.md" "${ROOT}/salmonpy/README.md" "${ROOT}/salmonpy/README.en.md" "${ROOT}/salmonpy/AI_USAGE.md" "${ROOT}/salmonpy/INPUT_CONTRACT.md"
   DESTINATION salmonpy)
 install(FILES "${ROOT}/salmonpy/WORKFLOWS.ja.md" DESTINATION salmonpy)
-install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/licenses/" DESTINATION salmonpy/licenses)
 
 install(DIRECTORY "${ROOT}/salmonpy/examples/" DESTINATION salmonpy/examples
   FILES_MATCHING PATTERN "*.py" PATTERN "*.md" PATTERN "__pycache__" EXCLUDE)
 
-install(FILES "${ROOT}/NOTICE" "${ROOT}/LICENSE" "${ROOT}/LICENSE.THIRD-PARTY" DESTINATION salmonpy/licenses)
 
 # Explicit runtime setup must also work from an installed wheel, without Git history.
 install(FILES "${ROOT}/salmonpy/runtime.py" "${ROOT}/salmonpy/runtime_catalog.json"
@@ -144,7 +142,7 @@ install(DIRECTORY "${ROOT}/salmonpy/examples/si_intro_data/"
   FILES_MATCHING PATTERN "*.json" PATTERN "*.dat" PATTERN "*.txt")
 install(FILES "${ROOT}/salmonpy/WHEEL.md" "${ROOT}/salmonpy/WHEEL.en.md"
   "${ROOT}/RELEASE_NOTES.md" "${ROOT}/CITATION.cff" DESTINATION salmonpy)
-install(DIRECTORY "${ROOT}/tutorials/thin-film/" DESTINATION salmonpy/tutorials/thin-film
+install(DIRECTORY "${ROOT}/tutorials/thin-film/" DESTINATION salmonpy/tutorials/thin_film
   FILES_MATCHING PATTERN "*.md" PATTERN "*.py" PATTERN "*.json" PATTERN "__pycache__" EXCLUDE)
 install(FILES "${ROOT}/salmonpy/SI_INTRO.md" "${ROOT}/salmonpy/SI_INTRO.en.md"
   DESTINATION salmonpy)

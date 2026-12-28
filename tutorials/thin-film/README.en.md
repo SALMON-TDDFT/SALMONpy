@@ -1,12 +1,12 @@
 # Validate a single film in vacuum
 
-[日本語](README.md) · [Installation](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/salmonpy/WHEEL.en.md)
+[日本語](README.md) · [Installation](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a12/salmonpy/WHEEL.en.md)
 
 A normally incident plane wave illuminates a laterally infinite isotropic film. The single Lorentz–Drude pole is synthetic. It does not represent measured optical constants.
 
 ## 1. Compare identical inputs
 
-Install the a11 CPython 3.12 wheel and follow the guide through `prepare`. No Si calculation is needed. From the source root substitute the actual prepared runtime path and use fresh output directories.
+Install the a12 CPython 3.12 wheel and follow the guide through `prepare`. No Si calculation is needed. From the source root substitute the actual prepared runtime path and use fresh output directories.
 
 ```sh
 python -m pip install matplotlib pillow
@@ -46,8 +46,8 @@ At 600 nm on Apple Silicon the finest default result was R/T/A=0.169724/0.734478
 Place only the original run-input.json in received. Obtain the whole-file SHA256 independently from the author. Install the matching wheel and verified runtime, then run:
 
 ```sh
-python -I -m salmonpy.tutorials.thin-film.replay received intro/runtime recovered.json --sha256 TRUSTED_SHA256
-python -I -m salmonpy.tutorials.thin-film.film intro/runtime recovered.json repeated
+python -I -m salmonpy.tutorials.thin_film.replay received intro/runtime recovered.json --sha256 TRUSTED_SHA256
+python -I -m salmonpy.tutorials.thin_film.film intro/runtime recovered.json repeated
 ```
 
 The first command only checks and creates a new input. If it prints benchmark=true, append --benchmark to the second command. By default the driver, SALMONpy, Python, NumPy and executable must match. For cross-platform reproduction append --portable to the first command to allow different registered executables and Python/NumPy versions. The original record stays unchanged. Compare input_sha256 independent of JSON formatting, sample times and E/H, and wavelengths and R/T/A in each spectrum CSV. Bit identity across environments is not guaranteed.

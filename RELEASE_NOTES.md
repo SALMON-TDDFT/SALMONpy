@@ -1,3 +1,10 @@
+# SALMONpy 0.1.0a12 · Alpha candidate
+
+- Added a bilingual package description, project links and license metadata.
+- The installed tutorial uses `salmonpy.tutorials.thin_film`. Use the a11 wheel for a11 records. Replay requires a matching package version.
+- 日英の配布説明、プロジェクトへのリンク、ライセンス情報を追加しました。
+- wheelの薄膜モジュール名を `salmonpy.tutorials.thin_film` に変更しました。再現には同じ版が必要です。a11の記録にはa11のwheelを使ってください。
+
 # SALMONpy 0.1.0a11 · Alpha
 
 ## English

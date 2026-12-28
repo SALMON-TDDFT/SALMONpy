@@ -1,6 +1,6 @@
 # SALMONpy: material response, electronic dynamics and light propagation in Python
 
-[Thin-film tutorial](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/tutorials/thin-film/README.en.md) · [Release notes](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a11/RELEASE_NOTES.md)
+[Thin-film tutorial](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a12/tutorials/thin-film/README.en.md) · [Release notes](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a12/RELEASE_NOTES.md)
 
 [Install the wheel and Si ZIP on Linux, Windows or macOS](WHEEL.en.md)
 
@@ -11,7 +11,7 @@ Already using SALMONpy? Go directly to [adding a feature to an existing calculat
 Use material response, electronic dynamics and light propagation independently
 or through the documented coupling interfaces. Input preparation and analysis
 can also be used on their own.
-This is a development release and is not yet published on PyPI.
+This is a development release.
 
 | How to use it | Calculations | Preparation |
 |---|---|---|
@@ -24,11 +24,11 @@ Start with the first row. For additional programs, follow the [installation guid
 Prefer a matching prebuilt distribution; explicitly build the bundled sources only when needed.
 A separate upstream SALMON checkout is not required.
 
-## Build from the v0.1.0a11 source root
+## Build from the v0.1.0a12 source root
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
 The earlier a10 Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-Run from the extracted a11 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
+Run from the extracted a12 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
@@ -41,7 +41,7 @@ Alternatively, use a prebuilt wheel as follows.
 ## First calculation: two commands
 
 Obtain a distribution wheel matching your OS, CPU and Python version (Python 3.10+).
-SALMONpy is not yet on PyPI. Use the actual wheel filename below.
+For local installation, Use the actual wheel filename below.
 A prebuilt wheel requires no Fortran compiler.
 
 ```sh

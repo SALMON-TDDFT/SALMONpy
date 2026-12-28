@@ -15,7 +15,7 @@ class ReplayTest(unittest.TestCase):
     def test_restore_and_rejections(self):
         root = Path(__file__).resolve().parents[2]/'tutorials'/'thin-film'
         if not root.is_dir():
-            root = Path(__file__).resolve().parents[1]/'tutorials'/'thin-film'
+            root = Path(__file__).resolve().parents[1]/'tutorials'/'thin_film'
         spec = importlib.util.spec_from_file_location('film_replay', root/'replay.py')
         replay = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(replay)

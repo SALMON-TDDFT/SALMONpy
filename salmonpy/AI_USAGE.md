@@ -39,7 +39,7 @@ DFT・TDDFT・FDTDの追加準備と混同しません。機械用の同じ説�
 
 ## 追加入力なしの最初の計算（導入確認を希望した場合のみ）
 
-1. 使用するPythonと、OS・CPU・Python版が合う配布用wheelの所在を確認します。現在PyPI未公開です。配布先URLを推測しません。wheelがなければ、利用者が明示的に選択した場合のみ[Gitからの導入](README.md)を行い、quickstartへ進みます。
+1. 使用するPythonと、OS・CPU・Python版が合う配布用wheelの所在を確認します。対象版の配布状況を確認してください。配布先URLを推測しません。wheelがなければ、利用者が明示的に選択した場合のみ[Gitからの導入](README.md)を行い、quickstartへ進みます。
 2. 配布用wheelを使う場合は同じPython環境へ導入します。
 
    ```sh
