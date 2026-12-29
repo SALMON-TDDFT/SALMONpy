@@ -17,9 +17,9 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 
 [Release notes · 更新内容](RELEASE_NOTES.md) · [Thin film](tutorials/thin-film/README.en.md) · [薄膜の検証](tutorials/thin-film/README.md)
 
-CPython 3.12 wheels cover Linux x86_64, Windows x64 and Apple Silicon. Run quickstart with the wheel alone. Si and the slab tutorial also need the matching runtime ZIP.
+CPython 3.10–3.14 wheels cover Linux x86_64, Windows x64 and Apple Silicon. The installation examples use Python 3.12. Quickstart requires NumPy and the wheel. Si and the slab tutorial also need the matching runtime ZIP.
 
-CPython 3.12用wheelはLinux x86_64、Windows x64、Apple Siliconに対応します。quickstartはwheelだけで実行できます。Siと薄膜例には同じOSのランタイムZIPも使います。
+CPython 3.10〜3.14用wheelはLinux x86_64、Windows x64、Apple Siliconに対応します。導入例にはPython 3.12を使います。quickstartにはNumPyとwheelが必要です。Siと薄膜例には同じOSのランタイムZIPも使います。
 
 SALMONpy includes a partially modified version of FFTE. See the
 [acknowledgements and changes](NOTICE) and [third-party terms](LICENSE.THIRD-PARTY).
