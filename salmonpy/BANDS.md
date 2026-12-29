@@ -7,7 +7,7 @@
 Cartesian k (bohr⁻¹)、`energies` は (k, band, spin) のHartree値です。
 `plot(reference_ev=..., ticks=[(index,label), ...])` はMatplotlibのAxesを返します。
 描画には追加依存のMatplotlibが必要です。対応する配布wheelをインストールした環境で
-`python -m pip install matplotlib` を実行します。PyPI公開は未実施です。
+`python -m pip install matplotlib` を実行します。
 ソースからの構築では `python -m pip install ".[plot]"` も使用できますが、
 Fortranなどのビルド環境が別途必要です。import時のコンパイルはありません。
 

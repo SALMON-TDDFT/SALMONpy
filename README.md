@@ -11,13 +11,15 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 分散誘電体や実時間TDDFTなどの物質モデルを割り当てられます。
 物質応答、電子状態計算、解析の各機能は単独でも利用できます。
 
-## v0.1.0a11 · Alpha
+## v0.1.0a12 · Alpha candidate
+
+[PyPI description draft · 配布ページ案](PYPI.md)
 
 [Release notes · 更新内容](RELEASE_NOTES.md) · [Thin film](tutorials/thin-film/README.en.md) · [薄膜の検証](tutorials/thin-film/README.md)
 
-CPython 3.12 wheels cover Linux x86_64, Windows x64 and Apple Silicon. Run quickstart with the wheel alone. Si and the slab tutorial also need the matching runtime ZIP.
+CPython 3.10–3.14 wheels cover Linux x86_64, Windows x64 and Apple Silicon. The installation examples use Python 3.12. Quickstart requires NumPy and the wheel. Si and the slab tutorial also need the matching runtime ZIP.
 
-CPython 3.12用wheelはLinux x86_64、Windows x64、Apple Siliconに対応します。quickstartはwheelだけで実行できます。Siと薄膜例には同じOSのランタイムZIPも使います。
+CPython 3.10〜3.14用wheelはLinux x86_64、Windows x64、Apple Siliconに対応します。導入例にはPython 3.12を使います。quickstartにはNumPyとwheelが必要です。Siと薄膜例には同じOSのランタイムZIPも使います。
 
 SALMONpy includes a partially modified version of FFTE. See the
 [acknowledgements and changes](NOTICE) and [third-party terms](LICENSE.THIRD-PARTY).
@@ -40,11 +42,11 @@ Already using SALMONpy? Choose [a feature to add](salmonpy/examples/README.en.md
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
 The earlier a10 Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-Run from the extracted a11 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
+Run from the extracted a12 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
 旧版a10のGitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-展開したa11ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
+展開したa12ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git
@@ -54,7 +56,7 @@ python -m salmonpy.quickstart
 
 [Questions and bug reports · お問い合わせ](https://github.com/SALMON-TDDFT/SALMONpy/issues)
 
-Use Python 3.10 or later. This release is not on PyPI. For a local build,
+Use Python 3.10 or later. Check the distribution channel for the exact version. For a local build,
 follow the [build and audit instructions](salmonpy/PACKAGING.md). Install
 the verified wheel in a fresh virtual environment. Run the following
 commands outside the source directory, substituting your wheel path.
@@ -113,7 +115,7 @@ SALMONpy is derived from SALMON (Apache-2.0). See [LICENSE](LICENSE),
 macOSはApple Siliconに対応します。分子SOC混成は対象外です。
 MPI結合と分子の反復フィードバックは実験機能です。excitingは別途導入します。
 
-For v0.1.0a11, cite Tomohito Otobe, SALMONpy, v0.1.0a11 (2026), using the version DOI below.
+For the published v0.1.0a11, cite Tomohito Otobe, SALMONpy, v0.1.0a11 (2026), using the version DOI below.
 [CITATION.cff](CITATION.cff) lists the software and the accompanying manuscript separately.
 
 v0.1.0a11の引用には、Tomohito Otobe、SALMONpy、v0.1.0a11（2026年）と下記の版別DOIを記載してください。[CITATION.cff](CITATION.cff)ではソフトウェアと関連論文を分けて記載しています。

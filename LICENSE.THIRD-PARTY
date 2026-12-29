@@ -3,13 +3,18 @@ SALMONpy third-party notices
 The Apache-2.0 license for SALMON-derived kernels does not replace the
 third-party terms below.
 Platform wheels can include OpenBLAS and GCC/Fortran runtimes; their notices are
-preserved in packaging/ld/licenses/ and installed as salmonpy/licenses/:
+preserved in packaging/ld/licenses/ and installed under the wheel directory
+salmonpy-<version>.dist-info/licenses/packaging/ld/licenses/. These include
 
 - OpenBLAS-LICENSE.txt
 - GCC-RUNTIME-EXCEPTION.txt
 - GPL-3.0.txt
 - LGPL-2.1.txt
 - NOTICE.txt
+- GEMMT.txt
+- GotoBLAS_00License.txt
+- LAPACK.txt
+- libwinpthread-COPYING.txt
 
 macOS kernel wheels link the operating system Accelerate framework.
 Python dependencies (NumPy and optional ASE/f90nml/Matplotlib) retain their own

@@ -127,7 +127,7 @@ For configuration-only checks use actionlint and
 
 ## Availability and historical evidence
 
-The package is a development release and has not been published on PyPI.
+The package is a development release.
 Actions artifacts and tagged releases are distinct; access follows repository permissions and artifact retention.
 Do not advertise a download URL or runtime capability without checking the actual artifact/version.
 The fixed 2026-11-14 Si runtime is historical and needs worker-protocol revalidation for the current Python package;

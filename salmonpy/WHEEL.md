@@ -1,8 +1,8 @@
-# v0.1.0a11の導入
+# v0.1.0a12の導入
 
 [English](WHEEL.en.md)
 
-64ビット版CPython 3.12を使用します。a11 wheelと同じOSのa10ランタイムZIPを組み合わせます。a10 wheelにはLinux・Windows用ZIPの登録がありません。ソース外の空のディレクトリに対象のwheelと外側ZIPを各1本置き、信頼できる配布元のSHA256SUMSと両方のハッシュを照合してください。不一致なら停止します。依存関係の取得にはネット接続が必要です。コンパイラは不要です。
+64ビット版CPython 3.12を使用します。a12 wheelと同じOSのa10ランタイムZIPを組み合わせます。a10 wheelにはLinux・Windows用ZIPの登録がありません。ソース外の空のディレクトリに対象のwheelと外側ZIPを各1本置き、信頼できる配布元のSHA256SUMSと両方のハッシュを照合してください。不一致なら停止します。依存関係の取得にはネット接続が必要です。コンパイラは不要です。
 
 ## macOS 26 Apple Silicon
 
@@ -10,7 +10,7 @@
 shasum -a 256 *.whl *.zip
 python3.12 -m venv env
 . env/bin/activate
-python -m pip install --only-binary=:all: ./salmonpy-0.1.0a11-cp312-cp312-macosx_26_0_arm64.whl
+python -m pip install --only-binary=:all: ./salmonpy-0.1.0a12-cp312-cp312-macosx_15_0_arm64.whl
 python -m pip check
 python -I -m salmonpy.quickstart
 python -m pip install --only-binary=:all: ase==3.29.0 f90nml
@@ -24,7 +24,7 @@ python -I -m salmonpy.examples.si_intro prepare intro --runtime-artifact salmonp
 sha256sum *.whl *.zip
 python3.12 -m venv env
 . env/bin/activate
-python -m pip install --only-binary=:all: ./salmonpy-0.1.0a11-cp312-cp312-manylinux_2_35_x86_64.whl
+python -m pip install --only-binary=:all: ./salmonpy-0.1.0a12-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
 python -m pip check
 python -I -m salmonpy.quickstart
 python -m pip install --only-binary=:all: ase==3.29.0 f90nml
@@ -38,7 +38,7 @@ python -I -m salmonpy.examples.si_intro prepare intro --runtime-artifact salmonp
 Get-FileHash -Algorithm SHA256 -Path *.whl,*.zip
 py -3.12 -m venv env
 .\env\Scripts\Activate.ps1
-python -m pip install --only-binary=:all: ./salmonpy-0.1.0a11-cp312-cp312-win_amd64.whl
+python -m pip install --only-binary=:all: ./salmonpy-0.1.0a12-cp312-cp312-win_amd64.whl
 python -m pip check
 python -I -m salmonpy.quickstart
 python -m pip install --only-binary=:all: ase==3.29.0 f90nml

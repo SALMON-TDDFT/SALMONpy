@@ -6,7 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
-_EXPECTED_VERSION = '0.1.0a11'
+_EXPECTED_VERSION = '0.1.0a12'
 
 
 class PublicAPI(unittest.TestCase):

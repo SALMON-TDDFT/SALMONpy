@@ -16,7 +16,7 @@ Intel Macs are unsupported. The commands below illustrate the public Mac ZIP.
 
 ## Install, prepare, run
 
-Use SALMONpy 0.1.0a11. The inner ZIP records its build version 0.1.0a9. The 0.1.0a9 starter cannot accept this archive. Tested on macOS 26.7.3 with one thread. The executable is ad hoc signed and not notarized.
+Use the matching SALMONpy wheel described in [Installation](WHEEL.en.md). The inner ZIP records its build version 0.1.0a9. The 0.1.0a9 starter cannot accept this archive. Tested on macOS 26.7.3 with one thread. The executable is ad hoc signed and not notarized.
 
 SHA256 (ZIP) `480474ac180e1a95f6bb5c29945fddc58b259c6db001b15c37483f63b42801ec`
 

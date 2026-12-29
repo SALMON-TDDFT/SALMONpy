@@ -12,7 +12,7 @@ python -m pip install "ase>=3.26,<4" "f90nml>=1.4,<2"
 ```
 
 ソースから構築する場合は `python -m pip install ".[ase]"`。
-この操作には別途ビルド環境が必要です。PyPI公開済みとはしていません。
+この操作には別途ビルド環境が必要です。
 本体の `&band/file_band_kpoints` 対応と `SALMONPY_BANDS_V1` 報告を含む、
 監査済みの外部SALMON実行ファイルを用意してください。
 
