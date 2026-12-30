@@ -1193,10 +1193,14 @@ Drude例の条件・実測費用・確認済みの範囲・保存と再開の状
 
 以下は例のFDTD 6＋分子2ランクです。分割を変えたら、起動ランク数も両者の積の和に合わせます。1スレッドなら8コアです。施設のランチャーを使い、計算段階は割り当てられた計算資源上で実行します。
 
+準備後に `incident` で光源を残し、物質をすべて除きます。`incident/E.npy` は観測位置の電場（原子単位、時刻0から電子刻みごと）、`incident/record.json` の `peak_au` は偏光方向の入射ピークです。パルス全体の収録と標本間隔の収束を確認してください。光源が有効で側面が非周期の場合、feedback前に波形と入力のハッシュ一致を検査します。側面周期でも入射場で規格化する場合は省略できません。
+
 ```sh
 python tools/demo_local_molecular_feedback_mpi.py prepare NEW_DEMO_DIRECTORY \
   --input MY_INPUT/molecular-feedback-gold-800nm.json --runtime MY_INPUT/runtime.json
 
+mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py incident NEW_DEMO_DIRECTORY \
+  --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py illuminate NEW_DEMO_DIRECTORY \
   --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py feedback NEW_DEMO_DIRECTORY \

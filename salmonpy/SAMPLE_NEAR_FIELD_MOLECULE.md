@@ -70,9 +70,12 @@ PYCODE
 
 ## 3. 実行手順
 
+準備後に `incident` で光源を残し、物質をすべて除きます。`incident/E.npy` は観測位置の電場（原子単位、時刻0から電子刻みごと）、`incident/record.json` の `peak_au` は偏光方向の入射ピークです。パルス全体の収録と標本間隔の収束を確認してください。光源が有効で側面が非周期の場合、feedback前に波形と入力のハッシュ一致を検査します。側面周期でも入射場で規格化する場合は省略できません。
+
 ```sh
 python tools/demo_local_molecular_feedback_mpi.py prepare NEW_DEMO_DIRECTORY \
   --input MY_INPUT/molecular-feedback-drude.json --runtime MY_INPUT/runtime.json
+mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py incident NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py illuminate NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py feedback   NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py radiate    NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
@@ -104,6 +107,7 @@ python tools/demo_local_molecular_feedback_mpi.py render NEW_DEMO_DIRECTORY --ru
 
 | 出力 | 内容 |
 |---|---|
+| `incident/` | 光源ありの真空中の観測波形とピーク |
 | `illuminate/` | 分子なしの場（断面と分子位置のE/H） |
 | `combined/` | 分子ありの全電場と、自己真空参照 |
 | `molecule/` | 双極子、電子数、密度変化 n(t)−n(0)、戻り場の履歴 |

@@ -1,6 +1,6 @@
 """Local-grid nanostructure/molecule demonstration with structure-mediated molecular feedback.
 
-Explicit stages: prepare (no evolution), illuminate, feedback, radiate, render.
+Explicit stages: prepare (no evolution), incident, illuminate, feedback, radiate, render.
 The molecular radiation source uses the electric-dipole approximation. Vacuum-reference subtraction removes the whole direct
 vacuum self field (including its transverse part), retaining structure return.
 """
@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import time
 import numpy as np
-from molecular_demo_input import prepare_input,read_configuration,apply_runtime,verify_molecule_input,material_model,checked_record,write_json
+from molecular_demo_input import read_json,prepare_input,read_configuration,apply_runtime,verify_molecule_input,material_model,checked_record,write_json
 
 
 def prepare(a):
@@ -170,8 +170,13 @@ def field_stage(a,comm,cfg,stage):
         except Exception as exc:error=f'{type(exc).__name__}: {exc}'
     error,restart,source_sha=comm.bcast((error,restart,source_sha),root=0)
     if error:raise ValueError(error)
-    origin,spacing,shape,near=near_geometry(cfg)
-    plane,pshape,pgeometry=plane_geometry(cfg)
+    reference=stage=='incident'
+    if reference:
+        near=np.asarray([cfg['molecule_position']],dtype=float)
+        shape=(1,)
+    else:
+        origin,spacing,shape,near=near_geometry(cfg)
+        plane,pshape,pgeometry=plane_geometry(cfg)
     frames=[];fields=[];steps=[];first=1;elapsed=0.
     if restart is not None:
         first=restart[1]['field_step']+1;elapsed=restart[1]['elapsed_seconds']
@@ -184,14 +189,15 @@ def field_stage(a,comm,cfg,stage):
             with np.load(source_path,allow_pickle=False) as saved:trajectory=saved['injected_dipole'].copy()
         trajectory=comm.bcast(trajectory,root=0)
     start=time.monotonic()
-    model=calculation(cfg,illumination=stage=='illuminate')
+    # Keep the driven sheet. vacuum=True is reserved for source-off self fields.
+    model=calculation(dict(cfg,geometry=[],materials=[]) if reference else cfg,illumination=stage!='radiate')
     with MPIFDTDState(model,comm=comm,grid=tuple(cfg['field_grid'])) as field:
         if restart is not None:
             field.restore_checkpoint(restart[0]/'field')
             if field.step_number!=first-1:raise ValueError('restored field step differs from manifest')
         backup=LiveField(field)
         zero=field.dipole_current(cfg['molecule_position'],[0]*3,[0]*3,dt=cfg['dt_electron'])
-        if stage=='illuminate' and restart is None:
+        if stage!='radiate' and restart is None:
             initial=samples(field,near)
             if comm.rank==0:fields.append(np.stack((initial['E'],initial['H'])).reshape(2,*shape,3))
         current=zero
@@ -201,10 +207,10 @@ def field_stage(a,comm,cfg,stage):
                     n=(k-q-1)//q
                     current=field.dipole_current(cfg['molecule_position'],trajectory[n],trajectory[n+1],dt=cfg['dt_electron'])
                 advance(field,current,execution_mode=cfg['execution_mode'])
-                if stage=='illuminate' and k%q==0:
+                if stage!='radiate' and k%q==0:
                     data=samples(field,near)
                     if comm.rank==0:fields.append(np.stack((data['E'],data['H'])).reshape(2,*shape,3))
-                if k>=q and ((k-q)%cfg['frame_stride']==0 or k==nt):
+                if not reference and k>=q and ((k-q)%cfg['frame_stride']==0 or k==nt):
                     data=samples(field,plane)
                     if comm.rank==0:frames.append(data['E'].reshape(*pshape,3));steps.append(k)
                 if k%cfg['observations']['log_every_field_steps']==0 and comm.rank==0:
@@ -216,6 +222,11 @@ def field_stage(a,comm,cfg,stage):
         except BaseException:backup.restore();raise
         finally:backup.close()
         if comm.rank==0:
+            if reference:
+                trace=np.asarray(fields)[:,0,0,:]
+                np.save(folder/'E.npy',trace)
+                write_json(folder/'record.json',incident_record(folder,cfg,trace))
+                return
             if stage=='illuminate':
                 data=np.asarray(fields)
                 np.savez(folder/'molecular-fields.npz',E=data[:,0],H=data[:,1],origin=origin,spacing=spacing,
@@ -226,6 +237,45 @@ def field_stage(a,comm,cfg,stage):
                 resumed_from_field_step=None if restart is None else first-1,advanced_field_steps=nt-first+1)
             if stage=='radiate':record['source']='accepted molecular dipole history; no electronic replay'
             write_json(folder/'record.json',record)
+
+
+def incident(a,comm,cfg):
+    return field_stage(a,comm,cfg,'incident')
+
+
+def incident_record(folder,cfg,trace):
+    """Project onto the specified linear polarization at the actual probe."""
+    if trace.shape!=(cfg['electron_steps']+2,3) or trace.dtype.kind!='f' or not np.isfinite(trace).all():
+        raise ValueError('incomplete or invalid incident trace')
+    # Fixed component order, independent of the BLAS reduction implementation.
+    x,y,z=cfg['pulse']['polarization']
+    peak=float(np.max(np.abs(trace[:,0]*x+trace[:,1]*y+trace[:,2]*z)))
+    scale=abs(cfg['pulse']['amplitude'])
+    if not np.isfinite(scale) or scale==0:raise ValueError('incident source must be on')
+    if not np.isfinite(peak) or peak<=0:raise ValueError('no usable incident field at the probe')
+    keys=('local_grid','boundaries','dt_light','dt_electron','optical_steps','electron_steps',
+          'pulse','source_axis','source_position','molecule_position','execution_mode')
+    payload=json.dumps({key:cfg[key] for key in keys},sort_keys=True,allow_nan=False).encode()
+    return dict(kind='driven-vacuum',reference_input_sha256=hashlib.sha256(payload).hexdigest(),
+                trace_sha256=_sha256(folder/'E.npy'),peak_au=peak,dt_au=cfg['dt_electron'],
+                position_bohr=cfg['molecule_position'],polarization=cfg['pulse']['polarization'],
+                source_amplitude_au=cfg['pulse']['amplitude'],peak_over_source=peak/scale)
+
+
+def require_incident(output,cfg,comm):
+    from salmonpy.preparation import incident_preflight
+    error=None
+    if comm.rank==0:
+        try:
+            folder=output/'incident'
+            plan=incident_preflight(cfg['boundaries']['faces'],cfg['source_axis'])
+            if cfg['pulse']['amplitude'] and (not plan['transverse_periodic'] or folder.exists()):
+                record=read_json(folder/'record.json')
+                if record!=incident_record(folder,cfg,np.load(folder/'E.npy',allow_pickle=False)):
+                    raise ValueError('changed incident reference or configuration')
+        except Exception as exc:error=f'Run the matched incident stage before feedback: {exc}'
+    error=comm.bcast(error,root=0)
+    if error:raise ValueError(error)
 
 
 def illuminate(a,comm,cfg):
@@ -559,7 +609,7 @@ def radiate(a,comm,cfg):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage',choices=('prepare','illuminate','feedback','radiate','render'));p.add_argument('output',type=Path)
+    p.add_argument('stage',choices=('prepare','incident','illuminate','feedback','radiate','render'));p.add_argument('output',type=Path)
     p.add_argument('--runtime',type=Path,required=True);p.add_argument('--input',type=Path)
     p.add_argument('--render-input',type=Path)
     p.add_argument('--stop-after',type=int,help='accepted step: electronic for feedback, optical for illuminate/radiate')
@@ -580,7 +630,8 @@ def main():
     comm=MPI.COMM_WORLD
     try:
         if comm.size!=int(np.prod(cfg['field_grid'])):raise ValueError('MPI ranks differ from prepared field grid')
-        {'illuminate':illuminate,'feedback':feedback,'radiate':radiate}[a.stage](a,comm,cfg)
+        if a.stage=='feedback':require_incident(a.output,cfg,comm)
+        {'incident':incident,'illuminate':illuminate,'feedback':feedback,'radiate':radiate}[a.stage](a,comm,cfg)
     except BaseException:
         import traceback
         traceback.print_exc();comm.Abort(1);raise

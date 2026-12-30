@@ -71,6 +71,7 @@ def run(a):
     saved=tuple(cfg['molecular_decomposition']);a.molecular_decomposition=list(saved)
     nf,nm=parallel_layout(world.size,tuple(cfg['field_grid']),saved)
     with abort_on_error(world):
+        if a.stage=='feedback':demo.require_incident(a.output,cfg,world)
         transport=world.Dup();group=world.Split(0 if world.rank<nf else 1,world.rank)
         try:
             name=worker_directory_name(a) if a.stage=='feedback' else None
@@ -87,7 +88,7 @@ def run(a):
                         return MolecularGroup(controller)
                     demo.feedback(a,group,cfg,worker_factory=factory,compare_oneway=False,worker_name=name)
             elif world.rank<nf:
-                {'illuminate':demo.illuminate,'radiate':demo.radiate}[a.stage](a,group,cfg)
+                {'incident':demo.incident,'illuminate':demo.illuminate,'radiate':demo.radiate}[a.stage](a,group,cfg)
             world.Barrier()
             if world.rank==0:
                 record=a.stage if a.stop_after is None else f'{a.stage}-to-{a.stop_after:06d}'
@@ -99,7 +100,7 @@ def run(a):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage',choices=('prepare','illuminate','feedback','radiate','render'));p.add_argument('output',type=Path)
+    p.add_argument('stage',choices=('prepare','incident','illuminate','feedback','radiate','render'));p.add_argument('output',type=Path)
     p.add_argument('--runtime',type=Path,required=True);p.add_argument('--input',type=Path)
     p.add_argument('--render-input',type=Path)
     p.add_argument('--stop-after',type=int,metavar='N',help='save after step N: electronic for feedback, optical for illuminate/radiate')
