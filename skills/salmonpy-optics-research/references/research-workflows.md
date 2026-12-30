@@ -113,3 +113,5 @@ For mixed, external-code and native field/matter pilots, follow the [saved-obser
 5. At handoff, append confirmed results, unresolved questions and the next
    proposed action. Share the notebook path. Continue to consult harness status
    for confirmation and execution eligibility.
+
+**Incident field.** Check both faces of each transverse axis. With lateral PML/PEC or unknown illumination, verify the local waveform before coupling. Periodicity alone does not certify unit gain. For incident normalization remove matter and induced currents only. Keep the source, grid, boundaries, PML, time step, probe, sampling and window fixed. Compare amplitude, phase and spatial uniformity across the target. Use the measured peak max|ê·E_vac(t)| for linear polarization or the matched complex spectrum within the excited band. Record the trace, units, nominal scale and ratio. Repeat after changes. A source-off self field or structure-only background cannot supply this reference.

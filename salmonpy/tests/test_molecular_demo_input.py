@@ -44,7 +44,7 @@ class MolecularDemoInputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             base=m.prepare_input(TOOLS/'demo_assets/molecular-feedback-drude.json',Path(temp)/'base')
             path=Path(temp)/'base/input.json';raw=json.loads(path.read_text(encoding='utf-8'))
-            raw['source']['axis']='x';raw['source']['pulse']['polarization']=[0.,0.,1.]
+            raw['source']['axis']='x';del raw['source']['pulse']['polarization']
             raw['time']['field_dt']=.005;raw['time']['electron_dt']=.04
             raw['grid']['fine_bounds']=[[-40.,-40.,-40.],[80.,40.,40.]]
             raw['plane']['axes']=['y','z'];raw['plane']['normal_position']='molecule'
@@ -57,6 +57,7 @@ class MolecularDemoInputTests(unittest.TestCase):
             (path.parent/'changed.json').write_text(json.dumps(raw), encoding='utf-8')
             cfg=m.prepare_input(path.parent/'changed.json',Path(temp)/'changed')
             self.assertEqual(cfg['optical_steps'],8);self.assertEqual(cfg['source_axis'],0)
+            self.assertEqual(cfg['pulse']['polarization'],[0.,0.,1.])
             self.assertFalse(cfg['feedback']);self.assertEqual(cfg['execution_mode'],'checked')
             self.assertEqual(cfg['geometry'][0]['material'],1)
             self.assertEqual(cfg['near']['origin'],[44.37,-8.41,-15.59])

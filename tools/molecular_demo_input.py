@@ -44,8 +44,9 @@ def read_runtime(path):
 
 def apply_runtime(args,mode):
     runtime=read_runtime(args.runtime)
-    for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','VECLIB_MAXIMUM_THREADS'):
-        os.environ[key]=str(runtime['threads_per_rank'])
+    os.environ['OMP_NUM_THREADS']=str(runtime['threads_per_rank'])
+    for key in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','BLIS_NUM_THREADS','VECLIB_MAXIMUM_THREADS'):
+        os.environ[key]='1'
     names={'kernels':'field_library','molecular_build':'molecular_build','analysis':'analysis_record',
            'bundle':'bundle','worker':'serial_worker','validation':'serial_validation'}
     required=['field_library']
@@ -99,7 +100,8 @@ def prepare_input(path,output):
         from salmonpy.optical_materials import wavelength_to_frequency
         w,_=wavelength_to_frequency([float(raw['source']['wavelength_nm'])/1000.]);pulse['omega']=float(w[0])
     source_axis=_axis(raw['source']['axis']);source_position=float(raw['source']['position'])
-    PlaneWave(AcosPulse(**pulse),source_axis,source_position)
+    wave=PlaneWave(AcosPulse(**pulse),source_axis,source_position)
+    pulse['polarization']=list(wave.pulse.polarization)
     materials=documents['materials']
     if not materials:raise ValueError('at least one material record required')
     ids=[m['id'] for m in materials]
@@ -158,7 +160,8 @@ def prepare_input(path,output):
     (output/'input.json').write_text(json.dumps(staged,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
     for name,data in documents.items():(output/'inputs'/(name+'.json')).write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
     (output/'configuration.json').write_text(json.dumps(cfg,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
-    print(json.dumps(dict(calculation_started=False,cell_counts=cfg['counts'],field_ranks=math.prod(fg),
+    from salmonpy.preparation import incident_preflight
+    print(json.dumps(dict(incident_reference=incident_preflight(boundaries["faces"],source_axis),calculation_started=False,cell_counts=cfg['counts'],field_ranks=math.prod(fg),
         molecular_ranks=math.prod(md),optical_steps_per_electron=q,vacuum_cfl_dt_au=plan['vacuum_cfl_dt_au']),indent=2))
     return cfg
 

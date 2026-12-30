@@ -513,11 +513,13 @@
       "kind": "archive",
       "owner": [
         "salmonpy/examples/_inputs.py:read_example",
-        "salmonpy/examples/external_solver_sample.py:validate_inputs"
+        "salmonpy/examples/external_solver_sample.py:validate_inputs",
+        "salmonpy/preparation.py:_audit_incident"
       ],
       "readers": [
         "salmonpy/examples/_inputs.py:read_example",
-        "salmonpy/examples/external_solver_sample.py:validate_inputs"
+        "salmonpy/examples/external_solver_sample.py:validate_inputs",
+        "salmonpy/preparation.py:_audit_incident"
       ],
       "enforcement": "enforced",
       "evidence": [
@@ -660,10 +662,12 @@
       "kind": "archive",
       "owner": [
         "salmonpy/fdtd.py:FDTD._write_coordinate_input",
-        "salmonpy/fdtd.py:PreparedFDTD._from_packet"
+        "salmonpy/fdtd.py:PreparedFDTD._from_packet",
+        "salmonpy/preparation.py:_audit_incident"
       ],
       "readers": [
-        "salmonpy/fdtd.py:PreparedFDTD._from_packet"
+        "salmonpy/fdtd.py:PreparedFDTD._from_packet",
+        "salmonpy/preparation.py:_audit_incident"
       ],
       "enforcement": "enforced",
       "evidence": [

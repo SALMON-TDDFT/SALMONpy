@@ -1610,6 +1610,49 @@ def _mpi_location(script, dependency, executable=None):
     return spec.origin
 
 
+def incident_preflight(faces, axis=None):
+    """Plan incident normalization without launching a reference or assuming unit gain."""
+    from .fdtd import Boundaries
+    faces = Boundaries(tuple(faces)).faces
+    if isinstance(axis, str) and axis in ('x', 'y', 'z'):
+        axis = 'xyz'.index(axis)
+    if axis is not None and (type(axis) is not int or axis not in (0, 1, 2)):
+        raise InputError('invalid incident axis')
+    periodic = axis is not None and all(face == 'periodic' for i, face in enumerate(faces)
+                                        if i // 2 != axis)
+    return dict(faces=list(faces), axis=axis, transverse_periodic=periodic if axis is not None else None,
+                status='unmeasured', required_for_incident_normalization=True,
+                message='Keep the source on in matched vacuum. Check the probe waveform and use its '
+                        'measured peak or spectrum for incident normalization, never the source setting.')
+
+
+def _audit_incident(data, report):
+    if not isinstance(data, dict):
+        return
+    if data.get('schema') in ('salmonpy.example/1', 'salmonpy.fdtd-coordinate-input/1'):
+        data = data.get('parameters')
+    if not isinstance(data, dict):
+        return
+    cfg = data.get('calculation', data)
+    if not isinstance(cfg, dict):
+        return
+    source = cfg.get('source', {})
+    if not isinstance(source, dict) or not ('pulse' in source or 'pulse' in cfg or 'source_samples' in cfg):
+        return
+    if 'boundaries' not in cfg:
+        if 'source' in cfg and ('grid' in cfg or 'source_axis' in cfg):
+            report.setdefault('warnings', []).append(dict(phase='incident_reference',
+                message='Resolve the FDTD boundary faces before checking driven vacuum incidence.'))
+        return
+    faces = cfg['boundaries']
+    plan = incident_preflight(faces.get('faces') if isinstance(faces, dict) else faces,
+                              source.get('axis', cfg.get('source_axis')))
+    report['checks']['incident_reference'] = plan
+    if not plan['transverse_periodic']:
+        report.setdefault('warnings', []).append(dict(phase='incident_reference',
+            message='Finite or unknown transverse boundaries can alter amplitude and phase. '+plan['message']))
+
+
 def check_job(code, inputs, *, manifest_sha256=None, files=None, structures=None):
     """Inspect optional Python, JSON/bundle and explicitly declared local assets.
 
@@ -1657,7 +1700,7 @@ def check_job(code, inputs, *, manifest_sha256=None, files=None, structures=None
         try:
             if manifest_sha256 is not None:
                 raise InputError('manifest SHA256 applies to an input bundle directory only')
-            _read(inputs)
+            _audit_incident(_read(inputs), report)
             report['checks']['inputs'] = {'status': 'passed', 'sha256': _hash(inputs)[0],
                                          'scope': 'JSON syntax and finite values only; no scientific schema validation'}
         except Exception as exc:

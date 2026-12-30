@@ -1363,10 +1363,14 @@ First set `time.electron_steps` to about 20 and check connectivity in a new dire
 
 The following uses six FDTD ranks plus two molecular ranks, eight cores with one thread per rank. When changing divisions, launch the sum of both products. Adapt the launcher to your facility and run propagation on allocated compute resources.
 
+Run `incident` after preparation. It keeps the source and removes all matter. `incident/E.npy` stores probe E in atomic units from t=0 at the electronic sampling interval. Use `incident/record.json` → `peak_au` for the incident peak along the polarization. Check pulse coverage and sampling convergence. For a driven source with nonperiodic transverse faces, feedback requires a matching trace and input digest. With periodic sides this stage is optional for unnormalized output only.
+
 ```sh
 python tools/demo_local_molecular_feedback_mpi.py prepare NEW_DEMO_DIRECTORY \
   --input MY_INPUT/molecular-feedback-gold-800nm.json --runtime MY_INPUT/runtime.json
 
+mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py incident NEW_DEMO_DIRECTORY \
+  --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py illuminate NEW_DEMO_DIRECTORY \
   --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py feedback NEW_DEMO_DIRECTORY \

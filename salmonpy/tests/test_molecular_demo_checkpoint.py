@@ -51,6 +51,48 @@ class FeedbackCheckpointTests(unittest.TestCase):
 
     def tearDown(self):self.temp.cleanup()
 
+    def test_incident_preflight_and_feedback_gate(self):
+        from salmonpy.preparation import check_job
+        cfg=dict(source_axis=1,source_position=-2.,boundaries=dict(faces=['pml']*6),
+                 pulse=dict(polarization=[0.,0.,1.],amplitude=1.),electron_steps=2,
+                 dt_light=.01,dt_electron=.04,optical_steps=4,local_grid={},execution_mode='checked',
+                 molecule_position=[0.,0.,0.])
+        path=self.output/'configuration.json'
+        def audit():
+            path.write_text(json.dumps(cfg),encoding='utf-8')
+            return check_job(None,path)
+        def check():
+            self.demo.require_incident(self.output,cfg,SingleRank())
+        self.assertEqual(audit()['decision'],'warn')
+        with self.assertRaisesRegex(ValueError,'incident'):check()
+        cfg['boundaries']['faces']=['periodic']*2+['pml']*2+['periodic']*2
+        report=audit()
+        self.assertEqual(report['decision'],'allow')
+        self.assertEqual(report['checks']['incident_reference']['status'],'unmeasured')
+        del cfg['source_axis']
+        self.assertEqual(audit()['decision'],'warn')
+        cfg['source_axis']=1
+        check()
+        cfg['boundaries']['faces'][-2:]=['pec']*2
+        self.assertEqual(audit()['decision'],'warn')
+        folder=self.output/'incident'
+        folder.mkdir()
+        trace=np.zeros((4,3))
+        trace[1]=[3.,0.,-.6]
+        np.save(folder/'E.npy',trace)
+        record=self.demo.incident_record(folder,cfg,trace)
+        self.assertEqual(record['peak_au'],.6)
+        self.demo.write_json(folder/'record.json',record)
+        check()
+        cfg['source_position']+=1
+        with self.assertRaisesRegex(ValueError,'changed'):check()
+        cfg['source_position']-=1
+        trace[2,0]=1.
+        np.save(folder/'E.npy',trace)
+        with self.assertRaisesRegex(ValueError,'changed'):check()
+        for bad in (trace[:-1],trace*0,trace+np.nan):
+            with self.assertRaises(ValueError):self.demo.incident_record(folder,cfg,bad)
+
     def save(self,total=None):
         return self.demo._save_feedback_checkpoint(SingleRank(),self.dest,self.cfg,self.output,3,
             total or FakeField(16),FakeField(16),FakeMolecule(),self.loop,12.5)

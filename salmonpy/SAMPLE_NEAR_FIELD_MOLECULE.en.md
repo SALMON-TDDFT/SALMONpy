@@ -70,9 +70,12 @@ Set `analysis_record` in `runtime.json` to the absolute path of the generated `a
 
 ## 3. Procedure
 
+Run `incident` after preparation. It keeps the source and removes all matter. `incident/E.npy` stores probe E in atomic units from t=0 at the electronic sampling interval. Use `incident/record.json` → `peak_au` for the incident peak along the polarization. Check pulse coverage and sampling convergence. For a driven source with nonperiodic transverse faces, feedback requires a matching trace and input digest. With periodic sides this stage is optional for unnormalized output only.
+
 ```sh
 python tools/demo_local_molecular_feedback_mpi.py prepare NEW_DEMO_DIRECTORY \
   --input MY_INPUT/molecular-feedback-drude.json --runtime MY_INPUT/runtime.json
+mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py incident NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py illuminate NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py feedback   NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
 mpiexec -n 8 python tools/demo_local_molecular_feedback_mpi.py radiate    NEW_DEMO_DIRECTORY --runtime MY_INPUT/runtime.json
@@ -104,6 +107,7 @@ python tools/demo_local_molecular_feedback_mpi.py render NEW_DEMO_DIRECTORY --ru
 
 | Output | Contents |
 |---|---|
+| `incident/` | Driven vacuum trace and peak at the probe |
 | `illuminate/` | Field without the molecule (plane and E/H at the molecule) |
 | `combined/` | Total field with the molecule and the self-vacuum reference |
 | `molecule/` | Dipole, electron number, density change n(t)−n(0), return-field history |
