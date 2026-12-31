@@ -255,6 +255,13 @@ class InputCapabilityCLI(unittest.TestCase):
                         engine.check_input(deck.replace("read_gs_restart_data='wfn',", mode), run_directory=root)
                 with self.assertRaisesRegex(InputError, 'complex checkpoint'):
                     engine.check_input(deck.replace("yn_restart='y'", "yn_restart='yes'"), run_directory=root)
+                misleading_seed = root/'seed yn_restart=n'
+                misleading_seed.mkdir()
+                (misleading_seed/'info.bin').write_bytes(info.read_bytes())
+                for quote in ("'", '"'):
+                    with self.subTest(quote=quote), self.assertRaisesRegex(InputError, 'complex checkpoint'):
+                        quoted_path = deck.replace("'MixedCaseSeed'", f'{quote}{misleading_seed.name}/{quote}')
+                        engine.check_input(quoted_path, run_directory=root)
                 ranked = seed/'rank_000000'
                 ranked.mkdir()
                 (ranked/'info.bin').write_bytes(info.read_bytes())
