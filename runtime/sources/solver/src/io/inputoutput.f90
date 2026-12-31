@@ -895,6 +895,9 @@ contains
 
 !! convert lowercase
     call string_lowercase(theory)
+    call string_lowercase(yn_restart)
+    call string_lowercase(yn_self_checkpoint)
+    call string_lowercase(yn_periodic)
     call string_lowercase(spin)
     call string_lowercase(yn_spinorbit)
     if(comm_is_root(nproc_id_global))then
@@ -3354,7 +3357,15 @@ contains
     case default            ; stop 'method_init_wf must be gauss, random or pp'
     end select
 
+    if((method_min=='directcg').neqv.(convergence=='orbital_rms')) &
+      error stop 'directcg and orbital_rms must be selected together'
     select case(convergence)
+    case('orbital_rms')
+      if(yn_periodic/='y'.or.theory/='dft'.or.xc/='pz'.or.spin/='unpolarized'.or.yn_spinorbit=='y'.or. &
+         yn_dc=='y'.or.yn_jm=='y'.or.yn_opt=='y'.or.yn_md=='y'.or.index(yn_symmetry,'y')>0.or. &
+         temperature>=0d0.or.threshold<=0d0) &
+        error stop 'directcg requires a fixed-occupation periodic unpolarized PZ ground state without symmetry'
+      if(checkpoint_interval>0.or.time_shutdown>0d0)error stop 'directcg does not support timed or interval checkpoints'
     case('rho_dne')
       continue
     case('norm_rho','norm_rho_dng')

@@ -124,16 +124,20 @@ class ExampleInputTests(unittest.TestCase):
                                      json.loads(path.read_text(encoding='utf-8')))
                     continue
                 with self.subTest(example=path.stem):
-                    output=Path(directory)/path.name
-                    module, flag = entrypoints.get(path.stem, (path.stem, '--write-input'))
-                    with patch.object(sys,'argv',[module,flag,str(output)]),contextlib.redirect_stdout(io.StringIO()),patch('subprocess.Popen',side_effect=AssertionError('export launched a process')):
+                    output = Path(directory) / path.name
+                    document = json.loads(path.read_text(encoding='utf-8'))
+                    module, flag = entrypoints.get(path.stem, (document.get('example', path.stem), '--write-input'))
+                    argv = [module, flag, str(output)]
+                    if path.stem not in entrypoints and module != path.stem:
+                        argv.extend(['--input', str(path)])
+                    with patch.object(sys,'argv',argv),contextlib.redirect_stdout(io.StringIO()),patch('subprocess.Popen',side_effect=AssertionError('export launched a process')):
                         if path.stem=='local_fdtd_grid':
                             runpy.run_module('salmonpy.examples.'+module,run_name='__main__')
                         else:
                             with self.assertRaises(SystemExit) as done:
                                 runpy.run_module('salmonpy.examples.'+module,run_name='__main__')
                             self.assertEqual(done.exception.code,0)
-                    self.assertEqual(json.loads(output.read_text(encoding='utf-8')),json.loads(path.read_text(encoding='utf-8')))
+                    self.assertEqual(json.loads(output.read_text(encoding='utf-8')), document)
 
     def test_changed_conditions_reach_models_and_scalar_tensor_materials(self):
         from salmonpy.examples._inputs import read_example,fdtd_model,sbe_model

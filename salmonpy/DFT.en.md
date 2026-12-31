@@ -124,7 +124,8 @@ review every new GS, including converged results.
 wavefunctions as an initial guess, restarting SCF rather than continuing its
 mixing history. Cell, grid, k mesh, ordered species, electron/state counts, XC,
 potential bytes/local channels and executable SHA must match; atomic positions
-may change. Incompatible or corrupt guesses are rejected before launching.
+may change. The Python checks reject mismatches in these inputs and corrupt files before launch.
+`DFT.run`, `prepare_dft`, and `runtime check-input` reject a complex checkpoint for a real-orbital GS before launch. For GS restarts that read wavefunctions, `runtime check-input --run-directory RUN_DIR` resolves relative paths from the solver working directory. The default is the current directory. The audit rejects restart paths that would be truncated by the native reader.
 The original GS is not modified. Compare with fresh SCF for your system.
 
 On a management node use `preparation.prepare_dft` to save inputs only. It never
@@ -177,6 +178,21 @@ Broyden with SALMON's coefficients (Broyden/Pulay 0.75, simple 0.5); explicit
 coefficients override them.
 Broyden uses `alpha_mb`, Pulay `beta_p`, simple methods `mixrate`; `simple_dm`
 selects noncollinear density-matrix mixing. Downward adaptation is opt-in.
+
+### Direct minimization of occupied orbitals
+
+Select `SCFSettings(optimizer='direct_cg', tolerance=1e-6)` to run nonlinear
+conjugate-gradient minimization for a fresh periodic PZ ground state on a CPU
+with one MPI rank and all selected bands doubly occupied. Use `initial_density='pp'`
+to start from pseudo-atomic densities when the pseudopotential supports them.
+Leave density-mixing and initial SCF diagonalization settings unset.
+
+The solver tests the RMS occupied-subspace orbital residual in Hartree against
+`tolerance`, and checks for a total-energy change of at most 1e-8 Hartree.
+`max_iterations` bounds the number of accepted steps. Results and reports use
+the `orbital_rms` metric. The direct solver accepts nonmagnetic calculations
+without SOC, explicit symmetry, electronic temperature, restart input, or timed
+and interval checkpoints.
 
 If residuals oscillate or stagnate, show the history and propose lower mixing
 (e.g. 0.1) rather than only increasing iterations. Wait for approval of changed

@@ -32,13 +32,16 @@ subroutine scf_iteration_dft( Miter,rion_update,sum1,  &
 use math_constants, only: pi, zi
 use structures
 use inputoutput
-use parallelization, only: nproc_id_global,adjust_elapse_time
+use parallelization, only: nproc_id_global,nproc_size_global,adjust_elapse_time
 use communication, only: comm_is_root, comm_summation, comm_bcast, comm_sync_all
 use salmon_xc
 use hamiltonian, only: update_vlocal
 use timer
 use scf_iteration_sub
 use density_matrix, only: calc_density
+use gram_schmidt_orth, only: gram_schmidt
+use subspace_diagonalization, only: ssdg
+use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
 use writefield
 use force_sub
 use write_sub
@@ -129,6 +132,18 @@ if(system%gs_input_owned)then
  max_iterations=system%gs_input%max_iterations
  scf_threshold=system%gs_input%threshold
  scf_metric=system%gs_input%convergence_metric
+endif
+if(method_min=='directcg')then
+#ifdef USE_OPENACC
+  error stop 'directcg requires a CPU build'
+#endif
+  if(nproc_size_global/=1.or..not.allocated(spsi%zwf).or.any(abs(system%rocc-2d0)>1d-12).or. &
+     calc_mode=='DFT_BAND'.or.yn_dc=='y'.or.yn_spinorbit=='y'.or.yn_jm=='y'.or.iperiodic/=3.or. &
+     system%nspin/=1.or.xc/='pz'.or.occupation_input%temperature>=0d0.or.PLUS_U_ON.or. &
+     continuing_scf.or.requested_stop/=0.or.scf_metric/='orbital_rms') &
+    error stop 'directcg requires a serial fresh periodic PZ ground state with all bands doubly occupied'
+  call minimize_occupied_orbitals()
+  return
 endif
 mixing_age=Miter
 if(continuing_scf)mixing_age=mixing%scf_progress%mixing_age
@@ -805,6 +820,217 @@ end subroutine
       end if
     end select
   end subroutine convergence_check
+
+
+subroutine minimize_occupied_orbitals()
+  type(s_orbital) :: accepted
+  real(8), parameter :: energy_tolerance=1d-8
+  complex(8), allocatable :: basis(:,:),action(:,:),gradient(:,:,:),preconditioned(:,:,:),direction(:,:,:)
+  complex(8), allocatable :: previous_preconditioned(:,:,:),previous_direction(:,:,:)
+  complex(8), allocatable :: fx(:,:),fy(:,:),fz(:,:),grid(:,:,:),work_x(:,:,:),work_y(:,:,:),work_z(:,:,:)
+  real(8), allocatable :: inverse_kinetic(:,:,:)
+  integer :: lo(3),hi(3),ng(3),ngrid,nb,nk,k,band_index,x,y,z,attempt
+  real(8) :: previous_norm,gradient_norm,slope,beta,step,next_step,old_energy,old_residual,phase(3),change
+  logical :: accepted_trial, line_search_failed
+
+  lo=mg%is
+  hi=mg%ie
+  ng=mg%num
+  ngrid=product(ng)
+  nb=system%no
+  nk=system%nk
+  allocate(accepted%zwf,mold=spsi%zwf)
+  allocate(basis(ngrid,nb),action(ngrid,nb),gradient(ngrid,nb,nk))
+  allocate(preconditioned(ngrid,nb,nk),direction(ngrid,nb,nk))
+  allocate(previous_preconditioned(ngrid,nb,nk),previous_direction(ngrid,nb,nk))
+  allocate(fx(ng(1),ng(1)),fy(ng(2),ng(2)),fz(ng(3),ng(3)))
+  allocate(inverse_kinetic(ng(1),ng(2),ng(3)),grid(ng(1),ng(2),ng(3)))
+  allocate(work_x,mold=grid)
+  allocate(work_y,mold=grid)
+  allocate(work_z,mold=grid)
+  call initialize_fourier_matrix(fx)
+  call initialize_fourier_matrix(fy)
+  call initialize_fourier_matrix(fz)
+  do z=1,ng(3)
+  do y=1,ng(2)
+  do x=1,ng(1)
+    phase=pi*dble([x-1,y-1,z-1])/dble(ng)
+    inverse_kinetic(x,y,z)=1d0/(0.5d0+2d0*sum((sin(phase)/system%hgs)**2))
+  enddo
+  enddo
+  enddo
+
+  call evaluate_orbital_energy()
+  call occupied_gradient(gradient,sum1)
+  if(.not.ieee_is_finite(sum1).or..not.ieee_is_finite(energy%E_tot))error stop 'directcg nonfinite initial state'
+  step=0.5d0
+  previous_norm=0d0
+  change=0d0
+  line_search_failed=.false.
+  Miter=0
+  do while(Miter<max_iterations.and.(sum1>=scf_threshold.or.change>energy_tolerance))
+    accepted%zwf=spsi%zwf
+    old_energy=energy%E_tot
+    old_residual=sum1
+    do k=1,nk
+      call pack_occupied(k,basis,action)
+      do band_index=1,nb
+        grid=reshape(gradient(:,band_index,k),ng)
+        ! Separable normalized Fourier transform, with a shifted kinetic inverse.
+        do z=1,ng(3)
+          work_x(:,:,z)=matmul(fx,grid(:,:,z))
+          work_y(:,:,z)=matmul(work_x(:,:,z),transpose(fy))
+        enddo
+        do y=1,ng(2)
+          work_z(:,y,:)=matmul(work_y(:,y,:),transpose(fz))
+          work_y(:,y,:)=matmul(work_z(:,y,:)*inverse_kinetic(:,y,:),conjg(fz))
+        enddo
+        do z=1,ng(3)
+          work_x(:,:,z)=matmul(conjg(transpose(fx)),work_y(:,:,z))
+          grid(:,:,z)=matmul(work_x(:,:,z),conjg(fy))
+        enddo
+        preconditioned(:,band_index,k)=reshape(grid,[ngrid])
+      enddo
+      call project_out_occupied(basis,preconditioned(:,:,k))
+    enddo
+    gradient_norm=orbital_inner(gradient,preconditioned)
+    direction=preconditioned
+    if(previous_norm>0d0.and.mod(Miter,20)/=0)then
+      beta=max(0d0,min(2d0,orbital_inner(gradient,preconditioned-previous_preconditioned)/previous_norm))
+      direction=direction+beta*previous_direction
+    endif
+    do k=1,nk
+      call pack_occupied(k,basis,action)
+      call project_out_occupied(basis,direction(:,:,k))
+    enddo
+    slope=orbital_inner(gradient,direction)
+    if(.not.(slope>0.05d0*gradient_norm))then
+      direction=preconditioned
+      slope=gradient_norm
+    endif
+    if(.not.(slope>0d0))exit
+    accepted_trial=.false.
+    do attempt=1,24
+      do k=1,nk
+        do band_index=1,nb
+          spsi%zwf(lo(1):hi(1),lo(2):hi(2),lo(3):hi(3),1,band_index,k,1)= &
+            accepted%zwf(lo(1):hi(1),lo(2):hi(2),lo(3):hi(3),1,band_index,k,1) &
+            -step*reshape(direction(:,band_index,k),ng)
+        enddo
+      enddo
+      call gram_schmidt(system,mg,info,spsi)
+      call evaluate_orbital_energy()
+      call occupied_gradient(gradient,sum1)
+      if(ieee_is_finite(energy%E_tot).and.ieee_is_finite(sum1))then
+        change=abs(energy%E_tot-old_energy)
+        accepted_trial=energy%E_tot<=old_energy-1d-4*step*slope.or. &
+          (change<=2d-13.and.sum1<0.98d0*old_residual)
+        if(accepted_trial)exit
+      endif
+      next_step=0.5d0*step
+      if(energy%E_tot-old_energy+step*slope>0d0)then
+        next_step=0.5d0*slope*step**2/(energy%E_tot-old_energy+step*slope)
+        next_step=max(0.1d0*step,min(0.5d0*step,next_step))
+      endif
+      step=next_step
+    enddo
+    if(.not.accepted_trial)then
+      spsi%zwf=accepted%zwf
+      call evaluate_orbital_energy()
+      call occupied_gradient(gradient,sum1)
+      line_search_failed=.true.
+      write(*,'(a)') 'directcg: line search stopped at the last accepted orbitals'
+      exit
+    endif
+    Miter=Miter+1
+    call record_scf_residual(mixing%scf_progress,Miter,sum1,scf_threshold,.false.)
+    write(*,'(a,i0,1x,es24.16,1x,es24.16)') 'directcg orbital_rms = ',Miter,sum1,energy%E_tot
+    previous_preconditioned=preconditioned
+    previous_direction=direction
+    previous_norm=gradient_norm
+    step=min(step*1.2d0,4d0)
+  enddo
+
+  ! Keep output/restart band ordering consistent with the ordinary GS route.
+  call ssdg(mg,system,info,stencil,spsi,shpsi,ppg,V_local,srg)
+  call evaluate_orbital_energy()
+  call occupied_gradient(gradient,sum1)
+  Miter=max(1,Miter)
+  mixing%scf_converged=sum1<scf_threshold.and.change<=energy_tolerance.and..not.line_search_failed
+  mixing%scf_progress%converged=mixing%scf_converged
+  mixing%scf_progress%iterations=Miter
+  mixing%scf_progress%residual=sum1
+  mixing%scf_progress%rion_update=rion_update
+end subroutine minimize_occupied_orbitals
+
+subroutine initialize_fourier_matrix(matrix)
+  complex(8), intent(out) :: matrix(:,:)
+  integer :: i,j,n
+  real(8) :: phase
+  n=size(matrix,1)
+  do j=1,n
+  do i=1,n
+    phase=-2d0*pi*dble(i-1)*dble(j-1)/dble(n)
+    matrix(i,j)=cmplx(cos(phase),sin(phase),8)/sqrt(dble(n))
+  enddo
+  enddo
+end subroutine initialize_fourier_matrix
+
+real(8) function orbital_inner(left,right) result(value)
+  complex(8), intent(in) :: left(:,:,:),right(:,:,:)
+  integer :: k
+  value=0d0
+  do k=1,system%nk
+    value=value+4d0*system%wtk(k)*system%hvol*sum(real(conjg(left(:,:,k))*right(:,:,k),8))
+  enddo
+end function orbital_inner
+
+subroutine evaluate_orbital_energy()
+  use hartree_sub, only: hartree
+  call calc_density(system,rho_s,spsi,info,mg)
+  rho%f=rho_s(1)%f
+  call hartree(lg,mg,info,system,fg,poisson,srg_scalar,stencil,rho,Vh)
+  call exchange_correlation(system,xc_func,mg,srg_scalar,srg,rho_s,pp,ppn,info,spsi,stencil,Vxc,energy%E_xc)
+  call update_vlocal(mg,system%nspin,Vh,Vpsl,Vxc,V_local)
+  call calc_eigen_energy(energy,spsi,shpsi,sttpsi,system,info,mg,V_local,stencil,srg,ppg)
+  rion_update=.false.
+  call calc_Total_Energy_periodic(mg,ewald,system,info,pp,ppg,fg,poisson,rion_update,energy)
+end subroutine evaluate_orbital_energy
+
+subroutine pack_occupied(k,basis,action)
+  integer, intent(in) :: k
+  complex(8), intent(out) :: basis(:,:),action(:,:)
+  integer :: lo(3),hi(3),band_index
+  lo=mg%is
+  hi=mg%ie
+  do band_index=1,system%no
+    basis(:,band_index)=reshape(spsi%zwf(lo(1):hi(1),lo(2):hi(2),lo(3):hi(3),1,band_index,k,1),[size(basis,1)])
+    action(:,band_index)=reshape(shpsi%zwf(lo(1):hi(1),lo(2):hi(2),lo(3):hi(3),1,band_index,k,1),[size(action,1)])
+  enddo
+end subroutine pack_occupied
+
+subroutine project_out_occupied(basis,block)
+  complex(8), contiguous, intent(in) :: basis(:,:)
+  complex(8), contiguous, intent(inout) :: block(:,:)
+  complex(8) :: overlap(size(basis,2),size(basis,2))
+  integer :: nr,nb
+  nr=size(basis,1)
+  nb=size(basis,2)
+  call zgemm('C','N',nb,nb,nr,cmplx(system%hvol,0d0,8),basis,nr,block,nr,(0d0,0d0),overlap,nb)
+  call zgemm('N','N',nr,nb,nb,(-1d0,0d0),basis,nr,overlap,nb,(1d0,0d0),block,nr)
+end subroutine project_out_occupied
+
+subroutine occupied_gradient(gradient,rms)
+  complex(8), intent(out) :: gradient(:,:,:)
+  real(8), intent(out) :: rms
+  complex(8) :: basis(size(gradient,1),system%no)
+  integer :: k
+  do k=1,system%nk
+    call pack_occupied(k,basis,gradient(:,:,k))
+    call project_out_occupied(basis,gradient(:,:,k))
+  enddo
+  rms=sqrt(sum(abs(gradient)**2)*system%hvol/(system%nk*system%no))
+end subroutine occupied_gradient
 
 end subroutine scf_iteration_dft
 

@@ -175,6 +175,32 @@ class DFTTest(unittest.TestCase):
                     self.assertIn("update_mixing_ratio=1.2",text)
                     self.assertIn(f'{key}=1.00000000000000006e-01',text)
 
+    def test_direct_cg_configuration_and_status_metric(self):
+        from dataclasses import replace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/'Si_rps.dat'
+            path.write_bytes(b'original')
+            pseudo = Pseudopotential.from_file(path, atomic_number=14, local_channel=2)
+            model = DFT([14], np.eye(3)*10.26, [[0,0,0]], [pseudo],
+                        electrons=4, states=2, grid=[12]*3, kmesh=[2]*3, xc='pz')
+            settings = SCFSettings(optimizer='direct_cg', initial_density='pp', tolerance=1e-6)
+            text = model.input_text(settings)
+            self.assertIn("method_min='directcg'", text)
+            self.assertIn("method_init_density='pp'", text)
+            self.assertIn("convergence='orbital_rms'", text)
+            self.assertIn("convergence='rho_dne'", model.input_text())
+            self.assertNotIn('method_min', model.input_text())
+            with self.assertRaisesRegex(ValueError, 'doubly occupied'):
+                replace(model, states=3).input_text(settings)
+            with self.assertRaisesRegex(ValueError, 'density-mixing'):
+                SCFSettings(optimizer='direct_cg', mixing_rate=0.3)
+            status = Path(tmp)/'gs_status.dat'
+            status.write_text('SALMONPY_GS_V1\n1 10\n8e-7 1e-6 -7.6\norbital_rms\n', encoding='utf-8')
+            result = _read_status(status)
+            self.assertTrue(result['converged'])
+            self.assertEqual(result['metric'], 'orbital_rms')
+
     def test_model_copies_and_input(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'Si_rps.dat';path.write_bytes(b'original')

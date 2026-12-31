@@ -690,7 +690,7 @@ def prepare_dft(calculation,directory,*,scf=None,save_restart=True,initial_guess
             metadata['required_gs_pbe0_protocol']=1
     assets=dict(calculation.input_assets);expected={}
     if initial_guess is not None:
-        source,record=_initial_guess_source(calculation,initial_guess,directory)
+        source,record=_initial_guess_source(calculation,initial_guess,directory,optimizer=scf.optimizer)
         text=_initial_guess_text(text)
         metadata['required_executable_sha256']=record['executable_sha256']
         metadata['initial_guess']={'mode':'wavefunction','source_directory':str(source.directory),

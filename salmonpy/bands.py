@@ -202,13 +202,22 @@ def _input_groups(text):
     return groups
 
 
-def _scalar(body,name,default=None):
+def _scalar(body, name, default=None):
     import re
-    # Mask comments while preserving quoted values.
-    clean=re.sub(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|![^\n]*",
-                 lambda m: '' if m[0].startswith('!') else m[0],body)
-    matches=re.findall(r'\b'+re.escape(name)+r'''\s*=\s*('[^']*'|"[^"]*"|[^,\s/]+)''',clean,re.I)
-    return matches[-1].strip("'\"").lower() if matches else default
+    from ._hse_geometry import _assignments
+
+    for key, index, text in reversed(_assignments(body)):
+        if key != name.lower() or index is not None:
+            continue
+        value = re.match(r''' '(?:''|[^'])*' | "(?:""|[^"])*" | [^,\s/]+ ''', text, re.X)
+        if value is None:
+            continue
+        token = value[0]
+        if token[0] in "'\"" and token[-1] == token[0]:
+            quote = token[0]
+            token = token[1:-1].replace(quote * 2, quote)
+        return token.lower()
+    return default
 
 
 def _validate_gs_input(text,root):

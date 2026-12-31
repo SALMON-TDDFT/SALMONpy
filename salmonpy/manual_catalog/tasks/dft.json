@@ -90,6 +90,7 @@
       "For periodic SOC PBE0 or eligible Libxc hybrid GGAs, use a fresh CPU NativeGSBackend SCF, fully relativistic UPFs, states=electrons, integer occupations, a full multi-k mesh and k-only MPI. Nonorthogonal right-handed cells require GS protocol 2. Check DFT_CONFIG for functional eligibility. Do not infer propagation or checkpoint support.",
       "Fixed ions, 3D periodic, unpolarized, one rank",
       "Batch PZ/Libxc-PZ/Libxc-PBE; Libxc requires compatible build. HSE06 DFT descriptors use the separate retained_native_gs fast-compute entry, not batch DFT.run.",
+      "Optional batch direct minimization: SCFSettings(optimizer='direct_cg') selects an orbital_rms tolerance in Hartree. See the dft_si_direct_cg.json input example and the GS research workflow.",
       "No implicit pseudopotential download or valence/XC inference",
       "Check physical convergence separately",
       "ASE Calculator and solver forces are in the separate ase_calculator task; no stress.",

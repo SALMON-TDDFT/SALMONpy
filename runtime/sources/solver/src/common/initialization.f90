@@ -340,7 +340,7 @@ subroutine init_dft_system(lg,system,stencil,unfold)
   use structures
   use lattice
   use occupation,only:occupation_input_config,initialize_occupations
-  use salmon_global,only:al,Rion,quiet,xc
+  use salmon_global,only:al,Rion,quiet,xc,method_min
   use sym_sub, only: init_sym_sub
   use communication, only: comm_is_root
   use parallelization, only: nproc_id_global
@@ -396,7 +396,7 @@ subroutine init_dft_system(lg,system,stencil,unfold)
   orbital_input%kmesh=system%kmesh
   call resolve_orbital_layout(orbital_input,orbital_layout,orbital_status)
   if(orbital_status/=0)error stop 'Invalid orbital initialization configuration'
-  system%if_real_orbital=orbital_layout%real_orbital
+  system%if_real_orbital=orbital_layout%real_orbital.and.method_min/='directcg'
   if ((.not. quiet) .and. comm_is_root(nproc_id_global)) then
      write(*,*) "  use of real value orbitals = ", system%if_real_orbital
   endif

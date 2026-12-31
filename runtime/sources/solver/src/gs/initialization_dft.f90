@@ -214,7 +214,9 @@ real(8) :: rNe0,rNe
 
   select case(method_min)
   case('cg')   ; continue
-  case default ; stop 'Specify "cg" for method_min.'
+  case('directcg')
+    if(yn_restart=='y'.or.present(initial_guess))error stop 'directcg requires a fresh GS'
+  case default ; error stop 'method_min must be cg or directcg'
   end select
 
   nspin = system%nspin
