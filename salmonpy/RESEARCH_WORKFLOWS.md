@@ -96,6 +96,8 @@ python -m salmonpy.research prepare NEW_RESEARCH_DIR --task research_optical_fdt
 
 **入口**：物質・観測量・構造・資源上限を確認。単一物質のGS/2保存は専用通信群の全員で `info, archive = backend.run_archive(comm, model, path, scf=scf)`。表示と書庫の参照はランク0のみ。
 
+**直接最小化（任意）**：[Si 8原子の JSON 例](examples/inputs/dft_si_direct_cg.json)を `salmonpy.examples.dft_si` の `--input` に渡せます。新規の周期 PZ・全軌道二重占有・CPU 1 MPI ランクが対象です。混合設定を省き、`orbital_rms`（Ha）と全エネルギーを確認します。
+
 既存入力を優先し、`describe_gs_input`で構造・擬ポテンシャルのSHA256・格子・SCF・並列配置の差を提案に明記。例：ソースのSi8 HSE06サンプル`runtime/sources/solver/samples/hse_native/gs.inp`は、`../Si_rps.dat`を同梱の`exercise_04_bulkSi_gs/Si_rps.dat`と対応させ、`nscf_init_no_diagonal=0`を使います。サンプル固有の設定は対象に当てはまることを確認してから引き継ぎます。Γ点化はk点数と並列配置を別々に見直します。
 
 1. [SALMON-inputs](https://github.com/SALMON-TDDFT/SALMON-inputs/tree/master/inputfiles)と[材料準備](STRUCTURE.md)、`material_sources`、`pseudopotentials`を調べ、同じ／類似物質の条件と来歴を整理します。ASE・pymatgen・Materials Project等の構造と擬ポテンシャルは、取得許可とアクセス環境を確認して準備し、計算ノードのインターネットを前提にしません。

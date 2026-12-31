@@ -502,10 +502,12 @@ def main(argv=None):
     p.add_argument('--cmake-arg', action='append', default=[], help='repeat --cmake-arg=-DNAME=VALUE')
     p = sub.add_parser('verify')
     p.add_argument('directory'); p.add_argument('--require', nargs='*', default=[])
-    p = sub.add_parser('check-input', help='Inspect namelist XC and compiled Libxc support before submission; no solver launch')
+    p = sub.add_parser('check-input', help='Audit namelist XC and staged wavefunction inputs before submission; no solver launch')
     p.add_argument('--executable', required=True)
     p.add_argument('--sha256', required=True)
     p.add_argument('--input', required=True, type=Path)
+    p.add_argument('--run-directory', type=Path, default=Path.cwd(),
+                   help='solver working directory for relative restart paths (default: current directory)')
     args = parser.parse_args(argv)
     try:
         if args.command == 'status':
@@ -515,7 +517,9 @@ def main(argv=None):
             result = {'executable': str(exe.path), 'sha256': exe.sha256}
         elif args.command == 'check-input':
             from .fdtd import SalmonExecutable
-            result = SalmonExecutable(args.executable, args.sha256).check_input(args.input.read_text(encoding='utf-8'))
+            result = SalmonExecutable(args.executable, args.sha256).check_input(
+                args.input.read_text(encoding='utf-8'), run_directory=args.run_directory
+            )
         elif args.command == 'verify':
             exe = load_runtime(args.directory, required=args.require)
             result = {'executable': str(exe.path), 'sha256': exe.sha256}

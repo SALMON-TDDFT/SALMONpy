@@ -12,6 +12,20 @@ ASEを使わない場合は `DFT` に原子番号、行ベクトルのセル（b
 
 `SCFSettings` では、反復数・許容差に加え `mixing_method`、`mixing_rate`、`initial_wavefunction`、`random_seed` を明示できます。混合率を省略するとSALMONの既定値（Broyden／Pulay 0.75、simple系0.5）を使います。方法は省略時にBroydenを使い、明示した係数を優先します。`simple_dm` は非共線密度行列の混合です。
 
+### 占有軌道の直接最小化
+
+CPU 1 MPI ランクの周期 PZ 計算で全指定軌道が二重占有の場合は、
+`SCFSettings(optimizer='direct_cg', tolerance=1e-6)` を明示して非線形CGを選べます。
+`initial_density='pp'` を指定すると、対応する擬ポテンシャルの擬原子密度から開始します。
+入力の密度混合率と非対角化期間の指定は省略します。
+
+この経路では、占有部分空間の軌道残差 RMS（Hartree）を
+`tolerance` と比較し、直近の全エネルギー変化が `1e-8` Hartree 以下に達したときに
+停止します。`max_iterations` は採択ステップの上限です。結果と残差レポートには
+`orbital_rms` が記録されます。新規の非磁性・非SOC計算に対応し、明示的な対称性、
+電子温度、再開入力、時間・間隔指定のチェックポイントは対象外です。
+
+
 [NiのSOC検証](NICKEL_SOC.md)には、セミコア付きUPF・2×2×2・300 Kの短いSCF試験、SCFの独立性・別プロセス再開、TDDFTの独立性・直接復元・同じMPI分割での別プロセス再開を含みます。収束した物性、SOCの力・HSE・TDDFTのMPI分割変更は未検証です。
 
 ## ASEからの使用例
@@ -101,7 +115,7 @@ TB-mBJの新規GSは直列の `DFT(xc="tbmbj", cval=None).run(...)` で作成で
 
 ## 波動関数を初期値として再利用する
 
-`model.run(engine, NEW_DIRECTORY, initial_guess=previous_gs)` は、セル・格子・k点・元素順・電子数・軌道数・汎関数・擬ポテンシャルの内容と局所チャンネル・実行ファイルのSHA256が一致する場合に利用できます。原子位置のみ変更可能です。不一致やファイル破損は本体を起動する前に拒否します。新しい保存先は元GSの外に置きます。
+`model.run(engine, NEW_DIRECTORY, initial_guess=previous_gs)` は、セル・格子・k点・元素順・電子数・軌道数・汎関数・擬ポテンシャルの内容と局所チャンネル・実行ファイルのSHA256が一致する場合に利用できます。原子位置のみ変更可能です。これらの不一致やファイル破損は本体を起動する前に拒否します。`DFT.run`、`prepare_dft`、`runtime check-input` は、複素チェックポイントを実数軌道のGSに渡す指定を起動前に拒否します。`runtime check-input --run-directory RUN_DIR` は波動関数を読むGS再開の相対パスを指定の実行ディレクトリから解決します。省略時は現在のディレクトリが基準です。ネイティブ側で切り詰められる長さの再開パスは監査で拒否します。新しい保存先は元GSの外に置きます。
 
 `info.bin`、`occupation.bin`、`wfn.bin` を専用領域へコピーし、`read_gs_restart_data='wfn'` と反復数リセットを使います。旧原子位置や混合履歴は読み込みません。SCFは新しい原子位置で密度を再計算して始め、元のGSは変更しません。出力の `ground-state.json/initial_guess` に元GSとハッシュを記録します。warm startで必ず高速化するとは限らず、別の局所解への収束や物理量の収束確認は別途必要です。
 

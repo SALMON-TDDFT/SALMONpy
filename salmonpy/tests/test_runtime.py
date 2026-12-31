@@ -226,6 +226,130 @@ if __name__ == '__main__': unittest.main()
 
 
 class InputCapabilityCLI(unittest.TestCase):
+    def test_check_input_rejects_complex_seed_for_real_gamma_gs(self):
+        import hashlib
+        import struct
+        from unittest.mock import patch
+        from salmonpy.errors import InputError
+        from salmonpy.fdtd import SalmonExecutable
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root/'salmon'
+            exe.write_bytes(b'Libxc: [enabled]')
+            engine = SalmonExecutable(exe, hashlib.sha256(exe.read_bytes()).hexdigest())
+            seed = root/'MixedCaseSeed'
+            seed.mkdir()
+            deck = (
+                "&calculation theory='dft' /\n"
+                "&control yn_restart='y', read_gs_restart_data='wfn', directory_read_data='MixedCaseSeed' /\n"
+                "&system yn_periodic='y', al=3*10.26 /\n"
+                "&kgrid num_kgrid=3*1 /\n"
+            )
+            info = seed/'info.bin'
+            with patch('subprocess.run') as solver:
+                info.write_bytes(b''.join(struct.pack('=iii', 4, value, 4) for value in (1, 16, 53, 1, 0)))
+                for mode in ("read_gs_restart_data='wfn',", "read_gs_restart_data='all',",
+                             "read_gs_restart_data='all:single', yn_self_checkpoint='y',", ''):
+                    with self.subTest(mode=mode), self.assertRaisesRegex(InputError, 'complex checkpoint'):
+                        engine.check_input(deck.replace("read_gs_restart_data='wfn',", mode), run_directory=root)
+                with self.assertRaisesRegex(InputError, 'complex checkpoint'):
+                    engine.check_input(deck.replace("yn_restart='y'", "yn_restart='yes'"), run_directory=root)
+                ranked = seed/'rank_000000'
+                ranked.mkdir()
+                (ranked/'info.bin').write_bytes(info.read_bytes())
+                self_checkpoint = deck.replace("yn_restart='y',", "yn_restart='y', yn_self_checkpoint='y',")
+                info.write_bytes(b''.join(struct.pack('=iii', 4, value, 4) for value in (1, 16, 53, 1, 1)))
+                for flag in ('y', 'yes', 'YES'):
+                    with self.subTest(self_checkpoint=flag), self.assertRaisesRegex(InputError, 'complex checkpoint'):
+                        engine.check_input(self_checkpoint.replace("yn_self_checkpoint='y'",
+                                                                   f"yn_self_checkpoint='{flag}'"), run_directory=root)
+                explicit_gamma = deck.replace('num_kgrid=3*1', "file_kw='gamma.dat'")
+                self.assertFalse(engine.check_input(explicit_gamma, run_directory=root)['solver_started'])
+                info.unlink()
+                for mode in ('rho', 'rho_inout', 'rho_inout:single'):
+                    density_only = deck.replace("'wfn'", f"'{mode}'")
+                    self.assertFalse(engine.check_input(density_only, run_directory=root)['solver_started'])
+                info.write_bytes(b''.join(struct.pack('=iii', 4, value, 4) for value in (1, 16, 53, 1, 1)))
+                self.assertFalse(engine.check_input(deck, run_directory=root)['solver_started'])
+                solver.assert_not_called()
+            with self.assertRaisesRegex(InputError, 'without symmetry'):
+                engine.check_input(
+                    "&calculation theory='dft' /\n&system yn_symmetry='yyn' /\n"
+                    "&scf method_min='directcg' /\n"
+                )
+
+    def test_check_input_rejects_paths_that_native_restart_would_truncate(self):
+        import hashlib
+        import os
+        import struct
+        from unittest.mock import patch
+        from salmonpy.errors import InputError
+        from salmonpy.fdtd import SalmonExecutable
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root/'salmon'
+            exe.write_bytes(b'Libxc: [enabled]')
+            engine = SalmonExecutable(exe, hashlib.sha256(exe.read_bytes()).hexdigest())
+            target_length = 251
+            restart = root/('x'*(target_length - len(os.fsencode(root)) - 1))
+            restart.mkdir()
+            real = b''.join(struct.pack('=iii', 4, value, 4) for value in (1, 16, 53, 1, 1))
+            complex_seed = b''.join(struct.pack('=iii', 4, value, 4) for value in (1, 16, 53, 1, 0))
+            (restart/'info.bin').write_bytes(real)
+            (restart/'info').write_bytes(complex_seed)
+            deck = (
+                "&calculation theory='dft' /\n"
+                "&control yn_restart='yes', read_gs_restart_data='wfn', directory_read_data=\n"
+                f"'{restart}/' /\n"
+                "&system yn_periodic='y', al=3*10.26 /\n"
+            )
+            with patch('subprocess.run') as process:
+                with self.assertRaisesRegex(InputError, 'directory_read_data is too long'):
+                    engine.check_input(deck, run_directory=root)
+                (restart/'seed').mkdir()
+                (restart/'seed'/'info.bin').write_bytes(real)
+                short_relative_deck = deck.replace(f'{restart}/', 'seed/')
+                self.assertFalse(engine.check_input(short_relative_deck, run_directory=restart)['solver_started'])
+                process.assert_not_called()
+
+    def test_check_input_resolves_restart_relative_to_run_directory(self):
+        import hashlib
+        import io
+        import struct
+        from contextlib import redirect_stderr
+        from unittest.mock import patch
+        from salmonpy.runtime import main
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root/'salmon'
+            binary.write_bytes(b'Libxc: [enabled]')
+            inputs = root/'inputs'
+            run = root/'run'
+            for directory, real_orbital in ((inputs, 1), (run, 0)):
+                restart = directory/'initial_guess'
+                restart.mkdir(parents=True)
+                values = (1, 16, 53, 1, real_orbital)
+                (restart/'info.bin').write_bytes(b''.join(struct.pack('=iii', 4, value, 4) for value in values))
+            native = inputs/'gs.inp'
+            native.write_text(
+                "&calculation theory='dft' /\n"
+                "&control yn_restart='y', directory_read_data='initial_guess' /\n"
+                "&system yn_periodic='y', al=3*10.26 /\n",
+                encoding='utf-8',
+            )
+            args = ['check-input', '--executable', str(binary), '--sha256', hashlib.sha256(binary.read_bytes()).hexdigest(),
+                    '--input', str(native), '--run-directory', str(run)]
+            with (patch('subprocess.run') as process, patch('subprocess.Popen') as worker,
+                  redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit) as exit_status):
+                main(args)
+            self.assertEqual(exit_status.exception.code, 2)
+            self.assertIn('complex checkpoint cannot initialize real orbitals', error.getvalue())
+            process.assert_not_called()
+            worker.assert_not_called()
+
     def test_check_input_never_starts_solver_and_reports_libxc(self):
         from salmonpy.runtime import main
         from unittest.mock import patch

@@ -235,7 +235,7 @@ if(.not.valid_mixing_input(selected%mixing))return
 if(selected%mixing%method=='simple_dm'.and.yn_spinorbit/='y')return
 if(.not.reading_only)then
 select case(selected%convergence_metric)
-case('rho_dne','norm_rho','norm_rho_dng','norm_pot','norm_pot_dng')
+case('rho_dne','norm_rho','norm_rho_dng','norm_pot','norm_pot_dng','orbital_rms')
 case default
  return
 end select

@@ -99,6 +99,8 @@ Saved GS chat declarations use gs-chat-display and gs-record-chat separately fro
 
 **Start:** Check material, observable, structure and budget. For one material, call `info, archive = backend.run_archive(comm, model, path, scf=scf)` on every dedicated rank. Only root prints and receives the GS/2 archive.
 
+**Optional direct minimization.** Pass the [eight-atom Si JSON preset](examples/inputs/dft_si_direct_cg.json) to `salmonpy.examples.dft_si` with `--input`. Use a fresh periodic PZ calculation with every band doubly occupied on one CPU MPI rank. Leave mixing options unset and review `orbital_rms` (Ha) and total energy.
+
 Adapt an existing input first. Use `describe_gs_input` to report changes in geometry, potential hashes, grid, SCF and MPI layout. Example: the Si8 HSE06 sample `runtime/sources/solver/samples/hse_native/gs.inp` in the checkout pairs `../Si_rps.dat` with the bundled `exercise_04_bulkSi_gs/Si_rps.dat` and uses `nscf_init_no_diagonal=0`; keep sample-specific settings only after checking that they apply. For Γ, review k sampling and decomposition separately.
 
 1. Search [SALMON-inputs](https://github.com/SALMON-TDDFT/SALMON-inputs/tree/master/inputfiles), [structure preparation](STRUCTURE.en.md), `material_sources` and `pseudopotentials` for same/similar-material conditions and provenance. Obtain ASE/pymatgen/Materials Project structures and potentials with the relevant access/download permission. Do not assume compute-node internet access.

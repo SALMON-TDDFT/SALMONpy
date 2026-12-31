@@ -167,6 +167,8 @@ class SCFSettings:
     initial_wavefunction: str | None=None
     random_seed: int | None=None
     nscf_init_no_diagonal: int | None=None
+    optimizer: str = 'scf'
+    initial_density: str | None = None
 
     @classmethod
     def for_magnetic(cls, *, tolerance=1e-5, mixing_rate=0.3, **settings):
@@ -179,6 +181,15 @@ class SCFSettings:
         return cls(tolerance=tolerance, mixing_rate=mixing_rate, **settings)
 
     def __post_init__(self):
+        if self.optimizer not in ('scf', 'direct_cg'):
+            raise InputError('optimizer must be scf or direct_cg')
+        if self.initial_density not in (None, 'wf', 'pp'):
+            raise InputError('initial_density must be wf or pp')
+        if self.optimizer == 'direct_cg' and (
+            self.mixing_method is not None or self.mixing_rate is not None or self.adaptive_mixing
+            or self.nscf_init_no_diagonal is not None
+        ):
+            raise InputError('direct_cg requires density-mixing and SCF diagonalization settings to be unset')
         if type(self.adaptive_mixing) is not bool:raise InputError('adaptive_mixing must be bool')
         object.__setattr__(self,'max_iterations',_integer(self.max_iterations,'max_iterations',1,2**31-1))
         if self.nscf_init_no_diagonal is not None:
@@ -202,8 +213,33 @@ class SCFSettings:
 _GUESS_FILES=('info.bin','occupation.bin','wfn.bin')
 
 
-def _initial_guess_source(calculation,initial_guess,destination,executable_sha256=None):
-    """Authenticate the existing wavefunction seed; never execute or modify it."""
+def _uses_real_gs_orbitals(*, periodic, orthogonal, gamma_mesh, spin_orbit, xc):
+    # Match resolve_orbital_layout for ordinary GS inputs.
+    hybrid = xc in ('hse06', 'pbe0', 'pbeh40', 'pbeh40_rvv10', 'b3lyp', 'b3lyp3', 'b3lyp5')
+    if spin_orbit or hybrid or xc.startswith('hyb_gga_xc_'):
+        return False
+    return not periodic or (orthogonal and gamma_mesh)
+
+
+def _audit_orbital_seed(info_path, *, destination_real, self_checkpoint=False):
+    from ._hse_assets import _info
+
+    try:
+        if not info_path.is_file():
+            raise InputError('checkpoint info.bin is missing or is not a regular file')
+        _, _, is_real = _info(info_path)
+    except InputError as exc:
+        raise InputError('Cannot audit the initial guess info.bin: '+str(exc).removeprefix('HSE assets: ')) from exc
+    if destination_real and not is_real:
+        raise InputError('Incompatible initial guess: complex checkpoint cannot initialize real orbitals')
+    if self_checkpoint and is_real and not destination_real:
+        raise InputError('Incompatible restart: real self-checkpoint cannot initialize complex orbitals')
+
+
+def _initial_guess_source(calculation,initial_guess,destination,executable_sha256=None,*,optimizer='scf'):
+    """Authenticate and audit the existing wavefunction seed without launching a solver."""
+    if optimizer == 'direct_cg':
+        raise InputError('direct_cg requires a fresh GS')
     if not isinstance(initial_guess,GroundStateResult):
         raise InputTypeError('initial_guess must be a completed GroundStateResult')
     source=initial_guess._with_restart()
@@ -212,6 +248,14 @@ def _initial_guess_source(calculation,initial_guess,destination,executable_sha25
     if executable_sha256 is not None:signature['executable_sha256']=executable_sha256
     if any(record.get(key)!=value for key,value in signature.items()):
         raise InputError('initial guess requires matching executable, cell, grid, kmesh, species, potentials, electrons, states and XC')
+    if _uses_real_gs_orbitals(
+        periodic=calculation.boundary == 'periodic',
+        orthogonal=np.array_equal(calculation.cell, np.diag(np.diag(calculation.cell))),
+        gamma_mesh=calculation.kmesh == (1, 1, 1),
+        spin_orbit=calculation.spin_orbit,
+        xc=calculation.xc,
+    ):
+        _audit_orbital_seed(source.directory/'native/data_for_restart/info.bin', destination_real=True)
     if Path(destination).expanduser().resolve().is_relative_to(source.directory):
         raise InputError('initial guess output must be outside its source directory')
     return source,record
@@ -227,13 +271,16 @@ def _read_status(path):
         rows=Path(path).read_text(encoding='utf-8').splitlines()
         if len(rows)!=4 or rows[0]!='SALMONPY_GS_V1': raise InputError('unsupported status report')
         flag,iterations=map(int,rows[1].split());residual,tolerance,energy=map(float,rows[2].split())
-        if flag not in (0,1) or iterations<1 or rows[3]!='rho_dne' or not np.isfinite([residual,tolerance,energy]).all():
+        if flag not in (0,1) or iterations<1 or rows[3] not in ('rho_dne', 'orbital_rms') or not np.isfinite([residual,tolerance,energy]).all():
             raise InputError('invalid status')
         if residual<0 or tolerance<=0: raise InputError('invalid residual or tolerance')
         converged=bool(flag==1 and residual<tolerance)
         if not converged:
             warnings.warn(f'SCF not converged after {iterations} iterations (residual={residual:.6g}, tolerance={tolerance:.6g}); last iterate retained; inspect residual history before continuing', RuntimeWarning, stacklevel=2)
-        return dict(iterations=iterations,residual=residual,tolerance=tolerance,energy_hartree=energy,converged=converged)
+        result = dict(iterations=iterations,residual=residual,tolerance=tolerance,energy_hartree=energy,converged=converged)
+        if rows[3] == 'orbital_rms':
+            result['metric'] = rows[3]
+        return result
     except (OSError,ValueError) as exc:
         raise RuntimeFailure('Invalid or missing GS status; inspect gs_status.dat and stdout.log') from exc
 
@@ -430,6 +477,13 @@ class DFT:
 
     def input_text(self,scf=SCFSettings()):
         if not isinstance(scf,SCFSettings): raise InputTypeError('expected SCFSettings')
+        metric = 'rho_dne'
+        if scf.optimizer == 'direct_cg':
+            if (self.boundary != 'periodic' or self.xc != 'pz' or self.spin_orbit
+                    or self.electronic_temperature is not None or self.electronic_temperature_k is not None
+                    or self.symmetry is not None or self.electrons != 2 * self.states):
+                raise InputError('direct_cg requires periodic PZ, no SOC or symmetry, and all bands doubly occupied')
+            metric = 'orbital_rms'
         vector=lambda x: ','.join(f'{v:.17e}' for v in x)
         lattice='\n'.join(f' al_vec{i+1}='+vector(row)+',' for i,row in enumerate(self.cell))
         if self.boundary == 'isolated':
@@ -453,6 +507,10 @@ class DFT:
         system_options='' if self.electronic_temperature is None else f', temperature={self.electronic_temperature:.17e}'
         if self.electronic_temperature_k is not None:system_options=f', temperature_k={self.electronic_temperature_k:.17e}'
         options=[]
+        if scf.optimizer == 'direct_cg':
+            options.append("method_min='directcg'")
+        if scf.initial_density is not None:
+            options.append(f"method_init_density='{scf.initial_density}'")
         if scf.adaptive_mixing:options.append("yn_auto_mixing='y', update_mixing_ratio=1.2")
         method=scf.mixing_method
         if self.spin_orbit and (self.boundary=='isolated' or self.xc=='pbe0' or self.xc.startswith('hyb_gga_xc_')):
@@ -465,6 +523,8 @@ class DFT:
         if scf.mixing_rate is not None:
             coefficient={'broyden':'alpha_mb','pulay':'beta_p'}.get(method or 'broyden','mixrate')
             options.append(f'{coefficient}={scf.mixing_rate:.17e}')
+        if scf.initial_wavefunction == 'pp':
+            pseudo += "\n yn_pseudo_atomic_orbital='y'"
         if scf.initial_wavefunction is not None:options.append(f"method_init_wf='{scf.initial_wavefunction}'")
         if scf.random_seed is not None:options.append(f'iseed_number_change={scf.random_seed}')
         if scf.nscf_init_no_diagonal is not None:options.append(f'nscf_init_no_diagonal={scf.nscf_init_no_diagonal}')
@@ -495,7 +555,7 @@ class DFT:
  num_kgrid={','.join(map(str,self.kmesh))}
 /
 &scf
- nscf={scf.max_iterations}, threshold={scf.tolerance:.17e}, convergence='rho_dne'{scf_extra}
+ nscf={scf.max_iterations}, threshold={scf.tolerance:.17e}, convergence='{metric}'{scf_extra}
 /
 {poisson}&{coordinate_group}
 {atoms}
@@ -546,7 +606,9 @@ class DFT:
         dest=Path(directory).expanduser().resolve()
         source = None
         if initial_guess is not None:
-            source,source_record=_initial_guess_source(self,initial_guess,dest,executable.sha256)
+            source,source_record=_initial_guess_source(
+                self,initial_guess,dest,executable.sha256,optimizer=scf.optimizer
+            )
             text=_initial_guess_text(text)
         dest.mkdir(parents=True,exist_ok=False)
         work=dest/'native';work.mkdir()
@@ -558,7 +620,10 @@ class DFT:
         if self.spin_orbit:record['spin_orbit']=True
         if self.electronic_temperature is not None:record['electronic_temperature']=self.electronic_temperature
         if self.electronic_temperature_k is not None:record['electronic_temperature_k']=self.electronic_temperature_k
-        if scf.adaptive_mixing or any(getattr(scf,k) is not None for k in ('mixing_method','mixing_rate','initial_wavefunction','random_seed','nscf_init_no_diagonal')):
+        if (scf.optimizer != 'scf' or scf.initial_density is not None or scf.adaptive_mixing
+                or any(getattr(scf,k) is not None for k in (
+                    'mixing_method','mixing_rate','initial_wavefunction','random_seed','nscf_init_no_diagonal'
+                ))):
             record['scf_settings']=asdict(scf)
             if scf.nscf_init_no_diagonal is None:record['scf_settings'].pop('nscf_init_no_diagonal')
         if any(p.reference is not None for p in self.pseudopotentials):
@@ -673,17 +738,20 @@ class GroundStateResult:
         import csv
         verified = self.open(self.directory)
         status = _read_status(verified.directory/'native/gs_status.dat')
+        metric = status.get('metric', 'rho_dne')
+        prefix = ('directcg orbital_rms' if metric == 'orbital_rms'
+                  else 'iter and int_x|rho_i(x)-rho_i-1(x)|dx/nelec')
         rows = []
         log = verified.directory/'native/stdout.log'
         if log.is_file():
             for line in log.read_text(encoding='utf-8').splitlines():
-                if line.strip().startswith('iter and int_x|rho_i(x)-rho_i-1(x)|dx/nelec'):
+                if line.strip().startswith(prefix):
                     fields = line.rsplit('=', 1)[-1].split()
-                    if len(fields) == 2:
+                    if len(fields) == (3 if metric == 'orbital_rms' else 2):
                         iteration, residual = int(fields[0]), float(fields[1].replace('D','e').replace('d','e'))
                         if iteration > 0 and np.isfinite(residual) and residual >= 0:
                             rows.append((iteration, residual, status['tolerance']))
-        source = 'native-stdout-rho_dne' if rows else 'final-status-only'
+        source = f'native-stdout-{metric}' if rows else 'final-status-only'
         if not rows:
             rows = [(status['iterations'], status['residual'], status['tolerance'])]
         directory = Path(directory).expanduser().resolve()
@@ -692,7 +760,7 @@ class GroundStateResult:
             writer = csv.writer(stream)
             writer.writerow(['iteration','residual','threshold'])
             writer.writerows(rows)
-        report = dict(status, metric='rho_dne', history_source=source, plot_status='unavailable')
+        report = dict(status, metric=metric, history_source=source, plot_status='unavailable')
         figure = None
         try:
             from matplotlib.figure import Figure
@@ -701,7 +769,7 @@ class GroundStateResult:
             axis = figure.subplots()
             axis.semilogy([r[0] for r in rows], [r[1] for r in rows], marker='o', label='Residual')
             axis.axhline(status['tolerance'], linestyle='--', label='Threshold')
-            axis.set(xlabel='SCF iteration', ylabel='rho_dne',
+            axis.set(xlabel='SCF iteration', ylabel=metric,
                      title='SCF converged' if status['converged'] else 'SCF not converged — review required')
             axis.grid(True, which='both', alpha=.25); axis.legend(); figure.tight_layout()
             figure.savefig(directory/'residuals.png', dpi=150)
@@ -782,8 +850,8 @@ class GroundStateResult:
                     'iterations': status['iterations'],
                     'residual': status['residual'],
                     'threshold': status['tolerance'],
-                    'metric': 'rho_dne',
-                    'unit': 'dimensionless',
+                    'metric': status.get('metric', 'rho_dne'),
+                    'unit': 'hartree' if status.get('metric') == 'orbital_rms' else 'dimensionless',
                     'history_source': status.get('history_source', 'final-status-only'),
                     'plot_status': status.get('plot_status', 'not-requested'),
                 },

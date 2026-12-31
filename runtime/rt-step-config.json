@@ -13,7 +13,7 @@
     "src/rt/dip.f90"
   ],
   "patch_sha256_role": "historical migration identity; no patch is applied",
-  "base_source_tree_sha256": "6500c0fd50a6b527e1a7f9bbd751a7e555b12f317a1d27ff89a6742e95c6b752",
+  "base_source_tree_sha256": "65b3249d5b336e1656649650f1d182eaadb84c811ab94b2430cd3b2b8d576d8c",
   "integrated": true,
-  "source_tree_sha256": "6500c0fd50a6b527e1a7f9bbd751a7e555b12f317a1d27ff89a6742e95c6b752"
+  "source_tree_sha256": "65b3249d5b336e1656649650f1d182eaadb84c811ab94b2430cd3b2b8d576d8c"
 }

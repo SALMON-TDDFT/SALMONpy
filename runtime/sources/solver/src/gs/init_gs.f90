@@ -394,7 +394,8 @@ SUBROUTINE gen_pp_orbitals(lg,mg,system,pp,spsi)
   real(8),parameter :: noise_amp=0.0d0
   integer :: io,ik,is,ia,ikion,l,m,nc,irep1,irep2,irep3,i1,i2,i3
   integer :: io_s,io_e,ik_s,ik_e,is_s,is_e
-  integer :: j,fh
+  logical :: use_bloch
+  real(8) :: orbital_value, phase
   real(8) :: rshift(3),hgs(3),u,v,w,x,y,z,r,rinv,c_l,rc(3),q
   real(8) :: phi(mg%is(1):mg%ie(1),mg%is(2):mg%ie(2),mg%is(3):mg%ie(3))
 
@@ -442,6 +443,7 @@ SUBROUTINE gen_pp_orbitals(lg,mg,system,pp,spsi)
     ! close(fh)
   end if
 
+  use_bloch = iperiodic == 3 .and. allocated(spsi%zwf)
   do io=io_s,io_e
     phi=0d0
     if (io <= n_ao) then
@@ -449,6 +451,9 @@ SUBROUTINE gen_pp_orbitals(lg,mg,system,pp,spsi)
       ! The radial table is used up to rad(nrmax); rad must be extended monotonically beyond mr.
       if (pp%rad(pp%nrmax,ikion) <= pp%rad(pp%mr(ikion),ikion)) &
         stop "gen_pp_orbitals: radial grid is not extended beyond mr"
+      if (use_bloch) then
+        spsi%zwf(mg%is(1):mg%ie(1),mg%is(2):mg%ie(2),mg%is(3):mg%ie(3),is_s,io,ik_s:ik_e,1)=0d0
+      end if
       c_l=sqrt((2d0*l+1d0)/(4d0*pi))
       do irep1=-nc,nc
       do irep2=-nc,nc
@@ -456,7 +461,7 @@ SUBROUTINE gen_pp_orbitals(lg,mg,system,pp,spsi)
         rc(1:3)=system%Rion(1:3,ia)+irep1*system%primitive_a(1:3,1) &
                                    +irep2*system%primitive_a(1:3,2) &
                                    +irep3*system%primitive_a(1:3,3)
-!$OMP parallel do collapse(2) default(shared) private(i1,i2,i3,u,v,w,x,y,z,r,rinv)
+!$OMP parallel do collapse(2) default(shared) private(i1,i2,i3,u,v,w,x,y,z,r,rinv,orbital_value,phase,ik)
         do i3=mg%is(3),mg%ie(3)
         do i2=mg%is(2),mg%ie(2)
         do i1=mg%is(1),mg%ie(1)
@@ -469,7 +474,17 @@ SUBROUTINE gen_pp_orbitals(lg,mg,system,pp,spsi)
           r=sqrt(x*x+y*y+z*z)+1d-50
           if (r >= pp%rad(pp%nrmax,ikion)) cycle
           rinv=1d0/r
-          phi(i1,i2,i3)=phi(i1,i2,i3)+c_l*radial_orbital(r)*Ylm(x*rinv,y*rinv,z*rinv,l,m)
+          orbital_value=c_l*radial_orbital(r)*Ylm(x*rinv,y*rinv,z*rinv,l,m)
+          if (use_bloch) then
+            ! Periodic part of the Bloch sum, with the constant phase referenced to the atom.
+            do ik=ik_s,ik_e
+              phase=-dot_product(system%vec_k(:,ik),[x,y,z])
+              spsi%zwf(i1,i2,i3,is_s,io,ik,1)=spsi%zwf(i1,i2,i3,is_s,io,ik,1) &
+                                             + orbital_value*cmplx(cos(phase),sin(phase),kind=8)
+            end do
+          else
+            phi(i1,i2,i3)=phi(i1,i2,i3)+orbital_value
+          end if
         end do
         end do
         end do
@@ -500,6 +515,10 @@ SUBROUTINE gen_pp_orbitals(lg,mg,system,pp,spsi)
     do is=is_s,is_e
       if (allocated(spsi%rwf)) then
         spsi%rwf(mg%is(1):mg%ie(1),mg%is(2):mg%ie(2),mg%is(3):mg%ie(3),is,io,ik,1)=phi
+      else if (use_bloch .and. io <= n_ao) then
+        if (is == is_s) cycle
+        spsi%zwf(mg%is(1):mg%ie(1),mg%is(2):mg%ie(2),mg%is(3):mg%ie(3),is,io,ik,1) = &
+          spsi%zwf(mg%is(1):mg%ie(1),mg%is(2):mg%ie(2),mg%is(3):mg%ie(3),is_s,io,ik,1)
       else
         spsi%zwf(mg%is(1):mg%ie(1),mg%is(2):mg%ie(2),mg%is(3):mg%ie(3),is,io,ik,1)=cmplx(phi,0d0,kind=8)
       end if

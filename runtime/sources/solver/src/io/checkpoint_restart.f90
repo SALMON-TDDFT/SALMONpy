@@ -211,7 +211,7 @@ end subroutine checkpoint_gs
 subroutine restart_gs(lg,mg,system,info,spsi,iter,mixing)
   use structures, only: s_rgrid, s_dft_system,s_parallel_info, s_orbital, s_mixing, s_mixing
   use salmon_global, only: directory_read_data,yn_restart,yn_self_checkpoint,&
-                           read_gs_restart_data
+                           read_gs_restart_data,method_wf_distributor
   implicit none
   type(s_rgrid)             ,intent(in) :: lg, mg
   type(s_dft_system)     ,intent(inout) :: system
@@ -222,6 +222,7 @@ subroutine restart_gs(lg,mg,system,info,spsi,iter,mixing)
 
   character(256) :: gdir,wdir
   logical :: iself
+  integer :: directory_length
 
   call generate_restart_directory_name(directory_read_data,gdir,wdir)
 
@@ -235,6 +236,20 @@ subroutine restart_gs(lg,mg,system,info,spsi,iter,mixing)
     wdir = gdir
     iself = .false. !turn off self_checkpoint format in reading and behave like single file format
   end if
+
+  ! Count the original directory and the rank suffix before any fixed-width path is used.
+  directory_length = len_trim(directory_read_data)
+  if(iself) directory_length = directory_length + len('rank_000000/')
+  if(read_gs_restart_data=='rho')then
+    if(directory_length+len('rho.bin')>100)error stop 'directory_read_data is too long for rho.bin'
+  else if(read_gs_restart_data(1:3)=='all'.or.read_gs_restart_data(1:9)=='rho_inout')then
+    if(directory_length+len('rho_inout.bin')>100)error stop 'directory_read_data is too long for rho_inout.bin'
+  else if(.not.iself.and.method_wf_distributor=='slice')then
+    if(directory_length+len('k_000001_ob_000001/wfn_ob_000001.dat')>len(wdir)) &
+      error stop 'directory_read_data is too long for a sliced wavefunction file'
+  else
+    if(directory_length+len('occupation.bin')>len(wdir))error stop 'directory_read_data is too long for occupation.bin'
+  endif
 
   call read_bin(wdir,lg,mg,system,info,spsi,iter,mixing=mixing,is_self_checkpoint=iself)
 end subroutine restart_gs
@@ -1405,6 +1420,9 @@ subroutine read_wavefunction(idir,lg,mg,system,info,spsi,mk,mo,if_real_orbital,i
   real(8),allocatable :: ddummy(:,:,:)
   complex(8),allocatable :: zdummy(:,:,:)
 #endif
+
+  if(.not.if_real_orbital.and.allocated(spsi%rwf)) &
+    error stop 'read_wavefunction: complex checkpoint cannot initialize real orbitals'
 
   iu2_r = 86
 

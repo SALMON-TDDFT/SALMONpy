@@ -921,16 +921,79 @@ class SalmonExecutable:
             'solver_started': False,
         }
 
-    def check_input(self, text):
-        """Check XC and isolated TB-mBJ prohibition without launching a solver."""
+    def check_input(self, text, *, run_directory=None, input_directory=None):
+        """Audit XC and GS restart compatibility in the solver working directory.
+
+        The legacy input_directory keyword is an alias for run_directory.
+        Without a directory this performs text-only checks.
+        """
+        if input_directory is not None:
+            if run_directory is not None:
+                raise InputError('specify only run_directory for restart auditing')
+            run_directory = input_directory
         from .bands import _input_groups, _scalar
         groups = _input_groups(text)
         if 'calculation' not in groups:
             raise InputError('SALMON namelist input with a calculation group required')
         xc = _scalar(groups.get('functional', ''), 'xc', 'pz')
-        periodic = _scalar(groups.get('system', ''), 'yn_periodic', 'n').lower()
+        periodic = _scalar(groups.get('system', ''), 'yn_periodic', 'n')[:1]
         if xc.lower() == 'tbmbj' and periodic != 'y':
             raise InputError('TB-mBJ is prohibited for isolated atoms and molecules')
+        scf = groups.get('scf', '')
+        control = groups.get('control', '')
+        system = groups.get('system', '')
+        direct_cg = _scalar(scf, 'method_min', 'cg') == 'directcg'
+        # The native namelist stores these flags in CHARACTER(1).
+        restart = _scalar(control, 'yn_restart', 'n')[:1] == 'y'
+        if direct_cg:
+            if 'y' in _scalar(system, 'yn_symmetry', 'n'):
+                raise InputError('directcg requires a ground state without symmetry')
+            if restart:
+                raise InputError('directcg requires a fresh GS')
+        theory = _scalar(groups['calculation'], 'theory')
+        if run_directory is not None and restart and theory in ('dft', 'dft_md', 'dft_band'):
+            from ._hse_geometry import _numeric, _string
+            from .dft import _audit_orbital_seed, _uses_real_gs_orbitals
+
+            restart_mode = _string(control, 'read_gs_restart_data', 'all').rstrip(' ')
+            restart_path = _string(control, 'directory_read_data', 'restart/').rstrip(' ')
+            if not restart_path.endswith('/'):
+                restart_path += '/'
+            self_checkpoint = (_scalar(control, 'yn_self_checkpoint', 'n')[:1] == 'y'
+                               and restart_mode not in ('rho', 'rho_inout:single', 'all:single'))
+            native_directory = restart_path + ('rank_000000/' if self_checkpoint else '')
+            # Check the byte count before pathlib collapses redundant path components.
+            if restart_mode == 'rho':
+                suffix, capacity = 'rho.bin', 100
+            elif restart_mode.startswith(('all', 'rho_inout')):
+                suffix, capacity = 'rho_inout.bin', 100
+            elif not self_checkpoint and _scalar(control, 'method_wf_distributor', 'single') == 'slice':
+                suffix, capacity = 'k_000001_ob_000001/wfn_ob_000001.dat', 256
+            else:
+                suffix, capacity = 'occupation.bin', 256
+            if len(os.fsencode(native_directory + suffix)) > capacity:
+                raise InputError(f'directory_read_data is too long for the {capacity}-byte restart path for {suffix}')
+            # read_bin excludes only density-only GS restart modes from wavefunction I/O.
+            if restart_mode != 'rho' and not restart_mode.startswith('rho_inout'):
+                kgrid = groups.get('kgrid', '')
+                gamma_mesh = (_string(kgrid, 'file_kw', 'none').rstrip() == 'none'
+                              and all(_numeric(kgrid, 'num_kgrid', 3, integer=True, default=1) == 1))
+                orthogonal = all(
+                    value == 0
+                    for row in range(3)
+                    for col, value in enumerate(_numeric(system, f'al_vec{row + 1}', 3))
+                    if row != col
+                )
+                destination_real = _uses_real_gs_orbitals(
+                    periodic=periodic == 'y',
+                    orthogonal=orthogonal,
+                    gamma_mesh=gamma_mesh,
+                    spin_orbit=_scalar(system, 'yn_spinorbit', 'n')[:1] == 'y',
+                    xc=xc.lower(),
+                )
+                checkpoint = Path(run_directory)/native_directory
+                _audit_orbital_seed(checkpoint/'info.bin', destination_real=destination_real,
+                                    self_checkpoint=self_checkpoint)
         return self.check_xc(xc)
 
     @classmethod
