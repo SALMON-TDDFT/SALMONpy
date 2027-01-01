@@ -824,7 +824,13 @@ class Direct(unittest.TestCase):
                     group.trace.clear()
             ready.wait()
 
+            scratch = []
             def update(local, *args, **kwargs):
+                if scratch:
+                    self.assertIs(local, scratch[0])
+                    self.assertIs(kwargs['currents'], scratch[1])
+                else:
+                    scratch.extend((local, kwargs['currents']))
                 reference = drive_for_update if failure == 'J-late' and r.step_index else drive
                 self.assertEqual(local.tobytes(), reference[rows].tobytes())
                 if kwargs['admission_error']:
@@ -877,6 +883,8 @@ class Direct(unittest.TestCase):
                 if failure == 'J-late':
                     self.assertEqual(r.step_index, 1)
                     self.assertEqual(r._A.tobytes(), history_before.tobytes())
+                    self.assertIsNone(getattr(r, '_drive_scratch', None))
+                    self.assertIsNone(getattr(r, '_direct_current_scratch', None))
                     if accepted is not None:
                         self.assertEqual(accepted.tobytes(), saved.tobytes())
                 else:
@@ -1050,6 +1058,29 @@ class Direct(unittest.TestCase):
 
     def test_direct(self):
         self.exchange()
+
+    def test_direct_views_preserve_wire_order(self):
+        from salmonpy._direct_response import Routes, send_drives, receive_currents
+        edges = [(1, [1, 2]), (2, [3, 0, 4])]
+        routes = Routes(edges, edges, (), (), row_count=5)
+        values = np.arange(15., dtype=float).reshape(5, 3)
+        values[1, 0] = -0.
+        result = np.empty_like(values)
+        packets = {}
+
+        def send(block, dest, tag):
+            self.assertEqual(np.shares_memory(block, values), dest == 1)
+            packets[dest] = block.copy()
+
+        def recv(block, source, tag):
+            self.assertEqual(np.shares_memory(block, result), source == 1)
+            block[:] = packets.pop(source)
+
+        c = NS(group=NS(role='field'), _error_comm=NS(Send=send, Recv=recv))
+        send_drives(c, routes, values, None)
+        self.assertEqual(packets[2].tobytes(), values[[3, 0, 4]].tobytes())
+        receive_currents(c, routes, None, values.shape, result=result)
+        self.assertEqual(result.tobytes(), values.tobytes())
 
     def test_direct_layout_requires_row_count(self):
         from salmonpy import _direct_response as direct

@@ -361,6 +361,20 @@ class BatchResponseTests(unittest.TestCase):
         self.assertIsNone(origin)
         np.testing.assert_array_equal(result, values)
         self.assertEqual(events, [('a', (10, 30)), ('b', (20,))])
+        # Restoring replaces the adapters, but the row layout must stay reusable.
+        plan = session._material_plan
+        previous = session._adapters
+        session._adapters = {p: _StepAdapter(SimpleNamespace()) for p in previous}
+        events.clear()
+        with patch.dict('sys.modules', {'mpi4py': SimpleNamespace(MPI=SimpleNamespace(SUM=None))}):
+            again, error, _ = session._material_update(-values, None, field_packets=False)
+        self.assertIsNone(error)
+        self.assertIs(session._material_plan, plan)
+        self.assertEqual(again.tobytes(), (-values).tobytes())
+        self.assertEqual(events, [('a', (10, 30)), ('b', (20,))])
+        for row, point in enumerate(context.group.point_ids):
+            self.assertEqual(previous[point].A.tobytes(), values[row].tobytes())
+            self.assertEqual(session._adapters[point].A.tobytes(), (-values[row]).tobytes())
         a.step_group = Mock(return_value=np.array([[1., 2., 3.], [np.nan, 0., 0.]]))
         events.clear()
         with patch.dict('sys.modules', {'mpi4py': SimpleNamespace(MPI=SimpleNamespace(SUM=None))}):

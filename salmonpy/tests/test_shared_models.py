@@ -28,6 +28,15 @@ class SharedTDDFTTests(unittest.TestCase):
         with patch('salmonpy._shared_tddft._agree',side_effect=forbidden):
             np.testing.assert_array_equal(state.advance([9.,9.,9.],[.1,.2,.3]),[.1,.2,.3])
         self.assertEqual(state.execution_mode,'performance')
+        from salmonpy.material_response import _StepAdapter
+        adapter = _StepAdapter(state)
+        drive = np.arange(6., dtype=np.float64)[::2]
+        result = adapter.step(drive)
+        drive[:] = -1
+        result[:] = -1
+        for value in (adapter.A, state.A, state.current):
+            np.testing.assert_array_equal(value, [0., 2., 4.])
+        self.assertFalse(np.shares_memory(adapter.A, state.A))
         # Shared registry ownership must not override each binding's selected default.
         from unittest.mock import Mock
         from salmonpy.embedded_tddft import NativeTDDFTBackend
@@ -78,6 +87,21 @@ class SharedTDDFTTests(unittest.TestCase):
             model.close();self.assertFalse(embedded_tddft._used)
             embedded_tddft._used=True;model.close();self.assertTrue(embedded_tddft._used)
         self.assertEqual(events,['detach'])
+
+    def test_checked_scope_still_checks_protocol_and_leaves_on_error(self):
+        from unittest.mock import Mock
+        from salmonpy._native_group import _directory_call, _HandleBindings
+        lib = SimpleNamespace(sp_io_directory_protocol=Mock(side_effect=[3, 3, 2]),
+                              sp_io_directory_enter=Mock(return_value=0), sp_io_directory_leave=Mock())
+        wrapper = _HandleBindings(lib)
+        comm = SimpleNamespace(allgather=lambda v: [v])
+        self.assertEqual(_directory_call(wrapper, comm, '.', lambda: 7), 7)
+        with self.assertRaisesRegex(RuntimeError, 'injected'):
+            _directory_call(wrapper, comm, '.', Mock(side_effect=RuntimeError('injected')))
+        with self.assertRaisesRegex(InputError, 'protocol3'):
+            _directory_call(wrapper, comm, '.', lambda: 7)
+        self.assertEqual(lib.sp_io_directory_enter.call_count, 2)
+        self.assertEqual(lib.sp_io_directory_leave.call_count, 2)
 
     def test_bound_handle_cannot_overwrite_abi_signature(self):
         from salmonpy.api import native_contract, _bind_state_operations
@@ -215,7 +239,11 @@ class SharedHSETests(unittest.TestCase):
         self.assertIn('execution_mode',inspect.signature(NativeFastHSEModel.new_state).parameters)
         def forbidden(*args):raise AssertionError('diagnostic vote during performance update')
         def step(token,old,new,j,energy):
-            self.assertEqual(token,17);j[:]=new;energy._obj.value=3.;return 0
+            self.assertEqual(token,17)
+            if new[0] < 0:
+                energy._obj.value = -9.
+                return 34
+            j[:]=new;energy._obj.value=3.;return 0
         lib=SimpleNamespace(**{'sp_fast_hse_handle_'+name:lambda *a:0 for name in
             ('step','checkpoint','info','close','history','transaction')})
         lib.sp_fast_hse_handle_step_performance=step
@@ -224,6 +252,16 @@ class SharedHSETests(unittest.TestCase):
         state._call_performance=lambda fn,*args:fn(*args)
         np.testing.assert_array_equal(state.advance([9.,9.,9.],[.1,.2,.3]),[.1,.2,.3])
         self.assertEqual(state.energy,3.);self.assertEqual(state.execution_mode,'performance')
+        from salmonpy.material_response import _StepAdapter
+        adapter = _StepAdapter(state)
+        saved = adapter.step(np.array([.2, .3, .4]))
+        with self.assertRaisesRegex(InputError, 'symmetry'):
+            adapter.step(np.array([-.1, .3, .4]))
+        self.assertEqual((state.steps, state.energy, state.failed), (2, 3., False))
+        np.testing.assert_array_equal(state.current, saved)
+        np.testing.assert_array_equal(adapter.A, state.A)
+        adapter.step(np.ones(3))
+        np.testing.assert_array_equal(saved, [.2, .3, .4])
         from salmonpy.fast_hse_mpi import NativeFastHSEBackend
         from unittest.mock import Mock
         backend=object.__new__(NativeFastHSEBackend)

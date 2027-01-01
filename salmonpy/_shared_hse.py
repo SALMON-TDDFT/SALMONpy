@@ -6,7 +6,7 @@ import ctypes as c
 import hashlib
 import json
 import numpy as np
-from ._native_group import _NativeOwner
+from ._native_group import _NativeOwner, _Bound, _HandleBindings
 from .ld import _execution_mode_name
 
 from ._hse_quarantine import _AllocationComm, _AllocationGroup, _quarantine
@@ -30,14 +30,9 @@ def _configure_handles(lib, *, symmetry=False):
         _require_projector_protocol(lib)
 
 
-class _Bound:
-    def __init__(self,fn,token):self.fn,self.token=fn,token
-    def __call__(self,*args):return self.fn(self.token,*args)
-
-
-class _HandleLibrary:
+class _HandleLibrary(_HandleBindings):
     def __init__(self,lib,token,*,execution_mode="performance"):
-        self._lib=lib
+        super().__init__(lib)
         for old,new in [('step','step'),('checkpoint','checkpoint'),('info','info'),
                         ('close','close'),('history_info','history'),('step_transaction','transaction')]:
             setattr(self,'sp_fast_hse_'+old,_Bound(getattr(lib,'sp_fast_hse_handle_'+new),token))
@@ -55,7 +50,6 @@ class _HandleLibrary:
             self.sp_fast_hse_repartition_checkpoint = _Bound(fn, token)
         if execution_mode=='performance':
             self.sp_fast_hse_step_performance=_Bound(lib.sp_fast_hse_handle_step_performance,token)
-    def __getattr__(self,name):return getattr(self._lib,name)
 
 
 class _Lease:

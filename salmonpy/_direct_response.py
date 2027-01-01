@@ -120,6 +120,15 @@ def agree_field_map(comm, indices, metadata, message, *, layers=None):
         raise InputError(message + ': ' + ', '.join(reasons))
 
 
+def _payload_edges(edges):
+    # Only unit-stride runs preserve wire order as contiguous MPI views.
+    def selector(rows):
+        if len(rows) and np.all(np.diff(rows) == 1):
+            return slice(int(rows[0]), int(rows[-1]) + 1)
+        return rows
+    return tuple((peer, selector(rows)) for peer, rows in edges)
+
+
 @dataclass
 class Routes:
     drives: tuple
@@ -148,6 +157,8 @@ class Routes:
     def __post_init__(self):
         self.drives = _validated_edges(self.drives, self.row_count)
         self.currents = _validated_edges(self.currents, self.row_count)
+        self._drive_payload = _payload_edges(self.drives)
+        self._current_payload = _payload_edges(self.currents)
         self.history = _validated_edges(self.history, self.row_count)
         # Blocking transfers finish before reuse. Route construction is covered
         # by configure's existing collective error agreement.
@@ -1920,6 +1931,8 @@ def _payload(comm, edges, values, sending, tag, *, overlap=(), window=None, post
             if sending:
                 block = values[rows]
                 comm.Send(_relay_pack(block) if pack else block, dest=peer, tag=tag)
+            elif isinstance(rows, slice):
+                comm.Recv(values[rows], source=peer, tag=tag)
             else:
                 block = np.empty((len(rows), 3))
                 if unpack:
@@ -1993,7 +2006,7 @@ def _payload(comm, edges, values, sending, tag, *, overlap=(), window=None, post
         for index in sorted(indices, reverse=True):
             requests.pop(index)
             block, rows, _ = buffers.pop(index)
-            if not sending:
+            if not sending and not isinstance(rows, slice):
                 values[rows] = block
 
     def submit(batch, wire_tag):
@@ -2006,7 +2019,7 @@ def _payload(comm, edges, values, sending, tag, *, overlap=(), window=None, post
                     block = _relay_pack(block)
                 request = post(block, dest=peer, tag=wire_tag)
             else:
-                block = np.empty((len(rows), 3))
+                block = values[rows] if isinstance(rows, slice) else np.empty((len(rows), 3))
                 request = post(block, source=peer, tag=wire_tag)
             requests.append(request)
             buffers.append((block, rows, wire_tag))
@@ -2113,7 +2126,11 @@ def send_drives(c, routes, values, local, *, session=None):
                          overlap=relay.drives, window=window)
                 return
             routes = relay
-        _payload(c._error_comm, routes.drives, values if field else local, field, 27103, window=window)
+        data = values if field else local
+        edges = routes.drives
+        if relay is None and isinstance(routes, Routes) and data.flags.c_contiguous:
+            edges = routes._drive_payload
+        _payload(c._error_comm, edges, data, field, 27103, window=window)
     if not field and c.solver_comm.size > 1:
         comm = getattr(session, '_material_tree', None) or c.solver_comm
         if session is None or not 2 <= len(local) <= _VECTOR_ROWS:
@@ -2193,7 +2210,10 @@ def receive_currents(c, routes, currents, shape, *, posted=(), result=None):
             if relay is not None and relay.links:
                 _payload(c._error_comm, edges, result, False, 27104, overlap=relay.links, window=window)
             else:
-                _payload(c._error_comm, edges, result if field else currents, not field, 27104, window=window, posted=posted)
+                data = result if field else currents
+                if relay is None and isinstance(routes, Routes) and data.flags.c_contiguous:
+                    edges = routes._current_payload
+                _payload(c._error_comm, edges, data, not field, 27104, window=window, posted=posted)
     return result
 
 

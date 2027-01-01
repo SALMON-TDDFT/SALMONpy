@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import numpy as np
-from ._native_group import _NativeOwner
+from ._native_group import _NativeOwner, _Bound, _HandleBindings
 from .ld import _execution_mode_name
 from .errors import InputError,InputTypeError,RuntimeFailure
 from .fast_hse import _relative
@@ -69,14 +69,9 @@ def _configure(lib):
         raise InputError('unsupported standard TDDFT handle/model protocol')
 
 
-class _Bound:
-    def __init__(self,fn,token):self.fn,self.token=fn,token
-    def __call__(self,*args):return self.fn(self.token,*args)
-
-
-class _Library:
+class _Library(_HandleBindings):
     def __init__(self,lib,token,*,execution_mode="performance"):
-        self._lib=lib
+        super().__init__(lib)
         for old,new in (('step','step'),('close','close'),('checkpoint','checkpoint'),('step_transaction','transaction')):
             setattr(self,'sp_tddft_'+old,_Bound(getattr(lib,'sp_tddft_handle_'+new),token))
         entry = getattr(lib, 'sp_tddft_handle_repartition_checkpoint', None)
@@ -86,7 +81,6 @@ class _Library:
             self.sp_tddft_repartition_checkpoint = _Bound(entry, token)
         if execution_mode=='performance':
             self.sp_tddft_step_performance=_Bound(lib.sp_tddft_handle_step_performance,token)
-    def __getattr__(self,name):return getattr(self._lib,name)
 
 
 class _Lease:
@@ -243,7 +237,7 @@ class _SharedState(_NativeState):
 
     def advance(self,old,new):
         result=super().advance(old,new);self.current=result.copy();return result
-    def step(self,A):return self.advance(self.A,A)
+    step = _NativeState._step_endpoint
     @property
     def time(self):return self.steps*self.dt
     def checkpoint(self,path,restore=False):

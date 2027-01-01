@@ -18,7 +18,7 @@ from salmonpy.examples.custom_material import ExampleMaterial,waveform,bindings,
 world=MPI.COMM_WORLD
 result=run_mpi(world)
 if world.rank==0:
-    expected=np.stack([respond(ExampleMaterial(gain=1. if p in (10,30) else 2.),waveform(p)).current[1:]
+    expected=np.stack([respond(ExampleMaterial(gain=1. if p in (10,30) else 2.),waveform(p), execution_mode="checked").current[1:]
                        for p in result['point_ids']],axis=1)
     actual=np.asarray(result['history'])
     assert actual.tobytes()==expected.tobytes()

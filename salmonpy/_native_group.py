@@ -1,10 +1,27 @@
 """Native factory ownership and scoped calls; no loading at import."""
+from functools import partial
 import os
 
 import numpy as np
 
 from .errors import InputError, RuntimeFailure
 from .ld import _array_unchecked, _execution_mode_name
+
+
+class _Bound(partial):
+    """A point ID bound once, also available to diagnostics."""
+    @property
+    def token(self):
+        return self.args[0]
+
+
+class _HandleBindings:
+    def __init__(self, lib):
+        self._lib = lib
+        self._scope = None
+
+    def __getattr__(self, name):
+        return getattr(self._lib, name)
 
 
 class _NativeOwner:
@@ -34,9 +51,18 @@ class _NativeStepper(_NativeOwner):
     def execution_mode(self):
         return self._execution_mode
 
+    def _step_endpoint(self, A):
+        return self.advance(self.A, A)
+
     def _performance_endpoints(self, old, new):
         if self.closed or self.failed or self.steps >= self.capacity:
             raise InputError('closed, failed or exhausted ' + self._state_name + ' state')
+        # Native Aold is intent(in). Only borrow the state's accepted buffer,
+        # never an arbitrary caller's array. Anew becomes owned on success.
+        if (old is self.A and type(old) is np.ndarray and old.shape == (3,)
+                and old.dtype == np.float64 and old.flags.c_contiguous and old.flags.aligned
+                and type(new) is np.ndarray and new.shape == (3,) and new.dtype == np.float64):
+            return old, new.copy()
         return _array_unchecked(old, 'old A', (3,)), _array_unchecked(new, 'new A', (3,))
 
     def _call_performance(self, fn, *args):
@@ -92,13 +118,20 @@ def _directory_call(lib,comm,work,fn,*args,field_scope=False):
 def _bind_performance_directory(lib):
     """Validate the directory ABI. Performance callers retain both functions."""
     import ctypes as c
+    # Cache only the shared wrapper's ABI setup. Recheck the protocol and
+    # enter/leave the point's directory on every checked call.
+    cached = lib._scope if isinstance(lib, _HandleBindings) else None
     query = getattr(lib, 'sp_io_directory_protocol', None)
-    if query is not None:
+    if query is not None and cached is None:
         query.argtypes = []
         query.restype = c.c_int
     if query is None or query() != 3:
         raise InputError('runtime requires directory protocol3; rebuild or install a matching runtime')
+    if cached is not None:
+        return cached
     enter=lib.sp_io_directory_enter;leave=lib.sp_io_directory_leave
     enter.argtypes=[c.c_char_p];enter.restype=c.c_int
     leave.argtypes=[];leave.restype=None
+    if isinstance(lib, _HandleBindings):
+        lib._scope = enter, leave
     return enter,leave
