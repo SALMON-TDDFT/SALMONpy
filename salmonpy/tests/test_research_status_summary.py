@@ -104,6 +104,32 @@ class StatusSummaryTests(ResearchTests):
         self.assertEqual(self.next(), [('human', 'reconcile_attempt')])
         self.assertIsNone(self.summary()['next_actions'][0]['command'])
 
+    def test_unimported_checker_source_is_read_once_per_status(self):
+        from pathlib import Path
+        self.ready()
+        self.ready()
+        checker = self.api._checker_identity()
+        checker['sources'].pop('preparation.py')
+        read = Path.read_bytes
+        reads = []
+
+        def observe(path):
+            data = read(path)
+            if path.name == 'preparation.py':
+                reads.append(path)
+                if len(reads) > 1:
+                    return data + b' '
+            return data
+
+        with patch.object(self.api, '_available_checker', return_value=checker), patch.object(
+                Path, 'read_bytes', observe):
+            for count, expected in enumerate(('current', 'stale'), 1):
+                records = self.api.status(self.project)['proposals']
+                self.assertEqual([v['audit_status'] for v in records.values()], [expected] * 2)
+                self.assertEqual(len(reads), count)
+            self.assertRaisesRegex(ValueError, 'stale', self.api.display, self.project)
+            self.assertEqual(len(reads), 3)
+
     def test_status_checks_review_packet_once_per_read(self):
         self.ready()
         self.api.display(self.project)
