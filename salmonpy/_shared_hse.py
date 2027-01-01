@@ -6,6 +6,8 @@ import ctypes as c
 import hashlib
 import json
 import numpy as np
+from ._native_group import _NativeOwner
+from .ld import _execution_mode_name
 
 from ._hse_quarantine import _AllocationComm, _AllocationGroup, _quarantine
 from .errors import InputError, InputTypeError, RuntimeFailure
@@ -83,7 +85,7 @@ class _Lease:
         self._release_phase = "released"
 
 
-class NativeFastHSEModel:
+class NativeFastHSEModel(_NativeOwner):
     """One immutable material/symmetry model and shared host-MPI lease; states evolve independently.
 
     Construct with NativeFastHSEBackend.open_model. close prevents new states;
@@ -91,7 +93,6 @@ class NativeFastHSEModel:
     are collective/main-thread. No state or file is finalized by Python GC.
     """
     def __init__(self,native,lib,work,dt,capacity,propagator,backend_identity,manifest,*,symmetry=False,execution_mode="performance",decomposition=None,orbital_repartition=False,manager=None,prepared_input_sha256=None):
-        from .ld import _execution_mode_name
         self._default_execution_mode=_execution_mode_name(execution_mode)
         self._native=native;self.lib=lib;self.work=work
         self.dt=dt;self.capacity=capacity;self.propagator=propagator
@@ -111,11 +112,6 @@ class NativeFastHSEModel:
         self.identity='salmonpy.shared-fast-hse/1/'+hashlib.sha256(
             json.dumps([backend_identity,manifest],sort_keys=True).encode()).hexdigest()
 
-    def _call(self,fn,*args):
-        from ._native_group import _directory_call
-        self._native._live()
-        return _directory_call(self.lib,self._native.context.solver_comm,self.work,fn,*args)
-
     @property
     def _allocation_pool(self):
         # Registered models share one native handle table.
@@ -128,7 +124,6 @@ class NativeFastHSEModel:
         error=None
         try:
             _quarantine.check(self._allocation_pool)
-            from .ld import _execution_mode_name
             execution_mode=_execution_mode_name(self._default_execution_mode if execution_mode is None else execution_mode)
             if execution_mode=='performance':
                 vector=np.ctypeslib.ndpointer(dtype=np.float64,shape=(3,),flags='C_CONTIGUOUS')

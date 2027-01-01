@@ -32,7 +32,6 @@ from .timing import TimeSpec, InputPort, OutputPort, matter_timing, charge_sign,
 
 #: SALMON ``cspeed_au`` (inverse fine-structure constant), atomic units.
 SPEED_OF_LIGHT = 137.035999084
-_PI = 3.141592653589793
 
 
 __all__ = ['SPEED_OF_LIGHT', 'Transverse', 'Longitudinal', 'ThinFilm', 'Multiscale1D',
@@ -398,7 +397,8 @@ class Multiscale1D:
 
 
 class _Multiscale1DState(_FieldState):
-    __slots__ = ('_model', '_is', '_ie', '_old', '_cur', '_new', '_j', '_inc', '_step_kernel', '_electric_kernel')
+    __slots__ = ('_model', '_cells', '_boundaries', '_old', '_cur', '_new', '_j',
+                 '_next_A', '_next_j', '_inc', '_step_kernel', '_electric_kernel')
     _HISTORY = 'SALMON incident(): cells <= 0 prefilled at -3dt..-dt, one update to t=0; j_em = 0'
     _INTEGRATOR = "SALMON 1D Weyl gauge (fdtd_weyl_gauge.f90), centered E at (n-1)*dt"
 
@@ -412,44 +412,46 @@ class _Multiscale1DState(_FieldState):
         self._model = model
         self._step_kernel=kernel_function('sp_field_weyl_step',[ct.c_int,ct.c_double,ct.c_double]+[ct.c_int]*3+[ct.c_void_p]*6)
         self._electric_kernel=kernel_function('sp_field_centered_e',[ct.c_int,ct.c_double]+[ct.c_void_p]*3)
-        h = model.spacing; c = SPEED_OF_LIGHT
-        self._is = 1-model.vacuum[0]; self._ie = model.cells+model.vacuum[1]
-        size = self._ie-self._is+3  # interior plus one ghost cell each side
-        # Incident samples at the left boundary, n = -1 .. steps+2 (SALMON Ac_inc(:, -1:nt+2)).
-        n = np.arange(-1, steps+3)
-        self._inc = _evaluate(model.incident, n*dt - (self._is-0.5)*h/c)
+        left, right = model.vacuum
+        size = left + model.cells + right + 2  # one ghost cell per side
+        self._cells = slice(left + 1, left + 1 + model.cells)
+        self._boundaries = tuple(_BOUNDARIES.index(side) for side in model.boundaries)
+
+        # Incident samples start at step -1, half a cell inside the left ghost.
+        n = np.arange(-1, steps + 3)
+        self._inc = _evaluate(model.incident, n * dt - (0.5 - left) * model.spacing / SPEED_OF_LIGHT)
         if np.any(self._inc[:, 0] != 0):
             raise InputError('incident wave must be transverse: x is the propagation axis')
-        # Prefill i = is-1 .. 0 with the incoming wave at t = -dt, -2dt, -3dt.
-        self._new = np.zeros((size, 3)); self._cur = np.zeros((size, 3)); self._old = np.zeros((size, 3))
-        left = np.arange(self._is-1, 1)
-        k = left - (self._is-1)
+
+        self._new = np.zeros((size, 3))
+        self._cur = np.zeros_like(self._new)
+        self._old = np.zeros_like(self._new)
+        delay = np.arange(-left, 1) * model.spacing / SPEED_OF_LIGHT
         for array, t0 in ((self._new, -dt), (self._cur, -2*dt), (self._old, -3*dt)):
-            values = _evaluate(model.incident, t0 - left*h/c)
+            values = _evaluate(model.incident, t0 - delay)
             if np.any(values[:, 0] != 0):
                 raise InputError('incident wave must be transverse: x is the propagation axis')
-            array[k] = values
-        self._j = np.zeros((size, 3))
-        # One update to the t=0 profile (SALMON: itt=0 weyl_calc with j_em=0).
-        self._old, self._cur, self._new = self._update(self._cur, self._new, self._j, 0)
+            array[:left + 1] = values
+
+        # Trial buffers stay outside snapshots. Rotate only after a successful update.
+        self._j = np.zeros_like(self._new)
+        self._next_j = np.zeros_like(self._new)
+        self._next_A = np.empty_like(self._new)
+        self._propagate(0)
+        self._rotate()
         self._n = 0
-        self._A = self._macro(self._new)
+        self._A = self._new[self._cells]
 
-    def _macro(self, a):
-        start = 1-(self._is-1)
-        return a[start:start+self._model.cells].copy()
+    def _propagate(self, step):
+        self._check_update(self._step_kernel(
+            len(self._new), self.dt, self._model.spacing, *self._boundaries,
+            int(self.execution_mode == 'checked'), self._cur.ctypes.data, self._new.ctypes.data,
+            self._next_j.ctypes.data, self._inc[step + 1].ctypes.data, self._inc[step].ctypes.data,
+            self._next_A.ctypes.data))
 
-    def _inc_at(self, itt):
-        return self._inc[itt+1]  # array starts at n=-1
-
-    def _update(self, cur_prev, new_prev, j, itt):
-        """One SALMON dt_evolve_Ac_1d call; returns (old, cur, new) after the update."""
-        result=np.empty_like(new_prev)
-        left,right=(('abc','pec','periodic').index(v) for v in self._model.boundaries)
-        self._check_update(self._step_kernel(len(new_prev),self.dt,self._model.spacing,left,right,
-            int(self.execution_mode=='checked'),cur_prev.ctypes.data,new_prev.ctypes.data,j.ctypes.data,
-            self._inc_at(itt).ctypes.data,self._inc_at(itt-1).ctypes.data,result.ctypes.data))
-        return cur_prev,new_prev,result
+    def _rotate(self):
+        self._old, self._cur, self._new, self._next_A = self._cur, self._new, self._next_A, self._old
+        self._j, self._next_j = self._next_j, self._j
 
     @property
     def x(self):
@@ -470,15 +472,10 @@ class _Multiscale1DState(_FieldState):
         return result
 
     def _advance(self, J):
-        itt = self._n+1
-        j = np.zeros_like(self._j)
-        if self._n > 0:
-            start = 1-(self._is-1)
-            j[start:start+self._model.cells] = J  # SALMON j_em = -curr: charge current
-        old, cur, new = self._update(self._cur, self._new, j, itt)
-        def commit():
-            self._old, self._cur, self._new, self._j = old, cur, new, j
-        return self._macro(new), commit
+        # Vacuum and ghost currents stay zero. A restored step zero ignores j(0).
+        self._next_j[self._cells] = J if self._n else 0.0
+        self._propagate(self._n + 1)
+        return self._next_A[self._cells], self._rotate
 
 
 # ---------------------------------------------------------------------------
@@ -533,12 +530,13 @@ def couple(matter, field_model, *, dt, steps, output_directory=None, execution_m
     converted j = -J_matter, the only adapter.
     Matter states are closed on return, also on failure.
     """
-    execution_mode=_execution_mode_name(execution_mode)
-    parser=_array if execution_mode=="checked" else _array_unchecked
     from .ld import _checked_state
-    fstate = (_checked_state(field_model, dt=dt, steps=steps) if execution_mode=="checked"
-              else _performance_state(field_model,dt=dt,steps=steps))
-    dt = fstate.dt; steps = fstate.config.steps; P = fstate.points
+    execution_mode = _execution_mode_name(execution_mode)
+    checked = execution_mode == 'checked'
+    parser = _array if checked else _array_unchecked
+    new_state = _checked_state if checked else _performance_state
+    fstate = new_state(field_model, dt=dt, steps=steps)
+    dt, steps, P = fstate.dt, fstate.config.steps, fstate.points
     if isinstance(matter, (list, tuple)):
         if len(matter) != P: raise InputError(f'expected {P} matter initial states, one per field point')
         initials = tuple(matter)
@@ -550,16 +548,17 @@ def couple(matter, field_model, *, dt, steps, output_directory=None, execution_m
         from pathlib import Path
         output_path = str(Path(output_directory).expanduser().resolve())
         if Path(output_path).exists(): raise FileExistsError(output_path)
-    states = []; signs = []; matter_records = []
+    states, signs, matter_records = [], [], []
+    state_ids = set()
     field_timing = fstate.timing
     try:
         A = np.empty((steps+1, P, 3)); J = np.empty((steps+1, P, 3))
         A[0] = fstate.A
         for p, initial in enumerate(initials):
-            options=dict(dt=dt,time0=0.,initial_A=A[0,p].copy())
-            state=(_checked_state(initial, **options) if execution_mode=="checked"
-                   else _performance_state(initial,**options))
-            if any(state is s for s in states): raise InputError('matter backend reused one state for two points')
+            state = new_state(initial, dt=dt, time0=0., initial_A=A[0, p].copy())
+            if id(state) in state_ids:
+                raise InputError('matter backend reused one state for two points')
+            state_ids.add(id(state))
             states.append(state)
             spec = matter_timing(state, dt)
             sign = charge_sign(spec)
@@ -567,13 +566,17 @@ def couple(matter, field_model, *, dt, steps, output_directory=None, execution_m
             # The only conversion: a backend declaring SALMON matter current J -> electric j.
             signs.append(sign)
             matter_records.append(spec.to_dict())
-            J[0, p] = signs[p]*parser(state.current, 'initial current', (3,))
-        for n in range(steps):
-            A[n+1] = fstate.step(J[n])
-            t = (n+1)*dt
+            J[0, p] = sign * parser(state.current, 'initial current', (3,))
+        del state_ids
+        for n in range(1, steps + 1):
+            A[n] = fstate.step(J[n - 1])
+            if checked:
+                t = n * dt
+                atol = max(1e-8 * dt, 16 * np.finfo(float).eps * n * max(t, dt))
             for p, state in enumerate(states):
-                J[n+1, p] = signs[p]*parser(state.step(A[n+1, p].copy()), 'current', (3,))
-                if execution_mode=="checked" and (not np.isfinite(state.time) or not np.isclose(state.time, t, rtol=0, atol=max(1e-8*dt, 16*np.finfo(float).eps*(n+1)*max(t, dt)))):
+                current = state.step(A[n, p].copy())
+                J[n, p] = signs[p] * parser(current, 'current', (3,))
+                if checked and (not np.isfinite(state.time) or not np.isclose(state.time, t, rtol=0, atol=atol)):
                     raise InputError('matter state time does not match the field clock')
         time = np.arange(steps+1)*dt
         timing = {'field': field_timing.to_dict(), 'matter': matter_records}

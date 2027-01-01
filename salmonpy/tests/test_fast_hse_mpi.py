@@ -342,7 +342,7 @@ class NativeFastHSETests(unittest.TestCase):
 
     def backend(self):return NativeFastHSEBackend(self.record,self.root)
 
-    def state(self):
+    def state(self, mode="checked"):
         comm=FakeComm()
         native=SimpleNamespace(context=SimpleNamespace(solver_comm=comm),_live=lambda:None,close=lambda:None)
         calls=[]
@@ -358,16 +358,15 @@ class NativeFastHSETests(unittest.TestCase):
                             sp_fast_hse_info=info,sp_fast_hse_close=lambda:0,
                             sp_io_directory_protocol=lambda:3,sp_io_directory_enter=lambda p:0,sp_io_directory_leave=lambda:None)
         state=_State(native,lib,self.root,.01,3,'hse_taylor4',decomposition=(comm.size,1,1,1,1),
-                     execution_mode='checked')
+                     execution_mode=mode)
         state.initialized=True
         return state,calls
 
     def test_coupled_vector_potential_projection(self):
         from salmonpy.material_response import _StepAdapter
         for mode in ('checked', 'performance'):
-            state,calls = self.state()
+            state,calls = self.state(mode)
             state._current_projector = np.diag([0.,0.,1.])
-            state._execution_mode = mode
             state.lib.sp_fast_hse_step_performance = state.lib.sp_fast_hse_step
             state._call_performance = lambda fn,*args: fn(*args)
             adapter = _StepAdapter(state)

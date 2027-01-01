@@ -170,6 +170,8 @@ class FieldAdapter:
             raise InputError('backend lacks the selected stepping method')
         self._state = state
         self._contract = contract
+        from ._hse_geometry import endpoint_projector
+        self._project = endpoint_projector(state) if legacy_quantity == "A" else None
         self._quantity = legacy_quantity
         self._steps = _index(step_index)
         self._failed = False
@@ -207,9 +209,8 @@ class FieldAdapter:
         try:
             if self._quantity is not None:
                 value = getattr(fields, self._quantity).value
-                if self._quantity == 'A':
-                    from ._hse_geometry import material_endpoint
-                    value = material_endpoint(self._state, value)
+                if self._project is not None:
+                    value = self._project(value)
                 result = self._state.step(value.copy())
             else:
                 selected = FieldPacket(**{q:getattr(fields,q) for q in self._contract.units})

@@ -17,6 +17,7 @@ import uuid
 
 from . import research, research_attempts as attempts
 from .errors import InputError
+from .research import _json_digest as _hash
 
 DUPLICATE, RECORD_ERROR, MISMATCH, CANCELLED, RESTART = 80, 81, 82, 83, 84
 _SCOPE = ('proposal_id', 'proposal_sha256', 'request_id', 'case_id', 'case_key', 'kind')
@@ -24,10 +25,6 @@ _SCOPE = ('proposal_id', 'proposal_sha256', 'request_id', 'case_id', 'case_key',
 
 def _now():
     return datetime.now(timezone.utc).isoformat()
-
-
-def _hash(value):
-    return research._digest(research._bytes(value))
 
 
 def _sync(directory):

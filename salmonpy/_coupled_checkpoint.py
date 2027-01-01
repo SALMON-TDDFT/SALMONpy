@@ -2098,12 +2098,11 @@ def _compatibility(world, coupled, *, restore, saved=None, available_files=None,
 
 class _SnapshotCandidate:
     """Detached endpoint-model state; no original handle is restored in place."""
-    def __init__(self, state, item, step, A, adapter, owner_plan):
+    def __init__(self, state, item, step, A, owner_plan):
         self.original = state
         self.item = item
         self.step = step
         self.A = A
-        self.adapter = adapter
         self.owner_plan = owner_plan
         self.raw = None
         self.state = None
@@ -2113,9 +2112,9 @@ class _SnapshotCandidate:
         from salmonpy.sbe import SBEState
         raw = self.original._raw
         if isinstance(raw, SBEState):
-            self.raw = raw._initial.new_state(dt=raw.dt,time0=raw._time0,execution_mode=raw._execution_mode)
+            self.raw = raw._initial.new_state(dt=raw.dt,time0=raw._time0,execution_mode=raw.execution_mode)
         else:
-            self.raw = raw._material.new_state(dt=raw.dt,initial_field=raw.config.initial_field,execution_mode=raw._execution_mode)
+            self.raw = raw._material.new_state(dt=raw.dt,initial_field=raw.config.initial_field,execution_mode=raw.execution_mode)
         token = raw.snapshot()
         item = self.item
         payload = tuple((n,tuple(shape),dtype,order,bytes.fromhex(hexdata))
@@ -2129,8 +2128,8 @@ class _SnapshotCandidate:
         self.state = copy(self.original)
         self.state._raw = self.raw
         self.state._steps = self.step
-        self.new_adapter = copy(self.adapter)
-        self.new_adapter.state = self.state
+        from .material_response import _StepAdapter
+        self.new_adapter = _StepAdapter(self.state)
         self.new_adapter.A = self.A
         for index, old in enumerate(self.owner_plan):
             if old is raw:
@@ -2252,12 +2251,14 @@ def _restore_protected(world,coupled,root,data,compatibility,verification,histor
                 prepared=state._prepared
                 if id(prepared) not in owners:
                     owners[id(prepared)]=(prepared,list(prepared.live))
-                candidate=_SnapshotCandidate(state,data['states'][str(point)],step,A,adapter,owners[id(prepared)][1])
+                candidate=_SnapshotCandidate(state,data['states'][str(point)],step,A,owners[id(prepared)][1])
                 snapshots.append((point,candidate))
             targets[point]=CheckpointTarget(participant['states'][str(point)],stage_restore=candidate.stage,
                 discard_restore=lambda unused,candidate=candidate:candidate.discard())
-            replacement=copy(adapter);replacement.A=A
-            adapters[point]=replacement
+            if not isinstance(candidate, _SnapshotCandidate):
+                replacement = copy(adapter)
+                replacement.A = A
+                adapters[point]=replacement
         response_A = _material_values(r, data, response_A)
         holder=CheckpointState(field=field,states=r.states)
         validation=verification

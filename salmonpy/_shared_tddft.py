@@ -4,9 +4,10 @@ import hashlib
 import json
 from pathlib import Path
 import numpy as np
+from ._native_group import _NativeOwner
+from .ld import _execution_mode_name
 from .errors import InputError,InputTypeError,RuntimeFailure
-from .sbe import _integer
-from .fast_hse import _positive,_relative
+from .fast_hse import _relative
 from .bands import _input_groups
 from ._hse_geometry import _string
 
@@ -99,10 +100,9 @@ class _Lease:
         self.closed=True;self.model._states.discard(self.state);self.model._detach_if_unused()
 
 
-class NativeTDDFTModel:
+class NativeTDDFTModel(_NativeOwner):
     """One immutable full-k model, common dt/capacity/decomposition, independent states."""
     def __init__(self,native,lib,work,initial,dt,decomposition,identity,base,*,execution_mode="performance",spin_orbit=False):
-        from .ld import _execution_mode_name
         self._default_execution_mode=_execution_mode_name(execution_mode)
         self._spin_orbit=spin_orbit
         self._native=native;self.lib=lib;self.work=work;self._initial=initial
@@ -118,16 +118,10 @@ class NativeTDDFTModel:
     def decomposition(self):return self._decomposition
     @property
     def initial(self):return self._initial
-    def _call(self,fn,*args):
-        from ._native_group import _directory_call
-        self._native._live()
-        return _directory_call(self.lib,self._native.context.solver_comm,self.work,fn,*args)
     def new_state(self,point_id=None,*,execution_mode=None):
-        from .embedded_tddft import _NativeState
         from .material_response import _response_timing
         comm=self._native.context.solver_comm;error=None
         try:
-            from .ld import _execution_mode_name
             execution_mode=_execution_mode_name(self._default_execution_mode if execution_mode is None else execution_mode)
             self._native._live()
             if execution_mode=='performance':
@@ -243,11 +237,13 @@ class _SharedState(_NativeState):
         self.steps=step.value;self.A=A.copy();self.current=j.copy()
     @property
     def dt(self):return self.native.model.dt
+    def _advance_checked(self, old, new):
+        _agree(self.native.context.solver_comm,'real A vectors required' if np.iscomplexobj(old) or np.iscomplexobj(new) else None)
+        return super()._advance_checked(old, new)
+
     def advance(self,old,new):
-        if self.execution_mode=='checked':
-            _agree(self.native.context.solver_comm,'real A vectors required' if np.iscomplexobj(old) or np.iscomplexobj(new) else None)
         result=super().advance(old,new);self.current=result.copy();return result
-    def step(self,A):return self.advance(self.A.copy(),A)
+    def step(self,A):return self.advance(self.A,A)
     @property
     def time(self):return self.steps*self.dt
     def checkpoint(self,path,restore=False):

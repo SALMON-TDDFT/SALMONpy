@@ -145,32 +145,39 @@ def _atoms(root,groups,cell,natom,nelem):
 
 
 def material_endpoint(state, value):
-    """Map a coupled A/c sample to the retained Cartesian subspace."""
+    project = endpoint_projector(state)
+    return value if project is None else project(value)
+
+
+def endpoint_projector(state):
+    """Prepare the fixed Cartesian projection once per coupled state."""
     matrix = getattr(state, '_current_projector', None)
     if matrix is None:
-        return value
-    a = np.asarray(value)
-    if a.shape != (3,) or a.dtype.kind not in 'fiu':
-        _fail('invalid coupled A/c')
-    # The state owns the immutable projector validated at initialization.
-    p = np.asarray(matrix, dtype=np.float64)
-    a = np.asarray(a, dtype=np.float64)
-    if not np.isfinite(a).all():
-        _fail("nonfinite coupled A/c")
-    # Coordinate masks need no arithmetic. Preserve signed zero on free axes.
-    if (p[0,1] == p[0,2] == p[1,0] == p[1,2] == p[2,0] == p[2,1] == 0.
-            and all(x in (0., 1.) for x in p.diagonal())):
-        return np.where(p.diagonal() == 1., a, 0.)
-    # After near cancellation, a roundoff residual normal to the invariant
-    # subspace can dominate the direction check. Reproject before normalization.
-    with np.errstate(over='ignore', invalid='ignore'):
-        result = p @ (p @ a)
-    if not np.isfinite(result).all():
-        _fail('nonfinite projected A/c')
-    for i in range(3):
-        if p[i, i] == 1. and p[i, (i+1)%3] == p[i, (i+2)%3] == 0.:
+        return None
+    p = np.array(matrix, dtype=np.float64, copy=True)
+    free = tuple(i for i in range(3) if p[i,i] == 1. and p[i,(i+1)%3] == p[i,(i+2)%3] == 0.)
+    mask = p.diagonal() == 1.
+    coordinate = np.array_equal(p, np.diag(mask))
+
+    def project(value):
+        a = np.asarray(value)
+        if a.shape != (3,) or a.dtype.kind not in 'fiu':
+            _fail('invalid coupled A/c')
+        a = np.asarray(a, dtype=np.float64)
+        if not np.isfinite(a).all():
+            _fail('nonfinite coupled A/c')
+        if coordinate:
+            return np.where(mask, a, 0.)
+        # Reproject after near cancellation and preserve signed zero on free axes.
+        with np.errstate(over='ignore', invalid='ignore'):
+            result = p @ (p @ a)
+        if not np.isfinite(result).all():
+            _fail('nonfinite projected A/c')
+        for i in free:
             result[i] = a[i]
-    return result
+        return result
+
+    return project
 
 
 def validate_current_projector(matrix):

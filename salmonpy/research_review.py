@@ -4,7 +4,6 @@ These normalized records are not a Codex or Claude transport protocol. A claimed
 human origin, event ID or complete display is not authenticated by this module.
 No live host adapter is enabled and no review record is execution permission.
 """
-import json
 
 from . import research
 from .errors import InputError
@@ -19,7 +18,7 @@ _CONFIRMATION_FIELDS = {
 def _event(value, fields):
     if not isinstance(value, dict) or set(value) != fields:
         raise InputError('unexpected host event fields; verified-origin claims are not accepted')
-    result = json.loads(research._bytes(value))
+    result = research._json_copy(value)
     if result['host'] not in ('codex', 'claude'):
         raise InputError('host must be codex or claude')
     for key in ('conversation_id', 'event_id'):
@@ -30,7 +29,7 @@ def _event(value, fields):
 
 def _envelope(event):
     value = {'event': event, 'source_verification': 'unverified'}
-    value['sha256'] = research._digest(research._bytes(value))
+    value['sha256'] = research._json_digest(value)
     return value
 
 
@@ -39,7 +38,7 @@ def _unpack(value):
         raise InputError('invalid host event record')
     unsigned = {key: item for key, item in value.items() if key != 'sha256'}
     if (value['source_verification'] != 'unverified'
-            or value['sha256'] != research._digest(research._bytes(unsigned))):
+            or value['sha256'] != research._json_digest(unsigned)):
         raise InputError('host event checksum or provenance differs')
     return value['event']
 
@@ -115,20 +114,25 @@ def record_host_presentation(directory, event):
     with research._locked(directory) as (root, project):
         _current_packet(root, project)
         event = _check_presentation(event, project['displayed'])
-        value = _envelope(event)
-        previous = project.get('host_presentation')
-        history = project.setdefault('host_presentation_history', [])
-        for stored in history:
-            older = _unpack(stored)
-            if _key(older) == _key(event):
-                if stored != value or previous != value:
-                    raise InputError('presentation event cannot be changed or replayed as the latest display')
-                return json.loads(research._bytes(value))
-        project['host_presentation'] = value
-        history.append(value)
-        project['generation'] += 1
-        research._save(root, project)
-        return json.loads(research._bytes(value))
+        return _store_presentation(root, project, event, latest=project, key='host_presentation',
+                                   history=project.setdefault('host_presentation_history', []))
+
+
+def _store_presentation(root, project, event, *, latest, key, history):
+    """A repeated event is valid only while it is still the latest for its scope."""
+    value = _envelope(event)
+    event_key = _key(event)
+    for stored in history:
+        if _key(_unpack(stored)) != event_key:
+            continue
+        if stored != value or latest.get(key) != value:
+            raise InputError('presentation event cannot be changed or replayed as the latest display')
+        return research._json_copy(value)
+    latest[key] = value
+    history.append(value)
+    project['generation'] += 1
+    research._save(root, project)
+    return research._json_copy(value)
 
 
 def record_host_confirmation(directory, event):

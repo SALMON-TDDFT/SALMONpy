@@ -3,7 +3,6 @@
 No host provenance is authenticated here. No candidate becomes adoption or
 response permission, even when all supplied identifiers match.
 """
-import json
 from pathlib import Path
 
 from . import research, research_gs, research_review
@@ -78,17 +77,16 @@ def _packet(root, project, binding):
     # V1 embedded the display-time proposal. Preserve that exact evidence
     # only for the same completion, without inferring a reservation-time audit.
     existing = project.get('gs_review_packets', {}).get(_review_key(project, binding))
-    if (not reserved and existing is not None and 'plan' in existing['proposal']
-            and existing['completion']['id'] == completion['id']):
+    legacy = (not reserved and existing is not None and 'plan' in existing['proposal']
+              and existing['completion']['id'] == completion['id'])
+    if legacy:
         embedded = existing['proposal']
         reference = {'sha256': embedded.get('audit_sha256'),
                      'report': {'not_checked': embedded.get('not_checked')}}
         value['proposal'] = research._review_packet(project, record['proposal'], reference)
-        value['packet_sha256'] = research._digest(research._bytes(value))
-        if research._bytes(existing) != research._bytes(value):
-            raise InputError('legacy GS review packet binding or checksum differs')
-        return value
-    value['packet_sha256'] = research._digest(research._bytes(value))
+    value['packet_sha256'] = research._json_digest(value)
+    if legacy and research._bytes(existing) != research._bytes(value):
+        raise InputError('legacy GS review packet binding or checksum differs')
     return value
 
 
@@ -103,7 +101,7 @@ def _review_key(project, binding):
     if packet is None or (packet['proposal']['proposal_id'] == binding['proposal_id']
                           and packet['completion']['id'] == identifier):
         return request
-    return research._digest(research._bytes(dict(binding, completion_id=identifier)))
+    return research._json_digest(dict(binding, completion_id=identifier))
 
 
 def _current(root, project, binding):
@@ -130,7 +128,7 @@ def prepare_review(directory, *, proposal_id, proposal_sha256, request_id, compl
             packets[key] = packet
             project['generation'] += 1
             research._save(root, project)
-        return json.loads(research._bytes(packet))
+        return research._json_copy(packet)
 
 
 def record_presentation(directory, event, *, proposal_id, proposal_sha256, request_id):
@@ -139,21 +137,9 @@ def record_presentation(directory, event, *, proposal_id, proposal_sha256, reque
     with research._locked(directory) as (root, project):
         packet = _current(root, project, binding)
         event = research_review._check_presentation(event, packet)
-        value = research_review._envelope(event)
-        key = _review_key(project, binding)
-        presentations = project.setdefault('gs_review_presentations', {})
-        history = project.setdefault('gs_review_display_history', [])
-        for stored in history:
-            older = research_review._unpack(stored)
-            if research_review._key(older) == research_review._key(event):
-                if stored != value or presentations.get(key) != value:
-                    raise InputError('GS display cannot change scope or be replayed as latest')
-                return json.loads(research._bytes(value))
-        presentations[key] = value
-        history.append(value)
-        project['generation'] += 1
-        research._save(root, project)
-        return json.loads(research._bytes(value))
+        return research_review._store_presentation(
+            root, project, event, latest=project.setdefault('gs_review_presentations', {}),
+            key=_review_key(project, binding), history=project.setdefault('gs_review_display_history', []))
 
 
 def _presentation(root, project, binding):
@@ -398,7 +384,7 @@ def _chat_target(project, packet):
 
 
 def _chat_reply(display):
-    return 'ADOPT GS ' + display['completion_id'] + ' ' + research._digest(research._bytes(display))[:24]
+    return 'ADOPT GS ' + display['completion_id'] + ' ' + research._json_digest(display)[:24]
 
 
 def _read_chat_display(project, key):

@@ -390,15 +390,16 @@ def _response_timing(dt,integrator):
 class _StepAdapter:
     """Retain accepted A for legacy two-endpoint callbacks."""
     def __init__(self, state):
+        from ._hse_geometry import endpoint_projector
         self.state = state
+        self._project = endpoint_projector(state)
+        self._step = getattr(state, 'step', None)
         self.A = np.zeros(3)
 
     def step(self, A):
-        if getattr(self.state, '_current_projector', None) is not None:
-            from ._hse_geometry import material_endpoint
-            A = material_endpoint(self.state, A)
-        callback = getattr(self.state, 'step', None)
-        result = callback(A.copy()) if callback is not None else self.state.advance(self.A.copy(), A.copy())
+        if self._project is not None:
+            A = self._project(A)
+        result = self._step(A.copy()) if self._step is not None else self.state.advance(self.A.copy(), A.copy())
         self.A = A.copy()
         return result
 
@@ -854,15 +855,16 @@ class ResponseSession:
             errors=context.solver_comm.allgather(error)
             if any(errors): error=str(errors);break
             self.states[point]=state
-            self._adapters[point] = _StepAdapter(state)
-            if self._field_contracts is not None:
-                try:
+            try:
+                if self._field_contracts is None:
+                    self._adapters[point] = _StepAdapter(state)
+                else:
                     from .field_input import FieldAdapter
                     self._adapters[point]=FieldAdapter(state,self._field_contracts[point])
                     declared=getattr(state,'timing',None)
                     if declared is not None and declared.outputs!=self._field_contracts[point].timing.outputs:
                         raise InputError('backend output timing differs from charge-current contract')
-                except Exception as exc: error=f'{type(exc).__name__}: {exc}'
+            except Exception as exc: error=f'{type(exc).__name__}: {exc}'
             errors=context.solver_comm.allgather(error)
             if any(errors): error=str(errors);break
         # The preceding group vote agrees whether creation succeeded.

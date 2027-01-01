@@ -36,6 +36,23 @@ def proposal():
     }
 
 
+class ResearchJsonTests(unittest.TestCase):
+    def test_strict_read_without_reserializing_plain_records(self):
+        from salmonpy import research
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'research.json'
+            path.write_text('["日本語", 1e-300, -0.0]', encoding='utf-8')
+            with patch.object(json, 'dumps', side_effect=AssertionError):
+                self.assertEqual(research._read(path), ['日本語', 1e-300, -0.0])
+            path.write_text(r'"\uD83D\ude00"', encoding='utf-8')
+            self.assertEqual(research._read(path), '\U0001f600')
+            for raw in ('[1e999]', '-1e999', 'NaN', 'Infinity', '{"x":0,"x":1}',
+                        r'{"\ud800":0}', r'["\uDFFF"]'):
+                path.write_text(raw, encoding='utf-8')
+                with self.subTest(raw=raw), self.assertRaises(ValueError):
+                    research._read(path)
+
+
 @unittest.skipUnless(os.name == 'posix', 'Research writes currently require POSIX locking')
 class ResearchFixture(unittest.TestCase):
     """Shared setup and helpers without inheritable test methods."""
