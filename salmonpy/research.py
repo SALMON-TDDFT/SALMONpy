@@ -711,23 +711,30 @@ def inspect(directory):
 
 
 def _audit_status(record, checker):
+    return _audit_verdict(record, checker)[0]
+
+
+def _audit_verdict(record, checker):
+    """Return the status and its verified review record for this read only."""
     audit = record.get('audit')
     if audit is None:
-        return 'missing'
+        return 'missing', None
     if not _valid_audit(audit, record['proposal']) or audit['report'].get('status') != 'passed':
-        return 'failed'
+        return 'failed', None
     try:
-        _review_audit(record)
+        review = _review_audit(record)
     except (InputError, TypeError, AttributeError):
-        return 'failed'
-    return 'current' if _checker_matches(audit.get('checker'), checker) else 'stale'
+        return 'failed', None
+    if not _checker_matches(audit.get('checker'), checker):
+        return 'stale', None
+    return 'current', review
 
 
 class _PinMismatch(InputError):
     pass
 
 
-def _packet(root, state, *, checker=_LATEST):
+def _packet(root, state, *, verdict=None):
     record, entry = _entry(root, state)
     gaps = _gaps(entry['plan'])
     if gaps:
@@ -735,14 +742,15 @@ def _packet(root, state, *, checker=_LATEST):
     audit = record['audit']
     if not isinstance(audit, dict):
         raise InputError('current static audit required')
-    if checker is _LATEST:
-        checker = _available_checker()
-    if _audit_status(record, checker) != 'current':
+    if verdict is None:
+        verdict = _audit_verdict(record, _available_checker())
+    status, review = verdict
+    if status != 'current':
         raise InputError('static audit is failed or stale; inspect exact snapshots again')
     changed = _pin_mismatches(entry)
     if changed:
         raise _PinMismatch('pinned file changed or missing: ' + changed[0]['path'] + '; propose again')
-    return _review_packet(state, entry, _review_audit(record))
+    return _review_packet(state, entry, review)
 
 
 def _review_packet(state, entry, audit):
@@ -1308,11 +1316,14 @@ def status(directory):
     result['solver_started'] = False
     # Public summaries expose the detached plan while retaining full proposal evidence.
     checker = _available_checker() if state['proposals'] else None
-    result['proposals'] = {
-        key: dict(value, plan=value['proposal']['plan'], audit_status=_audit_status(value, checker))
-        for key, value in state['proposals'].items()
-    }
-    result['summary'] = _summary(root, state, result, checker)
+    result['proposals'] = {}
+    latest_verdict = None
+    for key, value in state['proposals'].items():
+        verdict = _audit_verdict(value, checker)
+        if key == state.get('latest'):
+            latest_verdict = verdict
+        result['proposals'][key] = dict(value, plan=value['proposal']['plan'], audit_status=verdict[0])
+    result['summary'] = _summary(root, state, result, latest_verdict)
     result['current_manual_confirmation'] = result['summary']['current_manual_confirmation']
     result['current_chat_confirmation'] = result['summary']['current_chat_confirmation']
     result['current_confirmation'] = result['summary']['current_confirmation']
@@ -1506,7 +1517,7 @@ def _conversation_digest():
     return _digest(value.encode('utf-8')) if value else _batch_conversation.get()
 
 
-def _summary(root, state, result, checker):
+def _summary(root, state, result, latest_verdict):
     """Advisory orientation derived from the records; never approval or verification.
 
     next_actions orders the Skill's harness steps by the first missing record.
@@ -1574,7 +1585,7 @@ def _summary(root, state, result, checker):
     }
     pin_error = None
     try:
-        packet = _packet(root, state, checker=checker)
+        packet = _packet(root, state, verdict=latest_verdict)
     except _PinMismatch as error:
         packet = None
         pin_error = str(error)
