@@ -5,7 +5,7 @@
   "scope": "single maintained complete solver; ordinary XC/HSE are build settings",
   "source_tree": "sources/solver",
   "source_tree_manifest": "source-trees/solver.json",
-  "source_tree_sha256": "65b3249d5b336e1656649650f1d182eaadb84c811ab94b2430cd3b2b8d576d8c",
+  "source_tree_sha256": "63a8907353fed4764270ab79c3683dea0e5e6a6c24370832a072de3318c334fc",
   "patch_sha256_role": "historical identity only; source_tree_sha256 binds the current complete source",
   "source_profile": "fast-pr",
   "interface_revision": "salmonpy-runtime/2",

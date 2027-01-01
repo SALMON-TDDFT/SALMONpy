@@ -1269,3 +1269,55 @@ CPを含む材料は座標指定のFDTD状態で使います。CPの物質蓄積
 E/Hや対応する流束・電流観測は利用できますが、NaNをエネルギー誤差ゼロと扱わないでください。
 
 CPの仕事形式の収支は `work_balance_history` を使います。蓄積量と熱の分離とは別です。
+
+## 通常格子TF/SFの真空・媒質検証
+
+このソースから再ビルドしたバッチ実行ファイルを使います。旧版は
+`wave_input='tfsf'` に対応していません。下の例は入力生成のみで、単位は原子単位です。
+既存の両方向に放射する面電流源は `PlaneWave` で引き続き使えます。
+
+```python
+from salmonpy.fdtd import FDTD, FDTDMPI, TFSF
+from salmonpy.fields import AcosPulse
+from salmonpy.geometry import Geometry, Grid
+
+pulse = AcosPulse(.001, 16., 1.2, start=.04, polarization=(.6, .8, 0.))
+grid = Grid((40, 40, 40), (2., 2., 2.))
+calc = FDTD(Geometry(grid, ()), (), .004, 448,
+            source=TFSF(pulse, axis=2, direction=1, margin=10),
+            observations=((1., 1., 1.), (1., 1., -21.)))
+text = FDTDMPI((4, 2, 2)).input_text(calc)
+```
+
+伝播軸は0/1/2、方向は+1または−1です。直線偏光のAcos2パルス1本を使い、伝播軸は両端PML、
+横方向は軸ごとに両端PMLまたは両端周期境界にします。再開・組み込みステップ実行には対応しません。全電場領域はPML軸で
+0始まりの `margin ... N-1-margin` です。周期軸では全域です。PML軸の両側にPMLの8セルを含め各10セル以上を確保します。
+観測点の補間範囲が界面をまたがないようにします。上の2点は順に全電場と散乱場を測ります。
+
+一次元補助Yee格子の駆動点は全電場領域の最初の添字から上流に2セルです。
+遠端からの反射が戻らないよう各ランクで総step数の半分だけ補助格子を延長します。
+ランク当たりのメモリはO(伝播軸の格子数＋step数)、演算量は最大でstep数の二乗に比例するため、
+短時間の検証に使います。離散波形との一致と連続解への収束を別々に確認し、規格化には
+引き続き実測した入射場を使います。
+
+各ランク1スレッドでパッケージをPythonから参照できる状態にし、ソース直下で
+`python tools/test_tfsf_mpi.py MPI_SALMON NEW_OUTPUT --refine` を実行します。
+面電流源の回帰比較には `--baseline OLD_MPI_SALMON` を追加します。
+
+`python tools/test_tfsf_material_mpi.py MPI_SALMON NEW_OUTPUT`
+
+平滑化なしの等方誘電体・Lorentz–Drude媒質は全電場領域内に置き、各TF/SF面の内側2セルを真空にします。
+16ランク試験では全6面PMLの有限物体の散乱場を全電磁場から真空分を引いた差と比較し、
+横方向を周期境界にした薄膜の反射率・透過率を伝達行列法と比較します。
+透過側では散乱場に位相を合わせた真空入射場を加えてから強度を求めます。
+
+## 座標格子でのTF/SF
+
+再ビルドしたネイティブライブラリを使い、全6面PMLの座標格子で
+`model.new_state(comm=comm, grid=(4,2,2), tfsf=TFSF(pulse,0,margin=10))` を呼びます。
+メモリ上のFDTDモデルにはゼロのCurrentSourceを設定します。軸別の不均一なセル幅を使い、
+各PMLとTF/SF面の間に2セル、全電場側にも真空を2セル確保します。
+等方誘電体とLDに対応します。入射は軸方向で、Eは整数時刻、Hは半ステップ先です。
+入射仕事を収支に含めていないためエネルギー収支判定は無効です。
+補助波源は状態作成時にだけ指定し、入力の保存・再開には対応しません。
+`mpiexec -n 16 python -m mpi4py tools/test_coordinate_tfsf_mpi.py` で検証できます。

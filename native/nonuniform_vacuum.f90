@@ -16,7 +16,7 @@ module salmonpy_nonuniform_vacuum
  use salmonpy_convergence_kernel,only:sp_local_grid_cfl
  implicit none
  private
- public :: sp_grid_session_save_pipe
+ public :: sp_grid_session_save_pipe,sp_grid_tfsf
  public::sp_vacuum_grid_check,sp_dielectric_grid_response,sp_ld_grid_response
  public::sp_tensor_grid_response,sp_tensor_ld_grid_response,sp_absorbing_grid_response
  type s_grid_ld
@@ -27,7 +27,13 @@ module salmonpy_nonuniform_vacuum
   real(8)::heat=0d0,work=0d0,work_error=0d0,relative_work_error=0d0
  end type
  ! Owned continuation: no replay and no process-wide active state.
+ type s_incident
+  integer::axis=0,sgn,origin,lo(3),hi(3)
+  real(8)::pol(6)
+  real(8),allocatable::e(:),b(:),ce(:),ch(:),drive(:)
+ end type
  type s_grid_continuation
+  type(s_incident)::wave
   logical::ready=.false.,tensor_active=.false.
   integer::step=0
   real(8)::length(3),minimum(3),initial_energy,limit,pi
@@ -525,6 +531,45 @@ contains
    sp_grid_session_save_pipe=1
  end function
 
+ ! The owned tile begins at local index 2. The replicated line follows
+ ! propagation, with E at faces and H halfway along each primal interval.
+ integer(c_int) function sp_grid_tfsf(handle,ng,off,axis,sgn,m,pol,width,nt,drive) bind(C) result(status)
+  type(c_ptr),value::handle
+  integer(c_int),value::axis,sgn,m,nt
+  integer(c_int),intent(in)::ng(3),off(3)
+  real(c_double),intent(in)::pol(3),width(*),drive(nt)
+  type(s_grid_session),pointer::state
+  integer::i,j,last,ios
+  real(8)::prev,dx,cdt,k(3)
+  status=1
+  if(.not.c_associated(handle).or.axis<1.or.axis>3.or.abs(sgn)/=1.or.nt<1)return
+  state=>session_state(handle)
+  if(state%continuation%step/=0.or.state%continuation%wave%axis/=0)return
+  if(m<2.or.any(m>(ng-2)/2).or.any(width(1:ng(axis))<=0d0).or.pol(axis)/=0d0)return
+  if(any(off<0).or.any(off+state%dims-2>ng).or.any(state%profile/=0d0))return
+  if(.not.all(ieee_is_finite(drive)).or..not.all(ieee_is_finite(width(1:ng(axis)))))return
+  if(.not.all(ieee_is_finite(pol)).or.ng(axis)>huge(last)-nt/2-6)return
+  last=ng(axis)-2*m+5+nt/2
+  associate(w=>state%continuation%wave)
+   allocate(w%e(0:last),w%b(0:last),w%ce(0:last),w%ch(0:last),w%drive(nt),stat=ios)
+   status=2
+   if(ios/=0)return
+   w%axis=axis;w%sgn=sgn;w%lo=m+2-off;w%hi=ng-m+1-off
+   w%origin=merge(w%lo(axis),w%hi(axis),sgn>0)
+   k=0d0;k(axis)=sgn
+   w%pol(1:3)=pol;w%pol(4:6)=cshift(k,1)*cshift(pol,2)-cshift(k,2)*cshift(pol,1)
+   w%e=0d0;w%b=0d0;w%drive=drive
+   cdt=137.035999084d0*state%dt
+   prev=0d0
+   do i=0,last
+    j=merge(m-1+i,ng(axis)-m+1-i,sgn>0)
+    dx=width(max(1,min(ng(axis),j)))
+    w%ch(i)=cdt/dx;w%ce(i)=cdt/(.5d0*(prev+dx))
+    prev=dx
+   enddo
+  end associate
+  status=0
+ end function
  integer(c_int) function sp_grid_session_save(handle,path) bind(C) result(status)
   type(c_ptr),value::handle
   character(c_char),intent(in)::path(*)
@@ -536,6 +581,9 @@ contains
   call checkpoint_path(path,filename,status)
   if(status/=0)return
   state=>session_state(handle)
+  if(state%continuation%wave%axis/=0)then
+   status=1;return
+  endif
   if(index(filename,'@pipe:')==1)then
     ios=1
     if(len_trim(filename)>6)then
@@ -2657,7 +2705,7 @@ contains
   if(.not.c_associated(handle))return
   state=>session_state(handle)
   flag=1
-  if(state%material%ncp>0)flag=0
+  if(state%material%ncp>0.or.state%continuation%wave%axis/=0)flag=0
  end function
  ! Smallest eigenvalue of eps(:,:,m)+2*pi*dt*sum(c2+d)*I over materials with active CP terms,
  ! i.e. the implicit E matrix of a CP material (CP materials carry no LD poles).
@@ -3681,6 +3729,13 @@ contains
   if(present(vacuum))empty_medium=vacuum
   overlap=partition%active.and.partition%overlap_fields.and..not.any(partition%wall).and. &
    .not.allocated(ledger%electric).and.present(nprofile).and.present(tensor_material)
+  if(present(continuation))then
+   if(continuation%wave%axis/=0)then
+    if(steps>size(continuation%wave%drive)-continuation%step)then
+     status=1;return
+    endif
+   endif
+  endif
   do n=1,steps
    if(allocated(ledger%electric))call ledger_begin(boundary,ledger,dims,f)
    if(present(nprofile).and.present(tensor_material).and..not.empty_medium)then
@@ -3724,6 +3779,9 @@ contains
    do q=1,6
     call apply(q,'e')
    enddo
+   if(present(continuation))then
+    if(continuation%wave%axis/=0)call inject_wave(continuation%wave,.true.,continuation%step+n)
+   endif
    if(present(nprofile))then
     call inject_source(n)
     call parallel_status(partition,status)
@@ -3792,6 +3850,9 @@ contains
     if(status/=0)return
    endif
    call magnetic()
+   if(present(continuation))then
+    if(continuation%wave%axis/=0)call inject_wave(continuation%wave,.false.,continuation%step+n)
+   endif
    call halo(f,merge(10,8,overlap))
    if(overlap.and.status/=0)return
    if(allocated(ledger%electric))then
@@ -4079,6 +4140,45 @@ contains
     call eh_fd(is,ie,is,ie,1,one,co(:,:,:,q),f(:,:,:,q), &
      f(:,:,:,source1(q)),f(:,:,:,source2(q)),kind,directions(direction(q)),cb_x=cb,cb_y=cb,cb_z=cb)
    endif
+  end subroutine
+  subroutine inject_wave(w,electric,step)
+   type(s_incident),intent(inout)::w
+   logical,intent(in)::electric
+   integer,intent(in)::step
+   integer::q,d,a,side,face,lo(3),hi(3),i,j,k,pos(3),p,last
+   real(8)::pol,inc
+   a=w%axis;last=ubound(w%e,1)
+   if(.not.electric)then
+    w%e(0)=w%drive(step)
+    w%e(1:last-1)=w%e(1:last-1)-w%ce(1:last-1)*(w%b(1:last-1)-w%b(0:last-2))
+   endif
+   ! Correct only stencils crossing the mask. Each split curl term
+   ! gets its own correction, including at edges and MPI seams.
+   do q=merge(1,7,electric),merge(6,12,electric)
+    d=direction(q);pol=w%pol((source1(q)+1)/2)
+    if(pol==0d0)cycle
+    do side=-1,1,2
+     face=merge(w%lo(d),w%hi(d)+1,side<0)-merge(0,1,electric)
+     if(face<2.or.face>=dims(d))cycle
+     lo=max(w%lo,2);hi=min(w%hi,dims-1)
+     lo(d)=face;hi(d)=face
+     do k=lo(3),hi(3)
+     do j=lo(2),hi(2)
+     do i=lo(1),hi(1)
+      pos=[i,j,k];pos(d)=face+merge(-1,1,electric)
+      p=2+w%sgn*(pos(a)-w%origin)
+      if(electric)then
+       inc=w%b(p-merge(1,0,w%sgn<0))
+      else
+       inc=w%e(p)
+      endif
+      f(i,j,k,q)=f(i,j,k,q)+side*co(i,j,k,q)*pol*inc
+     enddo
+     enddo
+     enddo
+    enddo
+   enddo
+   if(.not.electric)w%b(0:last-1)=w%b(0:last-1)-w%ch(0:last-1)*(w%e(1:last)-w%e(0:last-1))
   end subroutine
   subroutine magnetic()
    integer::q

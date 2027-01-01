@@ -1446,3 +1446,60 @@ are NaN. E/H and applicable flux/current observations remain available; NaN is
 not evidence of zero energy error.
 
 For the CP work-based budget, use `work_balance_history`; this is distinct from separating storage and heat.
+
+## Uniform-grid TF/SF vacuum and material checks
+
+Use a batch executable rebuilt from this source. Earlier releases lack
+`wave_input='tfsf'`. The example below prepares input only (atomic units).
+The existing two-sided sheet remains available via `PlaneWave`.
+
+```python
+from salmonpy.fdtd import FDTD, FDTDMPI, TFSF
+from salmonpy.fields import AcosPulse
+from salmonpy.geometry import Geometry, Grid
+
+pulse = AcosPulse(.001, 16., 1.2, start=.04, polarization=(.6, .8, 0.))
+grid = Grid((40, 40, 40), (2., 2., 2.))
+calc = FDTD(Geometry(grid, ()), (), .004, 448,
+            source=TFSF(pulse, axis=2, direction=1, margin=10),
+            observations=((1., 1., 1.), (1., 1., -21.)))
+text = FDTDMPI((4, 2, 2)).input_text(calc)
+```
+
+Choose axis 0/1/2 and direction +1 or −1. The first implementation supports a single
+linearly polarized Acos2 pulse, axial PML and paired periodic or PML sides, without restart
+or embedded stepping. The total-field box covers zero-based indices
+`margin ... N-1-margin` on PML axes and the entire periodic axes. Leave at least 10 cells on each
+PML side including eight PML cells. Keep probe interpolation stencils entirely
+on one side of the interface. The two probes above sample total and scattered fields.
+
+The auxiliary Yee line starts two cells upstream of the first total-field
+index. Each rank pads the line by half the batch length in steps to prevent
+reflections from returning. This costs O(Naxis + steps) memory per rank and
+up to quadratic work in steps. Use short validation runs. Compare to the
+discrete wave and separately check continuum convergence. Keep measuring
+the actual incident field for normalization.
+
+From the checkout with one thread per rank and the package on the Python path,
+run `python tools/test_tfsf_mpi.py MPI_SALMON NEW_OUTPUT --refine`.
+Add `--baseline OLD_MPI_SALMON` for the sheet regression.
+
+`python tools/test_tfsf_material_mpi.py MPI_SALMON NEW_OUTPUT`
+
+Keep unsmoothed isotropic dielectric and Lorentz–Drude media inside the total-field
+region with two vacuum cells inside each TF/SF face. The 16-rank test compares
+scattered fields with vacuum-subtracted total fields for finite objects (six PML faces)
+and film reflectance and transmittance with a transfer matrix solution (periodic sides).
+Add the phase-aligned vacuum field to the downstream scattered field before squaring.
+
+## Coordinate-grid TF/SF
+
+With rebuilt native kernels and PML on all six faces, use
+`model.new_state(comm=comm, grid=(4,2,2), tfsf=TFSF(pulse,0,margin=10))`.
+Supply a zero CurrentSource in the in-memory FDTD model. On the nonuniform axes
+leave two cells between PML and each TF/SF face and two vacuum cells inside.
+Isotropic dielectric and LD media are supported. Incidence is axial with E at
+integer times and H half a step ahead. Energy balance is unavailable because
+the injection work is excluded. Specify the auxiliary source at state creation
+only. Input serialization and restart of this source are unsupported.
+Run `mpiexec -n 16 python -m mpi4py tools/test_coordinate_tfsf_mpi.py` to verify.
