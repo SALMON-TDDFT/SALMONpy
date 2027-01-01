@@ -548,7 +548,7 @@ def _available_checker():
         return None
 
 
-def _checker_matches(saved, current):
+def _checker_matches(saved, current, *, extra_sources=None):
     # The reader can have a different import set. Check the exact sources
     # recorded at inspection, including ones not imported by this process.
     if current is None:
@@ -566,10 +566,15 @@ def _checker_matches(saved, current):
             return False
         actual = current.get('sources', {}).get(name)
         if actual is None:
-            try:
-                actual = _digest(files('salmonpy').joinpath(name).read_bytes())
-            except OSError:
-                return False
+            if extra_sources is not None and name in extra_sources:
+                actual = extra_sources[name]
+            else:
+                try:
+                    actual = _digest(files('salmonpy').joinpath(name).read_bytes())
+                except OSError:
+                    return False
+                if extra_sources is not None:
+                    extra_sources[name] = actual
         if actual != expected:
             return False
     return True
@@ -714,7 +719,7 @@ def _audit_status(record, checker):
     return _audit_verdict(record, checker)[0]
 
 
-def _audit_verdict(record, checker):
+def _audit_verdict(record, checker, *, extra_sources=None):
     """Return the status and its verified review record for this read only."""
     audit = record.get('audit')
     if audit is None:
@@ -725,7 +730,7 @@ def _audit_verdict(record, checker):
         review = _review_audit(record)
     except (InputError, TypeError, AttributeError):
         return 'failed', None
-    if not _checker_matches(audit.get('checker'), checker):
+    if not _checker_matches(audit.get('checker'), checker, extra_sources=extra_sources):
         return 'stale', None
     return 'current', review
 
@@ -1318,8 +1323,9 @@ def status(directory):
     checker = _available_checker() if state['proposals'] else None
     result['proposals'] = {}
     latest_verdict = None
+    extra_sources = {}  # Measured digests only, scoped to this status read.
     for key, value in state['proposals'].items():
-        verdict = _audit_verdict(value, checker)
+        verdict = _audit_verdict(value, checker, extra_sources=extra_sources)
         if key == state.get('latest'):
             latest_verdict = verdict
         result['proposals'][key] = dict(value, plan=value['proposal']['plan'], audit_status=verdict[0])
