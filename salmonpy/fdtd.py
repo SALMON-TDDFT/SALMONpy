@@ -204,6 +204,25 @@ class PlaneWave:
 
 
 @dataclass(frozen=True,slots=True)
+class TFSF:
+    """Axial uniform-grid batch. Margin counts cells from each outer PML face."""
+    pulse: AcosPulse
+    axis: int
+    direction: int=1
+    margin: int=10
+
+    def __post_init__(self):
+        wave=PlaneWave(self.pulse,self.axis,0.)
+        object.__setattr__(self,'axis',wave.axis)
+        if type(self.direction) is not int or self.direction not in (-1,1):
+            raise InputError('TF/SF direction must be +1 or -1')
+        if type(self.margin) is not int or self.margin<10:
+            raise InputError('TF/SF requires eight PML and at least two scattered-field cells')
+        if self.pulse.amplitude<=0 or self.pulse.start<0:
+            raise InputError('TF/SF needs positive amplitude and nonnegative start')
+
+
+@dataclass(frozen=True,slots=True)
 class PlaneMonitor:
     """Complete transverse-periodic plane; nearest grid location is recorded."""
     axis: int
@@ -282,7 +301,7 @@ class FDTD:
     dt: float
     steps: int
     boundaries: Boundaries=Boundaries()
-    source: Impulse | PlaneWave | CurrentSource=Impulse()
+    source: Impulse | PlaneWave | TFSF | CurrentSource=Impulse()
     observations: tuple | _GridObservations=((0.,0.,0.),)
     observation_stride: int=1
     name: str='fdtd'
@@ -304,7 +323,7 @@ class FDTD:
         _reject_cp_materials(self.materials,'the uniform-grid SALMON namelist path (FDTD.run, subpixel smoothing, embedded coupled stepping)')
         if isinstance(self.source,CurrentSource):raise InputError('CurrentSource requires Grid.from_local_plan')
         if self.material_ids is not None or self.pml_thickness is not None:raise InputError('explicit component IDs and physical PML thickness require a local grid')
-        if not isinstance(self.source,(Impulse,PlaneWave)): raise InputTypeError('source must be Impulse or PlaneWave')
+        if not isinstance(self.source,(Impulse,PlaneWave,TFSF)): raise InputTypeError('expected Impulse, PlaneWave or TFSF')
         materials=tuple(m.config if isinstance(m,LorentzDrude) else m for m in self.materials)
         materials=tuple(m.component if isinstance(m,LDTensorModelConfig) and m.component is not None else m for m in materials)
         if len(materials)>200 or any(not isinstance(m,(Dielectric,LDModelConfig,LDTensorModelConfig)) for m in materials):
@@ -321,6 +340,21 @@ class FDTD:
         materials=tuple(LorentzDrude(plasma_frequency=m.plasma_frequency,strength=m.strength,
                                     resonance=m.resonance,damping=m.damping,epsilon_infinity=m.epsilon_infinity,valid_frequency_range=m.valid_frequency_range).config
                         if isinstance(m,LDModelConfig) else m for m in materials)
+        if isinstance(self.source,TFSF):
+            faces=self.boundaries.faces
+            if 'pec' in faces or faces[2*self.source.axis]!='pml':
+                raise InputError('TF/SF requires axial PML and periodic or PML sides')
+            if self.smoothing is not None or any(isinstance(m,LDTensorModelConfig) for m in materials):
+                raise InputError('TF/SF supports unsmoothed isotropic dielectric and LD only')
+            width=self.source.margin+2
+            for d in range(3):
+                if faces[2*d]=='periodic':continue
+                axes=list(self.geometry.grid.coordinates)
+                if len(axes[d])<2*self.source.margin+2:
+                    raise InputError('TF/SF box must span at least two cells on PML axes')
+                axes[d]=np.unique(np.r_[axes[d][:width],axes[d][-width:]])
+                if self.geometry.shapes and self.geometry._material_grid(axes=axes,locations='occupied')[0]:
+                    raise InputError('Keep all material inside TF/SF with two clear cells')
         object.__setattr__(self,'materials',materials)
         if self.smoothing is not None:
             if not isinstance(self.smoothing,SubpixelSmoothing):raise InputTypeError('smoothing must be SubpixelSmoothing or None')
@@ -461,11 +495,12 @@ class FDTD:
         if reflection>=1:raise InputError('pml_reflection must be below one')
         object.__setattr__(self,'pml_reflection',reflection)
 
-    def new_state(self,*,comm=None,grid=None):
+    def new_state(self,*,comm=None,grid=None,tfsf=None):
         """Create an owned E/H state; an explicit caller communicator enables MPI."""
         if self.geometry.grid.cell_faces is None:
             raise InputError('uniform-grid embedded states use coupled.NativeEHField; this entry requires Grid.from_local_plan')
-        if comm is not None:return MPIFDTDState(self,comm=comm,grid=grid)
+        if comm is not None:return MPIFDTDState(self,comm=comm,grid=grid,tfsf=tfsf)
+        if tfsf is not None:raise InputError('coordinate TF/SF requires a caller-owned MPI communicator')
         if grid is not None:raise InputError("grid requires a caller-owned MPI communicator")
         return FDTDState(self)
 
@@ -651,6 +686,10 @@ class FDTD:
             position=[0,0,0];position[self.source.axis]=self.source.position
             lines.extend([" wave_input = 'source'",' ek_dir1 = '+_vector(direction),
                           ' source_loc1 = '+_vector(position)])
+        elif isinstance(self.source,TFSF):
+            direction=[0,0,0];direction[self.source.axis]=self.source.direction
+            lines.extend([" wave_input = 'tfsf'",' ek_dir1 = '+_vector(direction),
+                          f' tfsf_margin = {self.source.margin}'])
         for i,face in enumerate(self.boundaries.faces):
             lines.append(f" boundary_em({i//2+1},{i%2+1}) = '{'abc' if face=='pml' else face}'")
         for i,s in enumerate(self.geometry.shapes,1):
@@ -1681,13 +1720,13 @@ class FDTDState:
 
     @property
     def energy_balance_applicable(self):
-        """False when critical-point materials are present: their stored energy is not tracked.
+        """False when CP stored energy or TF/SF injection work is not tracked.
 
         Derived from the input, so it is available after close(); while the native session is open it
         is checked against sp_grid_session_energy_applicable (1 LD-only, 0 critical point).
         """
         import ctypes as c
-        value=not self.calculation._cp_materials_metadata()
+        value=getattr(self,'_tfsf',None) is None and not self.calculation._cp_materials_metadata()
         if getattr(self,'_handle',None):
             fn=self._lib.sp_grid_session_energy_applicable;fn.argtypes=[c.c_void_p];fn.restype=c.c_int
             code=fn(self._handle)
@@ -2189,11 +2228,13 @@ class MPIFDTDState:
     retains its owned cells plus one ghost cell per face. Diagnostics are kept
     only on reporting rank0; gather_fields is explicitly collective.
     """
-    def __init__(self,calculation,*,comm,grid):
+    def __init__(self,calculation,*,comm,grid,tfsf=None):
+        self._tfsf=tfsf
         self._setup(calculation,comm,grid)
         error=None
         try:
             self._initialize_local()
+            if tfsf is not None:self._install_wave(tfsf)
             self._attach()
         except Exception as exc:error=f'{type(exc).__name__}: {exc}'
         try:self._agree(self._comm,error)
@@ -2236,7 +2277,9 @@ class MPIFDTDState:
             _require_passive_cp(calculation.materials)
             from .local_mpi import check_native
             check_native(comm)
-            signature=(grid,calculation._coordinate_fingerprint())
+            wave=getattr(self,'_tfsf',None)
+            if wave is not None and not isinstance(wave,TFSF):raise InputError('expected TFSF')
+            signature=(grid,calculation._coordinate_fingerprint(),repr(wave))
         except Exception as exc:error=str(exc)
         requests=comm.allgather((signature,error))
         error=next((v[1] for v in requests if v[1]),None)
@@ -2580,6 +2623,45 @@ class MPIFDTDState:
         except Exception as exc:
             return self._callback_failure(exc)
 
+    def _install_wave(self,wave):
+        import ctypes as c
+        model=self.calculation
+        if not isinstance(model,FDTD) or model.boundaries.faces!=('pml',)*6:
+            raise InputError('coordinate TF/SF requires an in-memory six-PML model')
+        if any(not isinstance(v,(LDModelConfig,Dielectric)) for v in model.materials):
+            raise InputError('coordinate TF/SF supports isotropic dielectric and LD only')
+        if np.any(model.source.profile) or np.any(model.source.samples):
+            raise InputError('use zero CurrentSource for coordinate TF/SF')
+        faces=model.geometry.grid.cell_faces
+        m=wave.margin
+        for d,x in enumerate(faces):
+            left,right=model.pml_thickness[d]
+            if len(x)<2*m+3 or x[m-2]-x[0]<left or x[-1]-x[-m+1]<right:
+                raise InputError('leave two clear cells between TF/SF and PML')
+            ids=np.moveaxis(model.material_ids,3-d,0)
+            if np.any(ids[:m+2]) or np.any(ids[-m-2:]):
+                raise InputError('leave two vacuum cells inside each TF/SF face')
+        p=wave.pulse
+        t=model.dt*np.arange(1,model.steps+1)-p.start
+        angle=np.pi*t/p.duration
+        phase=p.omega*(t-p.duration/2)+2*np.pi*p.cep
+        drive=p.amplitude*np.where((t>=0)&(t<=p.duration),
+            np.sin(angle)**2*np.cos(phase)+np.pi/(p.duration*p.omega)*np.sin(2*angle)*np.sin(phase),0.)
+        pol=np.asarray(p.polarization,dtype=np.float64)
+        width=np.diff(faces[wave.axis])
+        ng=np.asarray(model.geometry.grid.counts,dtype=np.int32)
+        off=np.asarray(self.offset,dtype=np.int32)
+        fn=self._local._lib.sp_grid_tfsf
+        fn.argtypes=[c.c_void_p]*3+[c.c_int]*3+[c.c_void_p]*2+[c.c_int,c.c_void_p]
+        fn.restype=c.c_int
+        self._local._check(fn(self._local._handle,ng.ctypes.data,off.ctypes.data,wave.axis+1,wave.direction,
+                              m,pol.ctypes.data,width.ctypes.data,model.steps,drive.ctypes.data))
+        self._local._tfsf=wave
+
+    def _require_restartable(self):
+        if getattr(self,'_tfsf',None) is not None:
+            raise InputError('coordinate TF/SF does not support checkpoints')
+
     def _initialize_local(self):
         import ctypes as c
         from ._material_handles import default_kernel_api
@@ -2763,7 +2845,7 @@ class MPIFDTDState:
 
     @property
     def energy_balance_applicable(self):
-        """False when critical-point materials are present (identical on every rank)."""
+        """False for critical-point materials or TF/SF (identical on every rank)."""
         return self._local.energy_balance_applicable
 
     def _history(self,index):
@@ -2795,6 +2877,7 @@ class MPIFDTDState:
 
     @property
     def checkpoint_capability(self):
+        self._require_restartable()
         from .checkpointing import CheckpointCapability
         from ._material_handles import default_kernel_api
         identity=hashlib.sha256((default_kernel_api().sha256+self.calculation._coordinate_fingerprint()).encode()).hexdigest()
@@ -2802,6 +2885,7 @@ class MPIFDTDState:
 
     def save_checkpoint(self,directory):
         """Collectively save each owned tile; shared directory must be new."""
+        self._require_restartable()
         import tempfile
         from .preparation import _hash,_publish_stage
         from ._material_handles import default_kernel_api
@@ -2987,6 +3071,7 @@ class MPIFDTDState:
 
     def restore_checkpoint(self,directory):
         """Collectively publish a fully read candidate; failures preserve the originals."""
+        self._require_restartable()
         import ctypes as c
         candidate=type(self).from_checkpoint(directory,comm=self._parent,grid=self.grid)
         error=None

@@ -1230,7 +1230,7 @@ contains
                                pole_num_ld,omega_p_ld,f_ld,gamma_ld,omega_ld,                              &
                                obs_num_em,obs_loc_em,obs_plane_ene_em,yn_obs_plane_integral_em,obs_samp_em,&
                                media_id_pml,media_id_source1,media_id_source2,                             &
-                               wave_input,trans_longi,e_impulse,nenergy,                                   &
+                               wave_input,tfsf_margin,trans_longi,e_impulse,nenergy,                                   &
                                source_loc1,ek_dir1,epdir_re1,epdir_im1,ae_shape1,omega1,                   &
                                phi_cep1,I_wcm2_1,E_amplitude1,gbeam_sigma_plane1,gbeam_sigma_line1,        &
                                source_loc2,ek_dir2,epdir_re2,epdir_im2,ae_shape2,omega2,                   &
@@ -2515,6 +2515,43 @@ contains
     !*** check and prepare incident current source ************************************************************!
     !check condition
     select case(wave_input)
+    case('tfsf')
+      ! The auxiliary line lives for one complete batch. No partial restart.
+      if(present(status))then
+        status=1
+        return
+      endif
+      if(yn_restart=='y'.or.fe%flag_o_restart.or.yn_periodic/='n') &
+        call stop_em('TF/SF needs an uninterrupted batch without Bloch boundaries.')
+      ii=maxloc(abs(ek_dir1),dim=1)
+      if(any(fs%a_bc(ii,:)/='pml').or.any(fs%a_bc/='pml'.and.fs%a_bc/='periodic')) &
+        call stop_em('TF/SF needs axial PML and paired periodic or PML sides.')
+      if(tfsf_margin<fe%ipml_l+2.or.any((fs%a_bc(:,1)=='pml').and. &
+        tfsf_margin>(fs%lg%ie-fs%lg%is-1)/2))call stop_em('Invalid TF/SF margin.')
+      if(any(media_type(1:media_num)/='vacuum'.and.media_type(1:media_num)/='lorentz-drude')) &
+        call stop_em('TF/SF supports isotropic dielectric and Lorentz-Drude media only.')
+      ! The curl correction uses vacuum coefficients. Keep two material-free
+      ! index layers at each active face, including the staggered Yee footprint.
+      if(media_num>0)then
+        itmp1=merge(tfsf_margin+2,0,fs%a_bc(:,1)=='pml')
+        ik=0
+        do iz=fs%mg%is(3),fs%mg%ie(3)
+          do iy=fs%mg%is(2),fs%mg%ie(2)
+            do ix=fs%mg%is(1),fs%mg%ie(1)
+              if(fs%imedia(ix,iy,iz)==0)cycle
+              itmp2=[ix,iy,iz]
+              if(any(itmp2<fs%lg%is+itmp1.or.itmp2>fs%lg%ie-itmp1))ik=1
+            enddo
+          enddo
+        enddo
+        call comm_summation(ik,ij,nproc_group_global)
+        if(ij/=0)call stop_em('Keep all material inside TF/SF with two clear cells.')
+      endif
+      if(abs(ek_dir1(ii))/=1d0.or.count(ek_dir1/=0d0)/=1.or.epdir_re1(ii)/=0d0.or.any(epdir_im1/=0d0)) &
+        call stop_em('TF/SF requires axial propagation and transverse linear polarization.')
+      if(ae_shape1/='Acos2'.or.ae_shape2/='none'.or.I_wcm2_1/=-1d0.or.omega1<=0d0.or.E_amplitude1<=0d0) &
+        call stop_em('TF/SF requires a single Acos2 pulse with explicit amplitude.')
+      fe%inc_dist1='none'; fe%inc_dist2='none'
     case('source')
       !check linear response
       if(ae_shape1=='impulse'.or.ae_shape2=='impulse') then
@@ -5589,6 +5626,8 @@ contains
   subroutine eh_calc(fs,fe,ld,external_current,step_guard,tensor_workspace,second_halo,remaining)
     use sendrecv_grid, only: s_sendrecv_grid,update_overlap_real8,srg_begin_real8,srg_end_real8
     use,intrinsic :: ieee_arithmetic,only:ieee_is_finite
+    use phys_constants, only: cspeed_au
+    use salmon_global, only: wave_input,tfsf_margin
     use salmon_global,   only: dt_em,obs_num_em,obs_samp_em,yn_obs_plane_em,yn_obs_plane_integral_em,&
                                base_directory,nt_em,yn_periodic,ek_dir1,t1_t2,t1_start,              &
                                E_amplitude1,tw1,omega1,phi_cep1,epdir_re1,epdir_im1,ae_shape1,       &
@@ -5629,6 +5668,29 @@ contains
     logical :: pipeline_e,early_stencil,has_external
     integer,optional,intent(in) :: remaining
     integer :: e_faces(3),h_faces(3),component_id
+    real(8),allocatable :: line_e(:),line_h(:)
+    real(8) :: courant,magnetic(3),unused
+    integer :: axis,sgn,lower(3),upper(3),origin,last,active
+    logical :: tfsf
+    tfsf=wave_input=='tfsf'
+    if(tfsf)then
+      if(tw1<=0d0.or.t1_start<0d0)call stop_em('TF/SF needs positive duration and nonnegative start.')
+      axis=maxloc(abs(ek_dir1),dim=1)
+      sgn=nint(ek_dir1(axis))
+      lower=fs%lg%is+merge(tfsf_margin,0,fs%a_bc(:,1)=='pml')
+      upper=fs%lg%ie-merge(tfsf_margin,0,fs%a_bc(:,1)=='pml')
+      origin=merge(lower(axis),upper(axis),sgn>0)
+      magnetic=cshift(ek_dir1,1)*cshift(epdir_re1,2)-cshift(ek_dir1,2)*cshift(epdir_re1,1)
+      courant=cspeed_au*dt_em/fs%hgs(axis)
+      ! Two cells from hard drive to entrance. Even at one cell per step
+      ! the far boundary cannot return a signal during this finite batch.
+      last=upper(axis)-lower(axis)+5
+      if(nt_em/2>huge(last)-last-1)call stop_em('TF/SF line too long.')
+      last=last+nt_em/2
+      allocate(line_e(0:last),line_h(0:last),source=0d0,stat=work_status)
+      call comm_summation(merge(1,0,work_status/=0),restart_total,nproc_group_global)
+      if(restart_total/=0)call stop_em('TF/SF line allocation failed.')
+    endif
     if(fe%tensor_enabled)then
       if(present(tensor_workspace))then
         work=>tensor_workspace
@@ -5672,24 +5734,35 @@ contains
       has_external=.false.
       if(pipeline_e.and.present(external_current))has_external=any(external_current/=0d0)
       early_stencil=pipeline_e.and.fe%inc_num<=0.and..not.ld%enabled.and..not.has_external
+      if(tfsf)then
+        active=min(iter,last-1)
+        line_e(1:active)=line_e(1:active)-courant*(line_h(1:active)-line_h(0:active-1))
+        call eh_calc_e_inc(E_amplitude1,iter*dt_em-t1_start,tw1,omega1,phi_cep1,ae_shape1,line_e(0),unused)
+      endif
       !update e
       call eh_fd(fe%iex_y_is,fe%iex_y_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_ex_y,fe%c2_ex_y,fe%ex_y,fe%hz_x,fe%hz_y,'e','y',cb_y = fe%c_hbloch_y) !ex_y
+      if(tfsf)call correct_face(fe%ex_y,fe%c2_ex_y,2,magnetic(3),.true.)
       if(early_stencil)call electric_halo(1)
       call eh_fd(fe%iex_z_is,fe%iex_z_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_ex_z,fe%c2_ex_z,fe%ex_z,fe%hy_z,fe%hy_x,'e','z',cb_z = fe%c_hbloch_z) !ex_z
+      if(tfsf)call correct_face(fe%ex_z,fe%c2_ex_z,3,magnetic(2),.true.)
       if(early_stencil)call electric_halo(2)
       call eh_fd(fe%iey_z_is,fe%iey_z_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_ey_z,fe%c2_ey_z,fe%ey_z,fe%hx_y,fe%hx_z,'e','z',cb_z = fe%c_hbloch_z) !ey_z
+      if(tfsf)call correct_face(fe%ey_z,fe%c2_ey_z,3,magnetic(1),.true.)
       if(early_stencil)call electric_halo(3)
       call eh_fd(fe%iey_x_is,fe%iey_x_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_ey_x,fe%c2_ey_x,fe%ey_x,fe%hz_x,fe%hz_y,'e','x',cb_x = fe%c_hbloch_x) !ey_x
+      if(tfsf)call correct_face(fe%ey_x,fe%c2_ey_x,1,magnetic(3),.true.)
       if(early_stencil)call electric_halo(4)
       call eh_fd(fe%iez_x_is,fe%iez_x_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_ez_x,fe%c2_ez_x,fe%ez_x,fe%hy_z,fe%hy_x,'e','x',cb_x = fe%c_hbloch_x) !ez_x
+      if(tfsf)call correct_face(fe%ez_x,fe%c2_ez_x,1,magnetic(2),.true.)
       if(early_stencil)call electric_halo(5)
       call eh_fd(fe%iez_y_is,fe%iez_y_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_ez_y,fe%c2_ez_y,fe%ez_y,fe%hx_y,fe%hx_z,'e','y',cb_y = fe%c_hbloch_y) !ez_y
+      if(tfsf)call correct_face(fe%ez_y,fe%c2_ez_y,2,magnetic(1),.true.)
       if(early_stencil)call electric_halo(6)
       if(fe%inc_num>0) then !add incident current source
         if(fe%inc_dist1/='none') call eh_add_inc(1,E_amplitude1,tw1,omega1,phi_cep1,                       &
@@ -5769,34 +5842,40 @@ contains
       ! independent face buffers in posting order, draining before reuse.
       call eh_fd(fe%ihx_y_is,fe%ihx_y_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_hx_y,fe%c2_hx_y,fe%hx_y,fe%ez_x,fe%ez_y,'h','y',cb_y = fe%c_ebloch_y) !hx_y
+      if(tfsf)call correct_face(fe%hx_y,fe%c2_hx_y,2,epdir_re1(3),.false.)
       if(present(second_halo))then
         call update_overlap_real8(fs%srg_ng,fs%mg,fe%hx_y,srg_begin_real8,h_faces(1))
       endif
       call eh_fd(fe%ihx_z_is,fe%ihx_z_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_hx_z,fe%c2_hx_z,fe%hx_z,fe%ey_z,fe%ey_x,'h','z',cb_z = fe%c_ebloch_z) !hx_z
+      if(tfsf)call correct_face(fe%hx_z,fe%c2_hx_z,3,epdir_re1(2),.false.)
       if(present(second_halo))then
         call update_overlap_real8(second_halo,fs%mg,fe%hx_z,srg_begin_real8,h_faces(1))
       endif
       call eh_fd(fe%ihy_z_is,fe%ihy_z_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_hy_z,fe%c2_hy_z,fe%hy_z,fe%ex_y,fe%ex_z,'h','z',cb_z = fe%c_ebloch_z) !hy_z
+      if(tfsf)call correct_face(fe%hy_z,fe%c2_hy_z,3,epdir_re1(1),.false.)
       if(present(second_halo))then
         call update_overlap_real8(fs%srg_ng,fs%mg,fe%hx_y,srg_end_real8,h_faces(1))
         call update_overlap_real8(fs%srg_ng,fs%mg,fe%hy_z,srg_begin_real8,h_faces(2))
       endif
       call eh_fd(fe%ihy_x_is,fe%ihy_x_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_hy_x,fe%c2_hy_x,fe%hy_x,fe%ez_x,fe%ez_y,'h','x',cb_x = fe%c_ebloch_x) !hy_x
+      if(tfsf)call correct_face(fe%hy_x,fe%c2_hy_x,1,epdir_re1(3),.false.)
       if(present(second_halo))then
         call update_overlap_real8(second_halo,fs%mg,fe%hx_z,srg_end_real8,h_faces(1))
         call update_overlap_real8(second_halo,fs%mg,fe%hy_x,srg_begin_real8,h_faces(2))
       endif
       call eh_fd(fe%ihz_x_is,fe%ihz_x_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_hz_x,fe%c2_hz_x,fe%hz_x,fe%ey_z,fe%ey_x,'h','x',cb_x = fe%c_ebloch_x) !hz_x
+      if(tfsf)call correct_face(fe%hz_x,fe%c2_hz_x,1,epdir_re1(2),.false.)
       if(present(second_halo))then
         call update_overlap_real8(fs%srg_ng,fs%mg,fe%hy_z,srg_end_real8,h_faces(2))
         call update_overlap_real8(fs%srg_ng,fs%mg,fe%hz_x,srg_begin_real8,h_faces(3))
       endif
       call eh_fd(fe%ihz_y_is,fe%ihz_y_ie,      fs%mg%is,fs%mg%ie,fe%Nd,&
                  fe%c1_hz_y,fe%c2_hz_y,fe%hz_y,fe%ex_y,fe%ex_z,'h','y',cb_y = fe%c_ebloch_y) !hz_y
+      if(tfsf)call correct_face(fe%hz_y,fe%c2_hz_y,2,epdir_re1(1),.false.)
       if(present(second_halo))then
         call update_overlap_real8(second_halo,fs%mg,fe%hy_x,srg_end_real8,h_faces(2))
         call update_overlap_real8(second_halo,fs%mg,fe%hz_y,srg_begin_real8,h_faces(3))
@@ -5805,6 +5884,7 @@ contains
       else
         call eh_sendrecv(fs,fe,'h')
       endif
+      if(tfsf)line_h(0:active-1)=line_h(0:active-1)-courant*(line_e(1:active)-line_e(0:active-1))
       if(present(step_guard))then
         if(.not.step_guard(22))return
         if(.not.step_guard(23))return
@@ -6328,6 +6408,44 @@ contains
     
     return
   contains
+    ! Same integer box mask on each staggered component. For the E
+    ! backward difference only lo and hi+1 cross the mask. For the H
+    ! forward difference these are lo-1 and hi. Correct each split curl
+    ! separately, on the owning rank, before publishing its halo.
+    subroutine correct_face(field,coeff,d,pol,electric)
+      real(8),intent(inout)::field(fs%mg%is_array(1):,fs%mg%is_array(2):,fs%mg%is_array(3):)
+      real(8),intent(in)::coeff(fs%mg%is_array(1):,fs%mg%is_array(2):,fs%mg%is_array(3):)
+      integer,intent(in)::d
+      real(8),intent(in)::pol
+      logical,intent(in)::electric
+      integer::side,face,lo(3),hi(3),i,j,k,pos(3),q,shift
+      real(8)::incident
+      if(pol==0d0.or.fs%a_bc(d,1)=='periodic')return
+      shift=merge(-1,1,electric)
+      do side=-1,1,2
+        face=merge(lower(d),upper(d)+1,side<0)-merge(0,1,electric)
+        if(face<fs%mg%is(d).or.face>fs%mg%ie(d))cycle
+        lo=max(lower,fs%mg%is); hi=min(upper,fs%mg%ie)
+        lo(d)=face; hi(d)=face
+        do k=lo(3),hi(3)
+          do j=lo(2),hi(2)
+            do i=lo(1),hi(1)
+              pos=[i,j,k]
+              pos(d)=face+shift
+              q=2+sgn*(pos(axis)-origin)
+              if(electric)then
+                ! H(q+1/2) reverses its half-cell offset for negative k.
+                incident=line_h(q-merge(1,0,sgn<0))
+              else
+                incident=line_e(q)
+              endif
+              field(i,j,k)=field(i,j,k)+side*coeff(i,j,k)*pol*incident
+            enddo
+          enddo
+        enddo
+      enddo
+    end subroutine correct_face
+
     subroutine eh_tensor_solve
       real(8)::rho,next_rho,den,alpha,beta,normb,normr
       integer::q,k

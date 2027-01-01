@@ -12,6 +12,34 @@ from salmonpy import LorentzDrude
 from salmonpy.fields import AcosPulse
 
 class FDTDTests(unittest.TestCase):
+    def test_tfsf_sheet_and_material_boundaries(self):
+        from salmonpy.fdtd import TFSF, FDTDMPI
+        from salmonpy.errors import InputError
+        grid=Grid((40,40,40),(2.,2.,2.))
+        pulse=AcosPulse(.001,16.,1.2,polarization=(1.,0.,0.))
+        source=TFSF(pulse,2,-1,12)
+        def model(src,materials=(),bc=Boundaries()):
+            return FDTD(Geometry(grid,()),materials,.004,448,source=src,boundaries=bc)
+        text=FDTDMPI((4,2,2)).input_text(model(source))
+        self.assertIn("wave_input = 'tfsf'",text)
+        self.assertIn('ek_dir1 = 0, 0, -1',text)
+        self.assertIn('tfsf_margin = 12',text)
+        self.assertNotIn('source_loc1',text)
+        sheet=model(PlaneWave(pulse,2,-19.)).input_text()
+        self.assertIn("wave_input = 'source'",sheet)
+        self.assertNotIn('tfsf',sheet)
+        sides=Boundaries(('periodic',)*4+('pml',)*2)
+        for material in (Dielectric(2.25), LorentzDrude(plasma_frequency=20.,strength=[1.],resonance=[25.],damping=[8.])):
+            film=Geometry(grid,(Shape('box',(80.,80.,8.)),))
+            self.assertIn("wave_input = 'tfsf'",FDTD(film,(material,),.004,448,source=source,boundaries=sides).input_text())
+            with self.assertRaisesRegex(InputError,'two clear cells'):
+                FDTD(film,(material,),.004,448,source=source)
+        with self.assertRaises(InputError):model(source,bc=Boundaries(('pml',)*4+('periodic',)*2))
+        with self.assertRaises(InputError):model(TFSF(pulse,2,margin=20))
+        with self.assertRaises(InputError):TFSF(pulse,2,margin=9)
+        with self.assertRaises(InputError):TFSF(pulse,2,direction=0)
+        with self.assertRaises(InputError):TFSF(pulse,0)
+
     @staticmethod
     def _halo_state(shift):
         from types import SimpleNamespace

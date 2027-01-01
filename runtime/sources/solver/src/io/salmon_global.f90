@@ -292,6 +292,7 @@ module salmon_global
   real(8)        :: f_ld(0:200,1:100)
   real(8)        :: gamma_ld(0:200,1:100)
   real(8)        :: omega_ld(0:200,1:100)
+  integer :: tfsf_margin
   character(16)  :: wave_input
   real(8)        :: ek_dir1(3)
   real(8)        :: source_loc1(3)

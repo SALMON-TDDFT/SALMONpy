@@ -527,7 +527,7 @@ contains
       & f_ld,                     &
       & gamma_ld,                 &
       & omega_ld,                 &
-      & wave_input,               &
+      & wave_input,tfsf_margin,               &
       & ek_dir1,                  &
       & source_loc1,              &
       & gbeam_sigma_plane1,       &
@@ -1316,6 +1316,7 @@ contains
     gamma_ld = gamma_ld * uenergy_to_au
     call comm_bcast(omega_ld                 ,nproc_group_global)
     omega_ld = omega_ld * uenergy_to_au
+    call comm_bcast(tfsf_margin,nproc_group_global)
     call comm_bcast(wave_input,nproc_group_global)
     call comm_bcast(ek_dir1                  ,nproc_group_global)
     call comm_bcast(source_loc1              ,nproc_group_global)
@@ -1932,6 +1933,7 @@ contains
     f_ld(:,:)                   = 0d0
     gamma_ld(:,:)               = 0d0
     omega_ld(:,:)               = 0d0
+    tfsf_margin = 10
     wave_input                  = 'none'
     ek_dir1(:)                  = 0d0
     source_loc1(:)              = 0d0
@@ -2754,6 +2756,7 @@ contains
           write(parser%fh_variables_log, '("#",4X,A,I3,A,I3,A,"=",ES12.5)') 'omega_ld(',i,',',j,')', omega_ld(i,j)
         end do
       end do
+      if(wave_input=='tfsf')write(parser%fh_variables_log,'(A,I0)') '#    tfsf_margin=',tfsf_margin
       write(parser%fh_variables_log, '("#",4X,A,"=",A)')      'wave_input', wave_input
       write(parser%fh_variables_log, '("#",4X,A,"=",ES12.5)') 'ek_dir1(1)', ek_dir1(1)
       write(parser%fh_variables_log, '("#",4X,A,"=",ES12.5)') 'ek_dir1(2)', ek_dir1(2)
