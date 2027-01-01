@@ -6,7 +6,7 @@ SALMON electronic matter current J is kept internally (``matter_current``); j = 
 Initial arrays use Fortran index order: (band, k), (band, band, xyz, k).
 Closed-shell occupations match SALMON: two electrons in each of ne/2 bands.
 """
-from .errors import InputError, NumericalError, RuntimeFailure, SnapshotError
+from .errors import InputError, RuntimeFailure, SnapshotError
 from .snapshots import _SnapshotMixin, _fingerprint
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -17,7 +17,7 @@ from .ld import _array, _positive, _array_unchecked, _execution_mode_name
 
 
 def _frozen(value, dtype=float, *, check=True):
-    a = np.array(value, dtype=dtype, order='F')
+    a = np.asarray(value, dtype=dtype, order='F')
     if check and not np.isfinite(a).all():
         raise InputError('initial data must be finite')
     return np.frombuffer(a.tobytes(order='F'), dtype=a.dtype).reshape(a.shape, order='F')
@@ -158,7 +158,7 @@ def _model_handle(initial):
 
 class SBEState(_SnapshotMixin):
     """Independent density matrix; fixed dt/model; step accepts only the next A/c."""
-    __slots__=('_initial','_dt','_time0','_steps','_A','_current','_native_state','_closed','_execution_mode','_parse_A')
+    __slots__=('_initial','_dt','_time0','_steps','_A','_current','_native_state','_closed','_parse_A','_checked')
     _snapshot_kind = 'sbe'
     _snapshot_counter = '_steps'
 
@@ -168,8 +168,8 @@ class SBEState(_SnapshotMixin):
         return {'_A':self._A,'_rho':self._native_state.density(),'_current':self._current}
 
     def __init__(self,initial,dt,time0,initial_A,*,execution_mode="performance"):
-        self._execution_mode=_execution_mode_name(execution_mode)
-        self._parse_A=_array_unchecked if execution_mode=='performance' else _array
+        self._checked = _execution_mode_name(execution_mode) == 'checked'
+        self._parse_A = _array if self._checked else _array_unchecked
         self._initial=initial; self._dt=_positive(dt,'dt')
         self._time0=float(_array(time0,'time0',()))
         self._steps=0; self._A=_array(initial_A,'initial_A',(3,))
@@ -177,7 +177,7 @@ class SBEState(_SnapshotMixin):
         self._native_state=_model_handle(initial).new_state(self.dt,self._A,execution_mode=execution_mode)
         self._current=self._native_state.current.copy()
     @property
-    def execution_mode(self):return self._execution_mode
+    def execution_mode(self):return "checked" if self._checked else "performance"
     @property
     def dt(self): return self._dt
     @property
@@ -193,15 +193,15 @@ class SBEState(_SnapshotMixin):
     @property
     def current(self):
         """Electric (charge) current density j = -J_matter at the current time."""
-        return _frozen(-self._current,check=self.execution_mode=="checked")
+        return _frozen(-self._current,check=self._checked)
     @property
     def matter_current(self):
         """SALMON electronic matter current J (internal representation)."""
-        return _frozen(self._current,check=self.execution_mode=="checked")
+        return _frozen(self._current,check=self._checked)
     def step(self,Anew):
         if self._closed:raise RuntimeFailure('SBE state is closed')
         A=self._parse_A(Anew,'Anew',(3,))
-        if self.execution_mode=="checked" and not np.isfinite(self._time0+(self._steps+1)*self.dt):
+        if self._checked and not np.isfinite(self._time0+(self._steps+1)*self.dt):
             raise InputError('time overflow')
         current=self._native_state.step(A)
         self._A=A;self._current=current;self._steps+=1

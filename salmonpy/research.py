@@ -5,6 +5,7 @@ from contextvars import ContextVar
 import hashlib
 from importlib.resources import files
 import json
+import math
 import os
 from pathlib import Path
 import socket
@@ -59,6 +60,15 @@ def _digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def _json_digest(value):
+    return _digest(_bytes(value))
+
+
+def _json_copy(value):
+    """Detach a record using the same JSON representation as the ledger."""
+    return json.loads(_bytes(value))
+
+
 def _read(path):
     def unique(pairs):
         result = {}
@@ -71,11 +81,18 @@ def _read(path):
     def invalid(value):
         raise InputError('nonfinite JSON number: ' + value)
 
-    value = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique,
-                       parse_constant=invalid)
-    # Reject overflowed floats and unpaired surrogates without sorting or
-    # pretty-printing the entire ledger. Only writes and digests need _bytes.
-    json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
+    def finite(token):
+        number = float(token)
+        if not math.isfinite(number):
+            raise ValueError('Out of range float values are not JSON compliant')
+        return number
+
+    text = path.read_text(encoding='utf-8')
+    value = json.loads(text, object_pairs_hook=unique, parse_constant=invalid, parse_float=finite)
+    # Strict UTF-8 excludes raw surrogates. Only JSON escapes can introduce them.
+    if '\\ud' in text or '\\uD' in text:
+        del text
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
     return value
 
 
@@ -225,7 +242,7 @@ def prepare(directory, *, task_id, purpose, lang='ja'):
         'purpose': purpose,
         'package_version': __version__,
         'skill_sha256': _digest((root / 'skill' / 'SKILL.md').read_bytes()),
-        'task_sha256': _digest(_bytes(details)),
+        'task_sha256': _json_digest(details),
         'state': 'preparing',
         'latest': None,
         'displayed': None,
@@ -233,7 +250,7 @@ def prepare(directory, *, task_id, purpose, lang='ja'):
         'confirmations': [],
         'proposals': {},
         'attempts': {},
-        'attempts_sha256': _digest(_bytes({})),
+        'attempts_sha256': _json_digest({}),
     }
     _save(root, state)
     return status(root)
@@ -419,7 +436,7 @@ def propose(directory, plan, *, inputs=None, code=None, files=(), pins=()):
     files = [Path(item).expanduser() for item in files]
     if inputs is None and code is None and not files:
         raise InputError('supply --inputs, --code or at least one --file to snapshot')
-    plan = json.loads(_bytes(plan))
+    plan = _json_copy(plan)
     payload = None if inputs is None else Path(inputs).expanduser().read_bytes()
     python = None if code is None else Path(code).expanduser().read_bytes()
     copied = {}
@@ -468,7 +485,7 @@ def propose(directory, plan, *, inputs=None, code=None, files=(), pins=()):
         # Older proposals have neither key; omit empty ones to keep their shape.
         if pinned:
             entry['pins'] = pinned
-        entry['sha256'] = _digest(_bytes(entry))
+        entry['sha256'] = _json_digest(entry)
         state['proposals'][identifier] = {
             'proposal': entry,
             'audit': None,
@@ -480,7 +497,7 @@ def propose(directory, plan, *, inputs=None, code=None, files=(), pins=()):
         from .research_attempts import _attempt_summary
         summary = _attempt_summary(state, entry)
         response = dict(entry, unresolved_attempts=summary['unresolved_attempts'])
-        return json.loads(_bytes(response))
+        return _json_copy(response)
 
 
 _LATEST = object()
@@ -495,7 +512,7 @@ def _entry(root, state, proposal_id=_LATEST):
         record = state['proposals'][identifier]
         entry = record['proposal']
         unsigned = {key: value for key, value in entry.items() if key != 'sha256'}
-        if entry['sha256'] != _digest(_bytes(unsigned)) or entry['id'] != identifier:
+        if entry['sha256'] != _json_digest(unsigned) or entry['id'] != identifier:
             raise InputError('proposal checksum mismatch')
         for name, digest in entry['snapshots'].items():
             if name not in ('input.json', 'calculation.py') and not (
@@ -561,20 +578,19 @@ def _checker_matches(saved, current, *, extra_sources=None):
         return False
     if not {'__init__.py', 'preparation.py', 'research.py'} <= saved['sources'].keys():
         return False
+    sources = current.get('sources', {})
+    if extra_sources is None:
+        extra_sources = {}
     for name, expected in saved['sources'].items():
         if not name.endswith('.py') or not all(part.isidentifier() for part in name[:-3].split('/')):
             return False
-        actual = current.get('sources', {}).get(name)
+        actual = sources.get(name, extra_sources.get(name))
         if actual is None:
-            if extra_sources is not None and name in extra_sources:
-                actual = extra_sources[name]
-            else:
-                try:
-                    actual = _digest(files('salmonpy').joinpath(name).read_bytes())
-                except OSError:
-                    return False
-                if extra_sources is not None:
-                    extra_sources[name] = actual
+            try:
+                actual = _digest(files('salmonpy').joinpath(name).read_bytes())
+            except OSError:
+                return False
+            extra_sources[name] = actual
         if actual != expected:
             return False
     return True
@@ -600,7 +616,7 @@ def _valid_audit(audit, proposal):
     if not isinstance(audit, dict) or not isinstance(audit.get('report'), dict):
         return False
     unsigned = {k: v for k, v in audit.items() if k != 'sha256'}
-    return (audit.get('sha256') == _digest(_bytes(unsigned))
+    return (audit.get('sha256') == _json_digest(unsigned)
             and audit.get('proposal_sha256') == proposal['sha256'])
 
 
@@ -701,7 +717,7 @@ def inspect(directory):
                 if equivalent:
                     audit['review_sha256'] = _review_audit(record)['sha256']
         if audit is not previous:
-            audit['sha256'] = _digest(_bytes(audit))
+            audit['sha256'] = _json_digest(audit)
         record['audit'] = audit
         if audit is not previous and 'review_sha256' in audit:
             packet = _review_packet(state, entry, _review_audit(record))
@@ -712,11 +728,7 @@ def inspect(directory):
             })
         state['generation'] += 1
         _save(root, state)
-        return json.loads(_bytes(result))
-
-
-def _audit_status(record, checker):
-    return _audit_verdict(record, checker)[0]
+        return _json_copy(result)
 
 
 def _audit_verdict(record, checker, *, extra_sources=None):
@@ -777,7 +789,7 @@ def _review_packet(state, entry, audit):
         packet['files'] = listed
     if entry.get('pins'):
         packet['pins'] = entry['pins']
-    packet['packet_sha256'] = _digest(_bytes(packet))
+    packet['packet_sha256'] = _json_digest(packet)
     return packet
 
 
@@ -788,7 +800,7 @@ def _display_packet(root, state):
     from .research_attempts import _attempt_summary
     packet = _packet(root, state)
     summary = _attempt_summary(state, state['proposals'][packet['proposal_id']]['proposal'])
-    return dict(packet, **summary, attempt_summary_sha256=_digest(_bytes(summary)))
+    return dict(packet, **summary, attempt_summary_sha256=_json_digest(summary))
 
 
 def _matches_display(shown, packet):
@@ -796,7 +808,7 @@ def _matches_display(shown, packet):
     if not isinstance(shown, dict) or set(shown) != set(packet) | set(_SUMMARY_FIELDS) | {'attempt_summary_sha256'}:
         return False
     summary = {k: shown[k] for k in _SUMMARY_FIELDS}
-    return (shown['attempt_summary_sha256'] == _digest(_bytes(summary))
+    return (shown['attempt_summary_sha256'] == _json_digest(summary)
             and _bytes({k: shown[k] for k in packet}) == _bytes(packet))
 
 
@@ -811,7 +823,7 @@ def display(directory):
         state['state'] = 'review_packet_ready'
         state['generation'] += 1
         _save(root, state)
-        return json.loads(_bytes(packet))
+        return _json_copy(packet)
 
 
 def _same_presentation(root, state, packet):
@@ -1134,7 +1146,7 @@ def _manual_accept(directory):
         state['state'] = 'manual_confirmation_recorded'
         state['generation'] += 1
         _save(root, state)
-        return json.loads(_bytes(confirmation))
+        return _json_copy(confirmation)
 
 
 def _manual_matches(state, packet):
@@ -1204,7 +1216,7 @@ def _read_host_event(name):
 def _host_receipt(binding, *, kind='confirm_run'):
     """Require a protected reply event, including the exact display and conversation."""
     try:
-        data = _read_host_event(_digest(_bytes(binding)) + '.json')
+        data = _read_host_event(_json_digest(binding) + '.json')
         if not data:
             return None
         event = json.loads(data.decode('utf-8'))
@@ -1231,7 +1243,7 @@ def _chat_binding(state, packet):
         'audit_sha256', 'attempt_summary_sha256')}
     binding.update(presentation_id=nonce, conversation_sha256=thread,
                    require_host_receipt=packet['plan'].get('require_host_receipt', False))
-    binding['reply'] = 'RUN ' + packet['proposal_id'] + ' ' + _digest(_bytes(binding))[:16]
+    binding['reply'] = 'RUN ' + packet['proposal_id'] + ' ' + _json_digest(binding)[:16]
     return binding
 
 
@@ -1330,9 +1342,8 @@ def status(directory):
             latest_verdict = verdict
         result['proposals'][key] = dict(value, plan=value['proposal']['plan'], audit_status=verdict[0])
     result['summary'] = _summary(root, state, result, latest_verdict)
-    result['current_manual_confirmation'] = result['summary']['current_manual_confirmation']
-    result['current_chat_confirmation'] = result['summary']['current_chat_confirmation']
-    result['current_confirmation'] = result['summary']['current_confirmation']
+    for key in ('current_manual_confirmation', 'current_chat_confirmation', 'current_confirmation'):
+        result[key] = result['summary'][key]
     return result
 
 
@@ -1363,7 +1374,7 @@ def review_checkpoint_resume(directory, checkpoint, *, request_id, proposal_sha2
     result = inspect_native_checkpoint_bundle(checkpoint, manifest_sha256=manifest_sha256, resume=resume)
     result['checkpoint_resume'] = {binding[1]: dict(source_request=request_id,
         source_proposal_sha256=proposal_sha256, directory=str(checkpoint),
-        manifest_sha256=manifest_sha256, resume=json.loads(_bytes(resume)))}
+        manifest_sha256=manifest_sha256, resume=_json_copy(resume))}
     if source() != binding:
         raise InputError('research records changed during checkpoint review')
     return dict(result, request_id=request_id, case_id=binding[1], resume_remaining=binding[2],
@@ -1855,7 +1866,7 @@ def _summary(root, state, result, latest_verdict):
             return summary
         if binding and (not binding['require_host_receipt'] or _chat_available()):
             from .research_attempts import _attempt_summary
-            if _digest(_bytes(_attempt_summary(state, entry))) != binding['attempt_summary_sha256']:
+            if _json_digest(_attempt_summary(state, entry)) != binding['attempt_summary_sha256']:
                 add('ai', 'display', _command('display', root), 'attempts changed; show updated budget')
                 return summary
             add('human', 'confirm_in_chat', None, 'reply in this conversation after reviewing the proposal')

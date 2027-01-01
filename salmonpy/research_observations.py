@@ -1,5 +1,4 @@
 """Associate completed fixed probes with plans, without authorizing execution."""
-import json
 from pathlib import Path
 
 from . import research
@@ -87,7 +86,7 @@ def record_probe_observation(directory, probe_directory, *, proposal_id,
             'execution_authorized': False,
             'solver_started': False,
         }
-        value['sha256'] = research._digest(research._bytes(value))
+        value['sha256'] = research._json_digest(value)
         observations = record.setdefault('probe_observations', {})
         if not isinstance(observations, dict):
             raise InputError('invalid probe observation storage')
@@ -99,4 +98,4 @@ def record_probe_observation(directory, probe_directory, *, proposal_id,
             observations[request_id] = value
             project['generation'] += 1
             research._save(root, project)
-        return json.loads(research._bytes(value))
+        return research._json_copy(value)

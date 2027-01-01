@@ -1,7 +1,6 @@
 """Borrow a retained-GS session attachment; never write/read a GS restart bundle."""
 import ctypes as c
 import hashlib
-import json
 from pathlib import Path
 import tempfile
 import numpy as np

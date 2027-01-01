@@ -1,5 +1,4 @@
 """Associate existing research evidence with planned figures; never run solvers."""
-import json
 from pathlib import Path
 
 from . import research
@@ -340,7 +339,7 @@ def report(directory, evidence, *, proposal_id, proposal_sha256,
     save_diagnostics = _save_diagnostics(save_journals)
     if not isinstance(figure_artifacts, dict):
         raise InputError('figure_artifacts must map planned figures to artifact names')
-    mapping = json.loads(research._bytes(figure_artifacts))
+    mapping = research._json_copy(figure_artifacts)
     with research._locked(directory) as (root, project):
         entry, proposal = research._entry(root, project, proposal_id)
         if proposal['sha256'] != proposal_sha256:
@@ -364,7 +363,7 @@ def report(directory, evidence, *, proposal_id, proposal_sha256,
             'project_id': project['project_id'],
             'proposal_id': proposal_id,
             'proposal_sha256': proposal_sha256,
-            'audit_status': research._audit_status(entry, research._available_checker()),
+            'audit_status': research._audit_verdict(entry, research._available_checker())[0],
             'evidence_record': str(source),
             'manifest_sha256': manifest_sha256,
             'material': record['material'],
@@ -385,7 +384,7 @@ def report(directory, evidence, *, proposal_id, proposal_sha256,
         }
         if research._digest(source.read_bytes()) != manifest_sha256:
             raise InputError('research record changed before report publication')
-        identifier = research._digest(research._bytes(value))
+        identifier = research._json_digest(value)
         value['id'] = identifier
         reports = entry.setdefault('evidence_reports', {})
         if not isinstance(reports, dict):
@@ -397,4 +396,4 @@ def report(directory, evidence, *, proposal_id, proposal_sha256,
             research._save(root, project)
         elif previous != value:
             raise InputError('existing report differs from its content identifier')
-        return json.loads(research._bytes(value))
+        return research._json_copy(value)

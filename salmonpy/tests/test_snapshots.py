@@ -72,6 +72,26 @@ class Snapshots(unittest.TestCase):
         self.exercise(lambda:model.new_state(dt=.02,initial_field=[.01,.02,0]),
                       np.random.default_rng(11).normal(size=(9,3))*.01)
 
+    def test_restored_adapter_advances_only_the_new_state(self):
+        from salmonpy._coupled_checkpoint import _SnapshotCandidate
+        from salmonpy.materials import _EndpointState
+
+        raw = sbe().new_state(dt=.02)
+        self.addCleanup(raw.close)
+        original = _EndpointState(raw, None, .02, 0.)
+        A, B = drive([.02, .04])
+        original.step(A)
+        token = raw.snapshot()
+        item = dict(step=1, time=.02, settings=token._settings, integrity=token._integrity,
+                    data=[(n, shape, dtype, order, data.hex()) for n, shape, dtype, order, data in token._data])
+        candidate = _SnapshotCandidate(original, item, 1, A, [raw])
+        self.addCleanup(candidate.discard)
+        candidate.stage()
+        result = candidate.new_adapter.step(B)
+        self.assertEqual(raw.time, .02)
+        self.assertEqual(candidate.raw.time, .04)
+        self.assertEqual(result.tobytes(), original.step(B).tobytes())
+
     def test_sbe_replay_all_corrections(self):
         for order in range(4):
             for nonlocal_ in (False,True):

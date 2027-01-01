@@ -8,6 +8,7 @@ import time
 
 from . import research, research_attempts, research_ingress
 from .errors import InputError
+from .research import _json_digest as _fingerprint
 
 _EXECUTION = {"adapter_id", "snapshot_id", "execution_sha256"}
 _PERMISSION = {
@@ -19,15 +20,6 @@ _PERMISSION = {
 _LIMIT = 1024
 
 
-def _clone(value):
-    import json
-    return json.loads(research._bytes(value))
-
-
-def _fingerprint(value):
-    return research._digest(research._bytes(value))
-
-
 def _execution(value):
     if not isinstance(value, dict) or set(value) != _EXECUTION:
         raise InputError("registered execution specification required")
@@ -35,7 +27,7 @@ def _execution(value):
         kind = "sha" if name.endswith("sha256") else "id"
         if not research_ingress._field(value[name], kind):
             raise InputError("invalid registered execution specification")
-    return _clone(value)
+    return research._json_copy(value)
 
 
 def _permission(value, packet, execution, body):
@@ -65,7 +57,7 @@ def _permission(value, packet, execution, body):
         raise InputError("permission differs from current proposal, display or execution")
     if value["case_id"] not in packet["plan"]["cases"]:
         raise InputError("permission case is outside current proposal")
-    return _clone(value)
+    return research._json_copy(value)
 
 
 def _scope(packet, execution):
@@ -131,7 +123,7 @@ def _checked_store(stored, scope, ledger):
                 or not research_ingress._field(value["attempt_id"], "id")
                 or value["attempt_id"] not in unsigned["intents"]):
             raise InputError("checked request index differs")
-    return _clone(unsigned)
+    return research._json_copy(unsigned)
 
 
 def simulate_start_request(directory, connection, raw, *, principals,
@@ -200,7 +192,7 @@ def simulate_start_request(directory, connection, raw, *, principals,
                 raise InputError("checked request capacity exceeded")
             state["requests"][request_id] = request_binding
         if new_intent or previous_request is None:
-            saved_state = _clone(state)
+            saved_state = research._json_copy(state)
             saved_state["sha256"] = _fingerprint(saved_state)
             record["checked_start_simulation"] = saved_state
             project["generation"] += 1

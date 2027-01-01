@@ -220,7 +220,7 @@ def _legacy_plan(record, expected):
     if not isinstance(stored, dict) or set(stored) - {'reservation_bindings'} != set(expected) | {'sha256'}:
         raise InputError('invalid planned attempt record')
     unsigned = {key: value for key, value in stored.items() if key != 'sha256'}
-    if stored['sha256'] != research._digest(research._bytes(unsigned)):
+    if stored['sha256'] != research._json_digest(unsigned):
         raise InputError('planned attempt checksum mismatch')
     for key in set(expected) - {'ledger'}:
         if stored[key] != expected[key]:
@@ -250,12 +250,12 @@ def _case_key(project, proposal, case_id):
     if proposal.get('pins'):
         # Absent for older proposals, so their case keys are unchanged.
         value['pins'] = proposal['pins']
-    return research._digest(research._bytes(value))
+    return research._json_digest(value)
 
 
 def _seal(project):
     from . import research
-    project['attempts_sha256'] = research._digest(research._bytes(project['attempts']))
+    project['attempts_sha256'] = research._json_digest(project['attempts'])
 
 
 def _migrate(root, project):
@@ -295,7 +295,7 @@ def _load_attempts(root, project):
         _migrate(root, project)
     attempts = project.get('attempts')
     if not isinstance(attempts, dict) or (not legacy and
-            project.get('attempts_sha256') != research._digest(research._bytes(attempts))):
+            project.get('attempts_sha256') != research._json_digest(attempts)):
         raise InputError('project attempt checksum mismatch')
     if any(record.get('planned_attempts') is not None for record in project['proposals'].values()):
         raise InputError('mixed project and proposal attempt ledgers')
@@ -313,7 +313,7 @@ def _load_attempts(root, project):
         proposal = project['proposals'][pid]['proposal']
         if pid not in verified:
             unsigned = {k: v for k, v in proposal.items() if k != 'sha256'}
-            if research._digest(research._bytes(unsigned)) != proposal['sha256']:
+            if research._json_digest(unsigned) != proposal['sha256']:
                 raise InputError('attempt proposal checksum mismatch')
             verified.add(pid)
         if request not in attempts or attempts[request]['request_id'] != request:
@@ -529,7 +529,7 @@ def _check_resume(project, row, *, reserving=False):
             raise InputError('unexpected checkpoint binding')
         return
     source = project['attempts'].get(spec['source_request'])
-    pin = research._digest(research._bytes(spec))
+    pin = research._json_digest(spec)
     if (not row.get('confirmation_id') or not source or source['state'] not in ('completed', 'failed')
             or source.get('legacy_conflict') or source['case_key'] != row['case_key']
             or source['proposal_sha256'] != spec['source_proposal_sha256']
@@ -598,7 +598,7 @@ def _bind_reservation(planned, request_id, packet):
 
 def _plan_summary(root, project, planned, persisted):
     from . import research
-    result = json.loads(research._bytes(planned))
+    result = research._json_copy(planned)
     result['usage'] = _project_usage(project, planned)
     result['persisted'] = persisted
     result['project_generation'] = project['generation']

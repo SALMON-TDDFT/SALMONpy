@@ -600,8 +600,13 @@ class NativeGSTests(unittest.TestCase):
         native=SimpleNamespace(_live=lambda:None,context=SimpleNamespace(solver_comm=local))
         owner=SimpleNamespace(native=native,_native=native,lib=tdlib,work=previous)
         with patch('os.chdir',side_effect=AssertionError('TDDFT host chdir prohibited')):
-            for method in (_NativeState._call,_State._call,NativeFastHSEModel._call,_RegisteredModel._call,NativeTDDFTModel._call):
-                self.assertEqual(method(owner,lambda:9),9)
+            for cls in (_NativeState, _State, NativeFastHSEModel, _RegisteredModel, NativeTDDFTModel):
+                with self.subTest(owner=cls.__name__):
+                    state = cls.__new__(cls)
+                    state._native = native
+                    state.lib = tdlib
+                    state.work = previous
+                    self.assertEqual(state._call(lambda: 9), 9)
             self.assertEqual(NativeTDDFTRegistry._call(owner,previous,lambda:9),9)
         self.assertEqual(tdlib.sp_io_directory_leave.call_count,6)
         tdlib.sp_io_directory_protocol.return_value=1

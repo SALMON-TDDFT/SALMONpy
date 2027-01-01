@@ -1,10 +1,8 @@
 """Explicit different-input fast-PR HSE models on one host-MPI attachment."""
 from .runtime import _hash
 import ctypes as c
-from pathlib import Path
 import threading
 from types import SimpleNamespace
-import numpy as np
 from ._hse_quarantine import _AllocationComm, _AllocationGroup, _check_supervision, _quarantine
 from .errors import InputError,RuntimeFailure
 from ._shared_hse import NativeFastHSEModel

@@ -14,6 +14,8 @@ import json
 import os
 import threading
 import numpy as np
+from ._native_group import _NativeStepper
+from .ld import _execution_mode_name
 from .tddft import _copy_bundle
 from .sbe import _integer
 
@@ -110,7 +112,6 @@ class NativeTDDFTBackend:
     reduction='leader'
 
     def __init__(self, build_record, work_root, *, decomposition, shared_model=False, registry_model=False, execution_mode="performance"):
-        from .ld import _execution_mode_name
         self._execution_mode=_execution_mode_name(execution_mode)
         if type(shared_model) is not bool:raise InputTypeError("shared_model must be boolean")
         if type(registry_model) is not bool:raise InputTypeError("registry_model must be boolean")
@@ -198,7 +199,7 @@ class NativeTDDFTBackend:
                 fn=lib.sp_tddft_step_performance
                 fn.argtypes=lib.sp_tddft_step.argtypes;fn.restype=c.c_int
                 from ._native_group import _bind_performance_directory
-                _bind_performance_directory(lib)
+                performance_scope = _bind_performance_directory(lib)
         except Exception as exc: error=str(exc)
         errors=comm.allgather(error)
         if any(errors): raise InputError(str(errors))
@@ -234,8 +235,7 @@ class NativeTDDFTBackend:
             return NativeTDDFTModel(native,lib,work,initial,dt,self.decomposition,self.identity,base,execution_mode=self.execution_mode,spin_orbit=_spin_orbit(initial))
         state=_NativeState(native,lib,work,initial.max_steps,execution_mode=self.execution_mode)
         if self.execution_mode=="performance":
-            from ._native_group import _bind_performance_directory
-            state._performance_enter,state._performance_leave=_bind_performance_directory(lib)
+            state._performance_enter, state._performance_leave = performance_scope
         state.checkpoint_decomposition=self.decomposition
         retryable_initialization=False
         try:
@@ -260,20 +260,14 @@ class NativeTDDFTBackend:
             raise
 
 
-class _NativeState:
-    def __init__(self,native,lib,work,capacity,*,execution_mode="performance"):
-        from .ld import _execution_mode_name
-        self._execution_mode=_execution_mode_name(execution_mode)
-        self._current_sign=-1
-        self.timing=None  # declared once dt is known (create_state)
-        self.lib=lib
-        self.native=native;self.work=work;self.capacity=capacity
-        self.closed=False;self.failed=False;self.initialized=False;self.steps=0;self.A=np.zeros(3)
+class _NativeState(_NativeStepper):
+    _state_name = "native"
 
-    def _call(self,fn,*args):
-        from ._native_group import _directory_call
-        self.native._live()
-        return _directory_call(self.lib,self.native.context.solver_comm,self.work,fn,*args)
+    def __init__(self,native,lib,work,capacity,*,execution_mode="performance"):
+        super().__init__(native, lib, work, capacity, execution_mode)
+        self.native = native  # Marks the TDDFT checkpoint protocol.
+        self._current_sign = -1
+        self.timing = None
 
     @property
     def timing_seconds(self):
@@ -309,32 +303,22 @@ class _NativeState:
         if any(codes):raise RuntimeFailure('electron-number query failed: '+str(codes))
         return value.value
 
-    @property
-    def execution_mode(self):return self._execution_mode
-
-    def _call_performance(self,fn,*args):
-        self.native._live()
-        code=self._performance_enter(os.fsencode(self.work))
-        if code:raise RuntimeFailure('performance I/O scope rejected: '+str(code))
-        try:return fn(*args)
-        finally:self._performance_leave()
-
     def _advance_performance(self,old,new):
-        from .ld import _array_unchecked
-        if self.closed or self.failed or self.steps>=self.capacity:
-            raise InputError('closed, failed or exhausted native state')
-        old=_array_unchecked(old,'old A',(3,));new=_array_unchecked(new,'new A',(3,))
+        old, new = self._performance_endpoints(old, new)
         J=np.empty(3)
         try:
             code=self._call_performance(self.lib.sp_tddft_step_performance,old,new,J)
             if code:raise RuntimeFailure('performance TDDFT failed; state is not guaranteed preserved: '+str(code))
         except BaseException:
             self.failed=True;raise
-        self.A=new;self.steps+=1
+        self.A = new
+        self.steps += 1
         return self._current_sign*J
 
     def advance(self,old,new):
-        if self.execution_mode=="performance":return self._advance_performance(old,new)
+        return self._advance(self, old, new)
+
+    def _advance_checked(self, old, new):
         error=None
         try:
             old=np.array(old,dtype=np.float64,order='C');new=np.array(new,dtype=np.float64,order='C')
@@ -352,7 +336,8 @@ class _NativeState:
         outcomes=comm.allgather((int(code),bool(np.isfinite(J).all())))
         if any(code or not finite for code,finite in outcomes):
             _checked_step_failure(self, comm, outcomes)
-        self.A=new.copy();self.steps+=1
+        self.A = new
+        self.steps += 1
         return self._current_sign*J  # Legacy matter J or handle charge j, converted once.
 
     def close(self):

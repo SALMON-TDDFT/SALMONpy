@@ -19,6 +19,8 @@ import threading
 from types import SimpleNamespace
 
 import numpy as np
+from ._native_group import _NativeStepper
+from .ld import _execution_mode_name
 
 from . import embedded_tddft as embedded
 from .distributed import NativeParallelContext
@@ -396,7 +398,6 @@ class NativeFastHSEBackend:
             raise InputTypeError("HSE AllocationRecord required")
         self._hse_allocation_record = allocation_record
         self._hse_resource_dir = Path(resource_dir).expanduser().resolve() if resource_dir is not None else None
-        from .ld import _execution_mode_name
         self._execution_mode=_execution_mode_name(execution_mode)
         if type(allow_symmetry) is not bool:
             raise InputTypeError('allow_symmetry must be boolean')
@@ -497,7 +498,6 @@ class NativeFastHSEBackend:
         error = None
         try:
             _check_supervision(self)
-            from .ld import _execution_mode_name
             execution_mode=_execution_mode_name(self.execution_mode if execution_mode is None else execution_mode)
             if registry is None and (_used or embedded._used):
                 raise InputError('one native lifetime per process; use a fresh MPI job')
@@ -626,7 +626,7 @@ class NativeFastHSEBackend:
                     fn=lib.sp_fast_hse_step_performance
                     fn.argtypes=lib.sp_fast_hse_step.argtypes;fn.restype=c.c_int
                     from ._native_group import _bind_performance_directory
-                    _bind_performance_directory(lib)
+                    performance_scope = _bind_performance_directory(lib)
         except Exception as exc:
             error = str(exc)
         _agree(comm,error)
@@ -658,8 +658,7 @@ class NativeFastHSEBackend:
         state = _State(native,lib,work,dt,initial.max_steps,propagator,
                        decomposition=layout, execution_mode=execution_mode, orbital_repartition=orbital_repartition)
         if execution_mode=="performance":
-            from ._native_group import _bind_performance_directory
-            state._performance_enter,state._performance_leave=_bind_performance_directory(lib)
+            state._performance_enter, state._performance_leave = performance_scope
         if soc:
             state.soc_initial_only = True
             state.checkpoint_modes = ()
@@ -689,30 +688,20 @@ def _checkpoint_layout(decomposition, group_size=None):
     return layout
 
 
-class _State:
+class _State(_NativeStepper):
+    _state_name = "HSE"
     checkpoint_protocol = 'salmonpy.direct-state/1'
     checkpoint_format = 'salmonpy.fast-hse-kmpi-native/3'
     checkpoint_modes = ('save','restore')
 
     def __init__(self,native,lib,work,dt,capacity,propagator,*,decomposition,execution_mode="performance",orbital_repartition=False):
-        from .ld import _execution_mode_name
-        self._execution_mode=_execution_mode_name(execution_mode)
-        layout = _checkpoint_layout(decomposition, native.context.solver_comm.size)
-        self._checkpoint_decomposition = layout
+        super().__init__(native, lib, work, capacity, execution_mode)
+        self._checkpoint_decomposition = _checkpoint_layout(decomposition, native.context.solver_comm.size)
         self._checkpoint_orbital_repartition = bool(orbital_repartition)
-        self._native = native  # Avoid the legacy sp_tddft checkpoint dispatch.
-        self.lib = lib
-        self.work = work
         self.dt = dt
-        self.capacity = capacity
-        self.steps = 0
-        self.A = np.zeros(3)
         self.current = np.zeros(3)
         self.initial_current = np.zeros(3)
         self.energy = None
-        self.closed = False
-        self.failed = False
-        self.initialized = False
         self._close_phase = "open"
         self.timing = _response_timing(dt,'native fast-PR HSE '+propagator+'; charge current j')
 
@@ -750,7 +739,6 @@ class _State:
         return self.steps*self.dt
 
     def _call(self,fn,*args):
-        from ._native_group import _directory_call
         phase = getattr(self, "_close_phase", "open")
         if phase != "open":
             # Candidate callbacks bypass public state validation. Only the
@@ -758,8 +746,7 @@ class _State:
             if phase != "native_closing" or fn is not self._close_entry:
                 raise RuntimeFailure("fast HSE owner unavailable at phase " + phase)
             self._close_phase = "native_close_unknown"
-        self._native._live()
-        return _directory_call(self.lib,self._native.context.solver_comm,self.work,fn,*args)
+        return super()._call(fn, *args)
 
     def _validate(self,callback):
         error = None; result = None
@@ -773,21 +760,8 @@ class _State:
         _agree(self._native.context.solver_comm,error)
         return result
 
-    @property
-    def execution_mode(self):return self._execution_mode
-
-    def _call_performance(self,fn,*args):
-        self._native._live()
-        code=self._performance_enter(os.fsencode(self.work))
-        if code:raise RuntimeFailure('performance HSE I/O scope rejected: '+str(code))
-        try:return fn(*args)
-        finally:self._performance_leave()
-
     def _advance_performance(self,old,new):
-        from .ld import _array_unchecked
-        if self.closed or self.failed or self.steps>=self.capacity:
-            raise InputError('closed, failed or exhausted HSE state')
-        a=_array_unchecked(old,'old A',(3,));b=_array_unchecked(new,'new A',(3,))
+        a, b = self._performance_endpoints(old, new)
         current=np.empty(3);energy=c.c_double()
         try:
             code=self._call_performance(self.lib.sp_fast_hse_step_performance,a,b,current,c.byref(energy))
@@ -805,7 +779,9 @@ class _State:
     def advance(self,old,new):
         if self.soc_initial_only:
             raise InputError("SOC HSE06 initialization only")
-        if self.execution_mode=="performance":return self._advance_performance(old,new)
+        return self._advance(self, old, new)
+
+    def _advance_checked(self, old, new):
         def validate():
             a = _vector(old, 'old A')
             b = _vector(new, 'new A')
@@ -824,11 +800,14 @@ class _State:
         if any(code or not finite for code,finite in statuses):
             from .embedded_tddft import _checked_step_failure
             _checked_step_failure(self, comm, statuses, hse=True)
-        self.steps += 1; self.A = b.copy(); self.current = current.copy(); self.energy = energy.value
+        self.steps += 1
+        self.A = b
+        self.current = current
+        self.energy = energy.value
         return self.current.copy()
 
     def step(self,A):
-        return self.advance(self.A.copy(),A)
+        return self.advance(self.A,A)
 
     def _checkpoint_bytes(self):
         if self.soc_initial_only:return NotImplemented

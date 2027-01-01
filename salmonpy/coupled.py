@@ -2003,34 +2003,14 @@ class FieldSubcycledStepper(_OwnerHistory):
             r.agree(error)
         if self.field is not None and error is None:
             try:
-                per_step_sampling = (self._sampling == 'per-optical-step' or
-                                     (self._sampling == 'dynamic' and
-                                      (planned if planned is not None else
-                                       _field_sampling_required(cxt.solver_comm, observed, mode))))
-                if not per_step_sampling:
-                    self.field_current = self._current_at_substep(self.field_steps - 1)
-                    A = self.field.advance_substeps(
-                        self.J,
-                        self._previous_J,
-                        field_steps=self.field_steps,
-                        current_policy=self.current_policy,
-                    )
+                if self._sampling == 'dynamic':
+                    per_step_sampling = (planned if planned is not None else
+                                         _field_sampling_required(cxt.solver_comm, observed, mode))
                 else:
-                    for substep in range(self.field_steps):
-                        current = self._current_at_substep(substep)
-                        self.field_current = current
-                        if before_field_step is not None:
-                            before_field_step(self.field)
-                        A = self.field.advance_owned(current)
-                        if after_field_step is not None:
-                            after_field_step(self.field)
+                    per_step_sampling = self._sampling == 'per-optical-step'
+                A = self._advance_field(per_step_sampling, before_field_step, after_field_step)
                 if self.current_policy == 'linear-extrapolation':
-                    # Correct the right-endpoint field integral to trapezoidal electronic A.
-                    if self.current_rows is None or hasattr(self.field, '_port_peers'):
-                        A = self._mix(A, self.field.E, self._initial_E, 0.5 * self.field_dt)
-                    else:
-                        rows = self.current_rows
-                        A[rows] = self._mix(A[rows], self.field.E[rows], self._initial_E, 0.5 * self.field_dt)
+                    A = self._electronic_endpoint(A)
             except Exception as exc:
                 error = f'{type(exc).__name__}: {exc}'
         try:
@@ -2041,6 +2021,32 @@ class FieldSubcycledStepper(_OwnerHistory):
         except BaseException as exc:
             _coupled_failure(self, exc)
             raise
+
+    def _advance_field(self, sample_each, before, after):
+        field = self.field
+        if not sample_each:
+            self.field_current = self._current_at_substep(self.field_steps - 1)
+            return field.advance_substeps(self.J, self._previous_J, field_steps=self.field_steps,
+                                          current_policy=self.current_policy)
+
+        for substep in range(self.field_steps):
+            current = self._current_at_substep(substep)
+            self.field_current = current
+            if before is not None:
+                before(field)
+            A = field.advance_owned(current)
+            if after is not None:
+                after(field)
+        return A
+
+    def _electronic_endpoint(self, A):
+        """Convert the right-endpoint field integral to trapezoidal electronic A."""
+        rows = self.current_rows
+        weight = 0.5 * self.field_dt
+        if rows is None or hasattr(self.field, '_port_peers'):
+            return self._mix(A, self.field.E, self._initial_E, weight)
+        A[rows] = self._mix(A[rows], self.field.E[rows], self._initial_E, weight)
+        return A
 
     def _history_frame(self, next_step, A, per_step):
         return {
@@ -2063,7 +2069,8 @@ class FieldSubcycledStepper(_OwnerHistory):
         if rows is None or self.current_rows is not None:
             return self._mix(self.J, self.J, self._previous_J, weight)
         current = self.J.copy()
-        current[rows] = self._mix(self.J[rows], self.J[rows], self._previous_J[rows], weight)
+        owned = self.J[rows]
+        current[rows] = self._mix(owned, owned, self._previous_J[rows], weight)
         return current
 
     def _mix(self,base,newer,older,weight):

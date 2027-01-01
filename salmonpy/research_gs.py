@@ -1,6 +1,5 @@
 """Record GS-only adapter completion and stop at human review; no solver launch."""
 import json
-import os
 import subprocess
 import sys
 import uuid
@@ -229,7 +228,7 @@ def _publish_completion(root, proposal_id, proposal_sha256, request_id,
         value['project_id'] = project['project_id']
         if retry_id is not None:
             value['retry_id'] = retry_id
-        identifier = research._digest(research._bytes(value))
+        identifier = research._json_digest(value)
         value['id'] = identifier
         history = record.setdefault('gs_completions', {})
         latest = record.setdefault('gs_completion_latest', {})
@@ -253,7 +252,7 @@ def _publish_completion(root, proposal_id, proposal_sha256, request_id,
                 project['state'] = value['state']
             project['generation'] += 1
             research._save(root, project)
-        return json.loads(research._bytes(value))
+        return research._json_copy(value)
 
 
 def resolution_prefix(project, completion_id, decision):
@@ -261,7 +260,7 @@ def resolution_prefix(project, completion_id, decision):
     if not thread:
         return None
     scope = [project['project_id'], project['generation'], completion_id, decision, thread]
-    return 'RESOLVE ' + decision + ' ' + research._digest(research._bytes(scope))[:24] + ' '
+    return 'RESOLVE ' + decision + ' ' + research._json_digest(scope)[:24] + ' '
 
 
 def interruption_prefix(root, project, completion_id, retry_id, claim):
@@ -279,7 +278,7 @@ def _interruption_reply(project, completion_id, retry_id, claim):
     # Reject codes produced by versions which issued them while writers were active.
     scope = ['interruption-v2', project['project_id'], project['generation'], completion_id, retry_id,
              claim['owner_sha256'], claim['target'], thread]
-    return 'WRITER-STOPPED TARGET-CHECKED ' + research._digest(research._bytes(scope))[:24] + ' '
+    return 'WRITER-STOPPED TARGET-CHECKED ' + research._json_digest(scope)[:24] + ' '
 
 
 def resolve_interrupted(directory, *, proposal_id, proposal_sha256, request_id, completion_id,
@@ -360,8 +359,8 @@ def resolve_save_failure(directory, *, proposal_id, proposal_sha256, request_id,
                 or failure.get('proposal_sha256') != proposal_sha256
                 or failure.get('project_id') != project['project_id']
                 or failure.get('id') != completion_id
-                or research._digest(research._bytes({k: v for k, v in failure.items()
-                                                    if k != 'id'})) != completion_id):
+                or research._json_digest({k: v for k, v in failure.items()
+                                                if k != 'id'}) != completion_id):
             raise InputError('latest matching GS save failure required')
         history = record.setdefault('gs_save_decisions', {}).setdefault(completion_id, [])
         item = dict(proposal_id=proposal_id, proposal_sha256=proposal_sha256,
@@ -373,7 +372,7 @@ def resolve_save_failure(directory, *, proposal_id, proposal_sha256, request_id,
         item.update(conversation_sha256=research._conversation_digest(), reply=reply,
                     source='transcribed_chat_reply', human_identity_verified=False)
         if decision == 'retry-save' and research._text(reply):
-            item['retry_id'] = research._digest(research._bytes(item))
+            item['retry_id'] = research._json_digest(item)
         if reply and history and history[-1] == item:
             return item
         if history and record.get('gs_retry_writes', {}).get(
@@ -398,7 +397,7 @@ def completion_status(directory, *, proposal_id, proposal_sha256, request_id, co
         identifier = record['gs_completion_latest'][request_id] if completion_id is None else completion_id
         value = record['gs_completions'][identifier]
         unsigned = {key: item for key, item in value.items() if key != 'id'}
-        if (identifier != research._digest(research._bytes(unsigned))
+        if (identifier != research._json_digest(unsigned)
                 or value['id'] != identifier or value['request_id'] != request_id
                 or value['project_id'] != project['project_id']
                 or value['proposal_id'] != proposal_id
@@ -408,7 +407,7 @@ def completion_status(directory, *, proposal_id, proposal_sha256, request_id, co
             raise InputError('GS completion binding or checksum differs')
     except (KeyError, TypeError) as error:
         raise InputError('GS completion record is unavailable') from error
-    result = json.loads(research._bytes(value))
+    result = research._json_copy(value)
     result['read_only'] = not research._same_folder(project['identity'], root)
     if identifier in record.get('gs_exclusions', {}):
         result.update(state='excluded', recorded_state=value['state'], excluded=True,

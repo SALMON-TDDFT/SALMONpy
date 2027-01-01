@@ -208,6 +208,26 @@ class Multiscale1DTests(unittest.TestCase):
             dt=.5/C, steps=5)
         np.testing.assert_array_equal(state.step(np.zeros((2, 3))), np.zeros((2, 3)))
 
+    def test_trial_buffers_survive_rejection_and_step_zero_restore(self):
+        from salmonpy.errors import NumericalError
+        model = Multiscale1D(cells=3, spacing=C*.05, vacuum=(2, 1))
+        state = model.new_state(dt=.05, steps=10, execution_mode='checked')
+        start = state.snapshot()
+        current = np.ones((3, 3))
+        first = state.step(current)
+        for _ in range(5):
+            state.step(current)
+        saved = state.snapshot()
+        with self.assertRaises(NumericalError):
+            state.step(current * np.finfo(float).max)
+        self.assertEqual(state.snapshot()._data, saved._data)
+        expected = state.step(current)
+        state.restore(saved)
+        self.assertEqual(state.step(current).tobytes(), expected.tobytes())
+        state.restore(start)
+        self.assertEqual(state.step(current).tobytes(), bytes(first.nbytes))
+        self.assertEqual(first.tobytes(), bytes(first.nbytes))
+
     def test_failed_step_leaves_state_unchanged(self):
         model = Multiscale1D(cells=2, spacing=C*.05, vacuum=(3, 3))
         state = model.new_state(dt=.05, steps=4, execution_mode='checked')
