@@ -108,11 +108,17 @@ class StatusSummaryTests(ResearchTests):
         self.ready()
         self.api.display(self.project)
         self.accept()
-        with patch.object(self.api, '_packet', wraps=self.api._packet) as check:
+        with patch.object(self.api, '_packet', wraps=self.api._packet) as check, \
+                patch.object(self.api, '_valid_audit', wraps=self.api._valid_audit) as valid, \
+                patch.object(self.api, '_review_audit', wraps=self.api._review_audit) as review:
             self.assertTrue(self.summary()['current_manual_confirmation'])
             check.assert_called_once()
+            valid.assert_called_once()
+            review.assert_called_once()
             self.api.display(self.project)
+            self.assertEqual(valid.call_count, 2)
             self.assertFalse(self.summary()['current_manual_confirmation'])
+            self.assertEqual(valid.call_count, 3)
 
     def test_mpi_path_lost_before_reservation(self):
         import sys
