@@ -1,5 +1,6 @@
 """Conservative crystal ports, CP persistence and rejected candidate isolation."""
 import tempfile
+from contextlib import ExitStack
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -38,6 +39,29 @@ def context():
 
 
 class CrystalCoordinatePorts(unittest.TestCase):
+    def test_substep_mix_matches_individual_updates(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with ExitStack() as stack:
+                def make(mode):
+                    f = CoordinateEHField(context(), calculation(), Path(folder)/mode,
+                                          points={10: (4, 2, 2)}, execution_mode=mode)
+                    stack.callback(f.close)
+                    return f
+                block, single = make('performance'), make('checked')
+                now = np.array([[.001, -.002, .003]])
+                previous = np.zeros_like(now)
+                results = []
+                for _ in range(4):
+                    for i in range(3):
+                        single.advance_owned(now + ((i + .5) / 3) * (now - previous))
+                    result = block.advance_substeps(now, previous, field_steps=3,
+                                                    current_policy='linear-extrapolation')
+                    results.append((result, single.A.tobytes()))
+                    self.assertEqual(block.E.tobytes(), single.E.tobytes())
+                    now, previous = -now, now
+                for result, expected in results:
+                    self.assertEqual(result.tobytes(), expected)
+
     def test_performance_cp_matches_checked_and_restores_without_replay(self):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as folder:

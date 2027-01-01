@@ -382,6 +382,42 @@ class FieldSubstepTests(unittest.TestCase):
         self.assertTrue(r.failed);self.assertEqual(events,['field'])
         with self.assertRaises(ValueError):stepper.step()
 
+    def test_window_driver_absolute_saves_and_clock_stop(self):
+        from salmonpy.coupled import FieldSubcycledStepper
+        from salmonpy.checkpointing import CheckpointSchedule
+        from types import SimpleNamespace as NS
+        from unittest.mock import patch
+        for mode in ('checked', 'performance'):
+            r, f, _, _ = self.make()
+            r.execution_mode = mode
+            r.context._error_comm = NS(size=1, allgather=lambda x: [x])
+            f.capacity = 1200
+            d = FieldSubcycledStepper(r, f, field_steps=2, sampling='per-optical-step')
+            r.step_index = d.step_index = 255
+            f.step_index = 510
+            schedule = CheckpointSchedule(interval_steps=257, initial_step=255)
+            plans, frames, saves = [], [], []
+            def plan(n):
+                plans.append(n)
+                return None, None
+            def save(n):
+                self.assertEqual(plans[-1], n)
+                self.assertEqual(frames[-1]['electronic_step'], n)
+                saves.append(n)
+            self.assertEqual(d.run_until(513, callbacks_at=plan, on_frame=frames.append,
+                                         schedule=schedule, save=save), 513)
+            self.assertEqual(saves, [512])
+            self.assertEqual(plans, list(range(256, 514)))
+            with self.assertRaises(ValueError):
+                d.run_until(514, schedule=CheckpointSchedule(interval_steps=5), save=save)
+            with patch('salmonpy.checkpointing.time.monotonic', return_value=10.):
+                timed = CheckpointSchedule(stop_after_seconds=5., started_at=0., initial_step=513)
+                with patch.object(d, '_history_frame', side_effect=AssertionError('no output')):
+                    self.assertEqual(d.run_until(520, schedule=timed, save=saves.append), 514)
+            self.assertEqual(saves, [512, 514])
+            self.assertTrue(timed.stopped)
+            self.assertEqual(f.step_index, 1028)
+
     def test_causal_linear_substeps_and_endpoint_clock(self):
         from salmonpy.coupled import FieldSubcycledStepper
         r,f,events,used=self.make(.005,.02)
@@ -407,6 +443,34 @@ class FieldSubstepTests(unittest.TestCase):
         checked=stepper._mix(baseline,baseline,np.zeros((1,3)),.375)
         r.execution_mode='performance'
         np.testing.assert_array_equal(stepper._mix(baseline,baseline,np.zeros((1,3)),.375),checked)
+
+    def test_substep_scratch_does_not_escape_or_reuse_restored_inputs(self):
+        from salmonpy.coupled import FieldSubcycledStepper
+        r, f, _, used = self.make(.005, .02)
+        d = FieldSubcycledStepper(r, f, field_steps=4)
+        observed = []
+        def observe(field):
+            observed.append(d.field_current)
+        first = d.step(after_field_step=observe)
+        endpoint = first['A_electronic_over_c'].tobytes()
+        d.step(after_field_step=observe)
+        buffers = d._current_mix.out, d._endpoint_mix.out
+        saved = d.export_history()
+        d.restore_history(saved)
+        d.step(after_field_step=observe)
+        self.assertIs(d._current_mix.out, buffers[0])
+        self.assertIs(d._endpoint_mix.out, buffers[1])
+        self.assertEqual(first['A_electronic_over_c'].tobytes(), endpoint)
+        self.assertEqual([v.tobytes() for v in observed], [v.tobytes() for v in used])
+        self.assertFalse(any(np.shares_memory(v, buffers[0]) for v in observed))
+        f.current_rows = np.array([2, 0])
+        d.J = np.arange(9., dtype=float).reshape(3, 3)
+        d._previous_J = -d.J
+        packed = d._pack_current()
+        for s in range(4):
+            expected = d.J.copy()
+            expected[f.current_rows] *= 1 + 2 * (s + .5) / 4
+            self.assertEqual(d._current_at_substep(s, packed).tobytes(), expected.tobytes())
 
     def test_linear_endpoint_A_is_trapezoidal_and_history_is_detached(self):
         from salmonpy.coupled import FieldSubcycledStepper

@@ -30,9 +30,14 @@ class DetachedSamples(unittest.TestCase):
                 values = np.array([[-0., 1., 2.]])
                 frame = {k: values for k in samples.keys}
                 frame.update(dict.fromkeys(samples.clocks, 1.0))
-                samples.capture(101, frame)
+                self.assertEqual(samples.needs_frame(101), rank == 0)
+                self.assertEqual(samples.needs_frame(102), rank != 2)
+                samples.capture(101, frame if samples.needs_frame(101) else None)
                 self.assertFalse(samples.path.exists())
-                samples.capture(102, frame)
+                if rank != 2:
+                    with self.assertRaisesRegex(ValueError, 'missing analysis frame'):
+                        samples.capture(102, None)
+                samples.capture(102, frame if samples.needs_frame(102) else None)
                 samples.prepare_save(102)
                 samples.prepare_save(102)
                 samples.close()

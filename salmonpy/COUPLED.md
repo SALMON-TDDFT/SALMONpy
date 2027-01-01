@@ -226,6 +226,8 @@ LDは光の更新ごとに進み、外部の電子状態はδtごとに更新し
 stepper = FieldSubcycledStepper(response, field, field_steps=m)
 ```
 
+全ランクで `stepper.run_until(stop, callbacks_at=plan, on_frame=record)` を呼ぶと、再開後も絶対電子step番号で指定した終点まで進みます。場側の `plan(n)` は最大256更新先まで副作用なしで観測関数の組を返し、動的観測の判定をまとめます。`record(frame)` は受理ごとに呼び、省略時はフレームを作りません。既定は保存なしです。定期保存には開始stepを合わせた全ランク共通の `schedule` と `save(step)` を渡します。時間制限による停止時は戻り値で到達stepを確認してください。
+
 
 外挿方式を標準として使いますが、結合全体の2次精度を保証するものではありません。Si/PZでは光刻みに対する電流差は約2次でした。電子刻みの仕事量不一致は予測子・修正子なしで約1次、有効時は1.70→1.87次でした。用途ごとに電子・光の両刻みを確認してください。
 
@@ -234,7 +236,7 @@ stepper = FieldSubcycledStepper(response, field, field_steps=m)
 
 電流外挿は場の担当領域内でFortranが計算します。A/Jの群間通信は電子更新ごとで、光の各更新に全体通信を追加しません。`step()`を電子更新の回数だけ全ランクから呼びます。`before_field_step`／`after_field_step`で各光更新を観測でき、実注入電流は`stepper.field_current`です。返り値の`field_step`と`electronic_step`、`timing`の`scheme`、両dt、`electronic_time_origin_au`、`current_policy`を保存してください。
 
-観測コールバックを指定しない場合は、光のm回の更新とA積分を各場ランクのFortran処理で進め、電子更新の終端でAとEをまとめて交換します。直接通信のperformance経路では共有地点だけが対象です。いずれかの場ランクが`before_field_step`または`after_field_step`を使う場合は、全場ランクで各光更新のE取得を維持します。経路の選択は電子更新ごとに場の担当群だけで揃えます。異常合意・隣接交換は別の通信です。`field.point_sampling_counts()`で点値集約の回数を照会できます。一括更新には対応するFDTD計算ライブラリの`sp_eh_substeps`機能が必要です。
+観測コールバックを指定しない場合は、光のm回の更新とA積分を各場ランクのFortran処理で進め、電子更新の終端でAとEをまとめて交換します。直接通信のperformance経路では共有地点だけが対象です。いずれかの場ランクが`before_field_step`または`after_field_step`を使う場合は、全場ランクで各光更新のE取得を維持します。単独の`step()`では経路の選択を電子更新ごとに場の担当群だけで揃えます。異常合意・隣接交換は別の通信です。`field.point_sampling_counts()`で点値集約の回数を照会できます。一括更新には対応するFDTD計算ライブラリの`sp_eh_substeps`機能が必要です。
 
 | Aの出力 | 意味 | 時刻 |
 |---|---|---|

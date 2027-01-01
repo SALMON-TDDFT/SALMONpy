@@ -158,6 +158,58 @@ def kernel_function(name, arguments):
     return default_kernel_api().function(name, arguments)
 
 
+class _HistoryMix:
+    """One private (points,3) scratch lane. Never publish the borrowed result."""
+    def __init__(self):
+        self.fn = kernel_function('sp_field_history_mix',
+                                  [c.c_int, c.c_double, c.c_int] + [c.c_void_p] * 4)
+        self.out = self.spare = self.zero = None
+        self.args = None
+
+    def __call__(self, base, newer, older, weight, checked):
+        # J appears twice and is fixed throughout a block of optical updates.
+        if (base is newer and self.args is not None and self.now() is base
+                and self.prior() is older and older is not None
+                and base.shape == older.shape == self.out.shape
+                and base.dtype == older.dtype == np.float64
+                and base.flags.c_contiguous and older.flags.c_contiguous):
+            a, b, d = self.args
+        else:
+            x = np.ascontiguousarray(base, dtype=np.float64)
+            y = x if base is newer else np.ascontiguousarray(newer, dtype=np.float64)
+            if older is None:
+                if self.zero is None or self.zero.shape != x.shape:
+                    self.zero = np.zeros_like(x)
+                older = self.zero
+            z = np.ascontiguousarray(older, dtype=np.float64)
+            if x.ndim != 2 or x.shape[1] != 3 or y.shape != x.shape or z.shape != x.shape:
+                raise InputError('history requires matching point vectors')
+            if self.out is None or self.out.shape != x.shape:
+                self.out = np.empty_like(x)
+                self.ptr = c.c_void_p(self.out.ctypes.data)
+                self.spare = self.args = None
+            a = x.ctypes.data
+            b = a if y is x else y.ctypes.data
+            d = z.ctypes.data
+            if base is newer and x is base and z is older:
+                # Do not pin a superseded current pair after step/restore.
+                self.now, self.prior = weakref.ref(x), weakref.ref(z)
+                self.args = c.c_void_p(a), c.c_void_p(b), c.c_void_p(d)
+        # Coordinate integration feeds the last result back as the next base.
+        if base is self.out:
+            if self.spare is None:
+                buf = np.empty_like(self.out)
+                self.spare = buf, c.c_void_p(buf.ctypes.data)
+            (self.out, self.ptr), self.spare = self.spare, (self.out, self.ptr)
+        if len(self.out):
+            code = self.fn(len(self.out), weight, int(checked), a, b, d, self.ptr)
+            if code == 4:
+                raise NumericalError('nonfinite multirate history arithmetic')
+            if code:
+                raise InputError('invalid multirate vector history')
+        return self.out
+
+
 @lru_cache(maxsize=1)
 def default_ld_api():
     return LDAPI(_library_path())

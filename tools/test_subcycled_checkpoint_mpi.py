@@ -410,13 +410,9 @@ def main():
             stop = steps
             if args.save_at is not None and loaded_step < args.save_at < steps:
                 stop = args.save_at
-            for n, frame in enumerate(coupled.iter_steps(stop - loaded_step), start=loaded_step):
-                accepted += 1
-                if frame is not None:
-                    frames.append(frame)
-                if args.save_at is not None and n + 1 == args.save_at:
-                    coupled.save_checkpoint(root / 'checkpoint', comm=world, repartition=args.repartition)
-                    break
+            accepted = coupled.run_until(stop, on_frame=frames.append) - loaded_step
+            if args.save_at == stop:
+                coupled.save_checkpoint(root / 'checkpoint', comm=world, repartition=args.repartition)
             coupled.save_checkpoint(root / 'final-state', comm=world, repartition=args.repartition)
             if field is not None:
                 frames = coupled.gather_history(frames)

@@ -28,7 +28,7 @@ from .errors import InputError, RuntimeFailure
 from .fdtd import FDTDState, MPIFDTDState
 from ._checkpoint_inventory import RecordStream
 from .checkpointing import CheckpointCapability
-from ._material_handles import default_kernel_api, kernel_function
+from ._material_handles import _HistoryMix, default_kernel_api, kernel_function
 
 
 def _coordinate_report(plan, points, shape, baseline, masks=None):
@@ -493,8 +493,8 @@ class CoordinateEHField(TimingManifest):
                 symbol += '_performance'
             self._fn = kernel_function(symbol,
                 [c.c_void_p, c.c_int, c.c_void_p, c.c_void_p, c.c_int, c.c_double] + [c.c_void_p] * 8)
-            self._mix_fn = kernel_function('sp_field_history_mix',
-                [c.c_int, c.c_double, c.c_int] + [c.c_void_p] * 4)
+            self._integral_mix = _HistoryMix()
+            self._current_mix = _HistoryMix()
         except Exception as exc:
             error = str(exc) or type(exc).__name__
         if self._mpi:
@@ -560,12 +560,8 @@ class CoordinateEHField(TimingManifest):
             raise InputError(error)
 
     def _mix(self, base, newer, older, weight):
-        values = [np.ascontiguousarray(v, dtype=np.float64) for v in (base, newer, older)]
-        result = np.empty_like(values[0])
-        if not len(result):return result
-        FDTDState._check(self._mix_fn(len(result), weight, int(self.execution_mode == 'checked'),
-                                   *(v.ctypes.data for v in (*values, result))))
-        return result
+        mix = self._integral_mix if older is None else self._current_mix
+        return mix(base, newer, older, weight, self.execution_mode == 'checked')
 
     @property
     def _local_state(self):
@@ -919,13 +915,13 @@ class CoordinateEHField(TimingManifest):
             self.step_index += 1
             if self._plane_writer is not None:
                 self._plane_writer.capture(local.step_number, local._fields)
-            self._local_A = self._mix(self._local_A, electric, np.zeros_like(electric), -self.dt)
+            self._local_A = self._mix(self._local_A, electric, None, -self.dt)
         if collect:
             self._collect_ports()
-        return self.A.copy()
 
     def advance_owned(self, current):
-        return self._port(current, advance=True)
+        self._port(current, advance=True)
+        return self.A.copy()
 
     def advance_substeps(self, now, previous, *, field_steps, current_policy):
         if current_policy not in ('linear-extrapolation', 'hold-last-accepted'):
