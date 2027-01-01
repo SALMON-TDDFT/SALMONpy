@@ -394,12 +394,18 @@ class _StepAdapter:
         self.state = state
         self._project = endpoint_projector(state)
         self._step = getattr(state, 'step', None)
+        from ._native_group import _NativeStepper
+        # Both native endpoint implementations take ownership internally.
+        self._native_input = getattr(self._step, '__func__', None) is _NativeStepper._step_endpoint
         self.A = np.zeros(3)
 
     def step(self, A):
         if self._project is not None:
             A = self._project(A)
-        result = self._step(A.copy()) if self._step is not None else self.state.advance(self.A.copy(), A.copy())
+        if self._step is None:
+            result = self.state.advance(self.A.copy(), A.copy())
+        else:
+            result = self._step(A if self._native_input else A.copy())
         self.A = A.copy()
         return result
 
@@ -634,6 +640,69 @@ class _CurrentBuffers:
         return 0
 
 
+@dataclass(frozen=True, slots=True)
+class _MaterialBatch:
+    key: str
+    ids: tuple
+    rows: object
+
+    def update(self, factories, values, currents, publish):
+        # A slice aliases the input. Fancy indexing already makes a private copy.
+        inputs = values[self.rows]
+        if isinstance(self.rows, slice):
+            inputs = inputs.copy()
+        raw = factories[self.key].step_group(self.ids, inputs)
+        result = np.asarray(raw, dtype=np.float64)
+        if result.shape != (len(self.ids), 3) or not np.isfinite(result).all():
+            raise InputError('batch backend must return finite physical currents (points,3)')
+        if publish:
+            currents[self.rows] = result
+
+
+class _MaterialPlan:
+    """Local row order only. Restores can replace adapters without changing routes."""
+    __slots__ = ('points', 'sums', 'blocks', 'batched', 'batches', 'whole_sum')
+
+    def __init__(self, points, bindings):
+        self.points = points
+        self.sums = bytearray(len(points))
+        self.batched = bytearray(len(points))
+        groups = {}
+        for i, point in enumerate(points):
+            binding = bindings[point]
+            self.sums[i] = binding.backend.reduction == 'sum'
+            if getattr(binding.backend, 'batch_updates', False):
+                self.batched[i] = 1
+                if binding.key not in groups:
+                    groups[binding.key] = array('q')
+                groups[binding.key].append(i)
+
+        # Only the first row invokes the factory, even for interleaved materials.
+        self.batches = {}
+        for key, rows in groups.items():
+            first, stop = rows[0], rows[-1] + 1
+            if stop - first == len(rows):
+                selected = slice(first, stop)
+                ids = tuple(points[selected])
+            else:
+                selected = np.asarray(rows, dtype=np.intp)
+                ids = tuple(points[i] for i in rows)
+            self.batches[first] = _MaterialBatch(key, ids, selected)
+        self.whole_sum = (len(groups) == 1 and len(points) <= _CURRENT_SUM_ROWS
+                          and all(self.sums) and all(self.batched)
+                          and all(bindings[p] is bindings[points[0]] for p in points))
+
+        # Keep contiguous SUM blocks as slices, including large uniform groups.
+        indices = range(len(points)) if all(self.sums) else np.flatnonzero(self.sums)
+        self.blocks = []
+        for start in range(0, len(indices), _CURRENT_SUM_ROWS):
+            block = indices[start:start + _CURRENT_SUM_ROWS]
+            first, last = int(block[0]), int(block[-1])
+            if last - first + 1 == len(block):
+                block = range(first, last + 1)
+            self.blocks.append(block)
+
+
 class ResponseSession:
     """All context ranks participate, including the field group.
 
@@ -676,16 +745,23 @@ class ResponseSession:
     def bindings(self):
         """Expand the independent full dictionary only on explicit public access."""
         if type(self._binding_snapshot) is _BindingRuns:
-            self.bindings = dict(self._binding_snapshot)
+            self._local_bindings = dict(self._binding_snapshot)
+            self._binding_snapshot = None
         elif self._binding_snapshot is not None:
             ids, values, uniform = self._binding_snapshot
-            self.bindings = dict.fromkeys(ids, values) if uniform else dict(zip(ids, values))
+            self._local_bindings = dict.fromkeys(ids, values) if uniform else dict(zip(ids, values))
+            self._binding_snapshot = None
         return self._local_bindings
 
     @bindings.setter
     def bindings(self, values):
+        self.__dict__.pop('_material_plan', None)
         self._local_bindings = values
         self._binding_snapshot = None
+
+    @cached_property
+    def _material_plan(self):
+        return _MaterialPlan(_point_ids(self.context.group), self._local_bindings)
 
     def __init__(self,context,bindings,*,dt,point_record=None,point_map=None,field_contracts=None,execution_mode="performance",response_phase=None,
                  hierarchical_material=False):
@@ -875,6 +951,16 @@ class ResponseSession:
                 self._material_tree = _direct_response._MaterialTree.create(comm)
                 if hierarchical_material:
                     self._current_tree = self._material_tree
+            except Exception as exc:
+                error = f'{type(exc).__name__}: {exc}'
+        if not error:
+            try:
+                points = self._material_plan.points
+                self._ld_batch = self._sbe_batch = None
+                if len(_rank_ids(context.group)) == 1 and field_contracts is None and response_phase is None:
+                    self._ld_batch = _ld_point_batch(points, self._local_bindings, self.states)
+                    if self._ld_batch is None and len(points) > 1:
+                        self._sbe_batch = _sbe_point_batch(self, points)
             except Exception as exc:
                 error = f'{type(exc).__name__}: {exc}'
         try: self._agree(error)
@@ -1348,11 +1434,17 @@ class ResponseSession:
         self._agree(error)
         self._input_buffers = candidate
 
+    def _take_drive_buffer(self):
+        # Only a completed exchange returns its scratch space to the session.
+        local = self.__dict__.pop('_drive_scratch', None)
+        return local if local is not None else np.empty((len(_point_ids(self.context.group)), 3))
+
     def _prepare_direct_buffers(self):
-        """Allocate full-size arrays before the existing A admission decision."""
-        shape = (len(_point_ids(self.context.group)), 3)
-        local = np.empty(shape)
-        currents = np.empty(shape)
+        local = self._take_drive_buffer()
+        currents = self.__dict__.pop('_direct_current_scratch', None)
+        if currents is None:
+            currents = np.empty_like(local)
+        # The caller may keep the returned field result across steps.
         result = np.zeros(self._A.shape) if self.context.group.role == 'field' else None
         return local, currents, result
 
@@ -1488,7 +1580,7 @@ class ResponseSession:
                 if direct:
                     local_values, direct_currents, direct_result = self._prepare_direct_buffers()
                 elif not framed:
-                    local_values=np.empty((len(_point_ids(c.group)),3),dtype=np.float64)
+                    local_values = self._take_drive_buffer()
                 if c.group.role=='field' and (c.is_leader or direct):
                     rows = getattr(self, '_owned_rows', None)
                     if direct and rows is not None:
@@ -1620,6 +1712,10 @@ class ResponseSession:
                 if c.is_leader and getattr(self, '_observe_aj', False):
                     # Reduced material current, valid until the next response call.
                     self._aj_current = currents
+            if not framed and self._response_phase is None:
+                self._drive_scratch = local_values
+                if direct:
+                    self._direct_current_scratch = direct_currents
         self.step_index+=1
         return result
 
@@ -1628,18 +1724,43 @@ class ResponseSession:
         """Run declared factory batches once, or preserve existing point callbacks."""
         from mpi4py import MPI
         c = self.context
-        batches = {}
+        plan = self._material_plan
+        points = plan.points
         if currents is None:
-            currents = np.empty((len(_point_ids(c.group)), 3))
+            currents = np.empty((len(points), 3))
+        # Standalone point groups own independent native handles on one rank.
+        # No per-point votes or reductions are needed. On failure the outer
+        # transport still drains the group and invalidates the session.
+        batch = getattr(self, '_ld_batch', None)
+        sbe = getattr(self, '_sbe_batch', None)
+        if (batch or sbe) and admission_error is None and early is None:
+            try:
+                if sbe:
+                    sbe(self, local_values, currents)
+                else:
+                    api, ids, checked_ld = batch
+                    field = local_values - self._A
+                    np.negative(field, out=field)
+                    field /= self.dt
+                    api.advance_points(ids, field, currents, checked_ld)
+                    if (fail_fast or self.execution_mode == 'checked') and not np.isfinite(currents).all():
+                        raise InputError('nonfinite LD current')
+                    for p, row in zip(points, local_values.copy()):
+                        self._adapters[p].A = row
+                return currents, None, None
+            except Exception as exc:
+                if fail_fast:
+                    raise InputError(str(exc)) from exc
+                currents.fill(0)
+                return currents, f'{type(exc).__name__}: {exc}', c.group.ranks[0]
         currents.fill(0)
         error = admission_error
         error_origin = c.group.ranks[c.solver_comm.rank] if error else None
-        points = _point_ids(c.group)
-        pending = range(0)
-
+        pending = None
+        blocks = iter(plan.blocks)
         comm = c.solver_comm
         post = getattr(comm, 'Ireduce', None) if fail_fast and not field_packets else None
-        last_sum = None
+        last_sum = int(plan.blocks[-1][-1]) if plan.blocks and callable(post) else None
 
         def publish(indices, rows, block, reduced):
             if reduced is None:
@@ -1681,10 +1802,10 @@ class ResponseSession:
 
         def flush_sum():
             nonlocal pending, next_poll
-            if not pending:
+            if pending is None:
                 progress_sum(True)
                 return
-            indices, pending = pending, range(0)
+            indices, pending = pending, None
             last = indices[-1]
             rows = slice(indices.start, indices.stop) if isinstance(indices, range) else np.asarray(indices)
             # Only disjoint rows are read here. Prepare the next gather while
@@ -1715,54 +1836,38 @@ class ResponseSession:
                 comm.Allreduce(block, reduced, op=MPI.SUM)
             publish(indices, rows, block, reduced)
 
-        for i,point in enumerate(points):
-            b=self._local_bindings[point]
+        fast = fail_fast and not field_packets
+        checked = self.execution_mode == "checked"
+        for i, point in enumerate(points):
+            batched = plan.batched[i]
+            summed = plan.sums[i]
             try:
                 if admission_error is not None:
                     raise InputError(admission_error)
-                batch = getattr(b.backend, 'batch_updates', False)
-                if batch:
+                if batched:
                     if field_packets:
                         raise InputError('batch response requires endpoint A arrays')
-                    if b.key not in batches:
-                        # One full SUM batch can use the final contiguous buffer
-                        # directly. Keep the existing block boundaries and MPI
-                        # operation, including the single-rank no-op.
-                        if (fail_fast and i == 0 and len(points) <= _CURRENT_SUM_ROWS
-                                and b.backend.reduction == 'sum'
-                                and all(self._local_bindings[p] is b for p in points)):
-                            factory = self._group_factories[b.key]
-                            raw = factory.step_group(tuple(points), local_values.copy())
-                            result = np.asarray(raw, dtype=np.float64)
-                            if result.shape != currents.shape or not np.isfinite(result).all():
-                                raise InputError('batch backend must return finite physical currents (points,3)')
-                            currents[:] = result
+                    batch = plan.batches.get(i)
+                    if batch is not None:
+                        batch.update(self._group_factories, local_values, currents, summed or c.is_leader)
+                        if fast and plan.whole_sum:
                             for row, p in enumerate(points):
                                 self._adapters[p].A = local_values[row].copy()
                             if comm.size > 1:
-                                pending = range(len(points))
+                                pending = next(blocks)
                             break
-                        indices = [k for k, p in enumerate(points)
-                                   if self._local_bindings[p].key == b.key]
-                        batch_points = tuple(points[k] for k in indices)
-                        factory = self._group_factories[b.key]
-                        raw = factory.step_group(batch_points, local_values[indices].copy())
-                        result = np.array(raw, dtype=np.float64, order='C', copy=True)
-                        if result.shape != (len(batch_points), 3) or not np.isfinite(result).all():
-                            raise InputError('batch backend must return finite physical currents (points,3)')
-                        batches[b.key] = dict(zip(batch_points, result))
-                    raw = batches[b.key][point]
                     self._adapters[point].A = local_values[i].copy()
+                    # Batch rows are validated and owned. Allreduce needs distinct input.
+                    if summed and not fast:
+                        j = currents[i].copy()
                 else:
-                    raw = self._adapters[point].step_fields(values[point]) if field_packets else self._adapters[point].step(local_values[i].copy())
-                # The fast endpoint path copies into currents before the
-                # backend can reuse its scratch row. Other paths may enter
-                # collectives before consuming j and need a private snapshot.
-                if fail_fast and not field_packets:
-                    j = np.asarray(raw, dtype=np.float64)
-                else:
-                    j = np.array(raw, dtype=np.float64, order="C", copy=True)
-                if j.shape!=(3,) or ((fail_fast or self.execution_mode=="checked") and not np.isfinite(j).all()): raise InputError('backend must return finite physical current density (3,)')
+                    adapter = self._adapters[point]
+                    raw = (adapter.step_fields(values[point]) if field_packets
+                           else adapter.step(local_values[i]))
+                    # Snapshot before collectives can let a backend reuse its scratch.
+                    j = np.asarray(raw, dtype=np.float64) if fast else np.array(raw, dtype=np.float64, copy=True)
+                    if j.shape != (3,) or ((fail_fast or checked) and not np.isfinite(j).all()):
+                        raise InputError('backend must return finite physical current density (3,)')
             except Exception as exc: error=f'{type(exc).__name__}: {exc}'
             if fail_fast:
                 if error:
@@ -1772,33 +1877,24 @@ class ResponseSession:
                 if any(errors):
                     error_origin=c.group.ranks[next(i for i,e in enumerate(errors) if e)]
                     error=str(errors);break
-            if fail_fast and not field_packets and b.backend.reduction == 'sum':
-                currents[i] = j
-                if c.solver_comm.size > 1:
-                    # All-SUM groups need no per-point Python index list.
-                    if not pending:
-                        pending = range(i, i + 1)
-                    elif isinstance(pending, range) and pending.stop == i:
-                        pending = range(pending.start, i + 1)
-                    else:
-                        if isinstance(pending, range):
-                            pending = array('q', pending)
-                        pending.append(i)
-                    if last_sum is None and callable(post):
-                        # Start a partial final block before trailing leader-only work.
-                        last_sum = next(k for k in range(len(points)-1, i-1, -1)
-                                        if self._local_bindings[points[k]].backend.reduction == 'sum')
-                    if len(pending) == _CURRENT_SUM_ROWS or i == last_sum:
+            if fast and summed:
+                if not batched:
+                    currents[i] = j
+                if comm.size > 1:
+                    if pending is None:
+                        pending = next(blocks)
+                    if i == pending[-1] and (len(pending) == _CURRENT_SUM_ROWS or i == last_sum):
                         flush_sum()
-                    elif next_poll > i and len(pending) == _CURRENT_SUM_ROWS - 1:
+                    elif (next_poll > i and len(pending) == _CURRENT_SUM_ROWS
+                          and len(pending) > 1 and i == pending[-2]):
                         # Give the previous SUM a chance to advance before
                         # the next full block needs the request slot.
                         next_poll = i
-            elif b.backend.reduction == 'sum':
+            elif summed:
                 c.solver_comm.Allreduce(j, currents[i], op=MPI.SUM)
                 if fail_fast and not np.isfinite(currents[i]).all():
                     raise InputError(f'point={point} nonfinite reduced current')
-            elif c.is_leader:
+            elif c.is_leader and not batched:
                 currents[i] = j
             if i == next_poll and i + 1 < len(points):
                 progress_sum(False)
@@ -1808,7 +1904,7 @@ class ResponseSession:
                 prefix, posted = early
                 # A later SUM may already be accumulating. Its first row
                 # bounds the finalized prefix, as does any earlier Ireduce.
-                stop = pending[0] if pending else i + 1
+                stop = pending[0] if pending is not None else i + 1
                 active = getattr(self, '_inflight_current_sum', None)
                 if active is not None:
                     stop = min(stop, active[1][0])
@@ -1818,7 +1914,7 @@ class ResponseSession:
                     request = c._error_comm.Isend(block, dest=peer, tag=27104)
                     posted.append((request, block, selected))
                     ready_at = prefix[len(posted)][0] if len(posted) < len(prefix) else len(points)
-            if self.execution_mode=="checked":
+            if checked:
                 if not np.isfinite(currents[i]).all(): error='nonfinite reduced current'
                 errors=c.solver_comm.allgather(error)
                 if any(errors):
@@ -1924,6 +2020,9 @@ class ResponseSession:
         self._direct_routes = None
         self._input_buffers = None
         self._current_buffers = None
+        self._drive_scratch = self._direct_current_scratch = None
+        self._ld_batch = self._sbe_batch = None
+        self.__dict__.pop('_material_plan', None)
         self.closed=True
         if self._registered:
             self.context._dependents-=1;self._registered=False
@@ -1944,6 +2043,78 @@ class LDMaterialProvider:
     def prepare(self,context):
         from .ld import LorentzDrude
         return LorentzDrude.from_config(self._config)
+
+
+def _sbe_point_batch(session, points):
+    """Batch only built-in velocity-gauge states with the same native mode."""
+    from .materials import _Backend, _EndpointState
+    from .sbe import SBEState
+    from .builtin_materials import ConfiguredState
+
+    def raw(state):
+        return state._raw._state if type(state._raw) is ConfiguredState else state._raw
+
+    for p in points:
+        state = session.states[p]
+        if (type(session._local_bindings[p].backend) is not _Backend
+                or type(state) is not _EndpointState or type(raw(state)) is not SBEState):
+            return None
+    first = raw(session.states[points[0]])
+    api, checked = first._native_state.model.api, first._checked
+    if api.points is None or any(raw(session.states[p])._checked != checked for p in points):
+        return None
+    ids = np.empty(len(points), dtype=np.int64)
+
+    def update(response, values, currents):
+        # A restore can replace both the endpoint objects and their handles.
+        step = response.step_index
+        if not np.isfinite((step+1)*response.dt) or not np.isfinite(values).all():
+            raise InputError('invalid SBE time or input')
+        for i, p in enumerate(points):
+            endpoint = response.states[p]
+            state = raw(endpoint)
+            native = state._native_state
+            if (endpoint._closed or endpoint._failed or state._closed
+                    or state._steps != step or endpoint._steps != step
+                    or state._dt != response.dt or state._time0 != 0.
+                    or state._checked != checked or native.model.api is not api):
+                raise InputError(f'invalid SBE endpoint at point {p}')
+            ids[i] = native.handle.value
+        accepted = values.copy()
+        matter = np.empty_like(accepted)
+        api.advance_points(ids, accepted, matter, checked)
+        if not np.isfinite(matter).all():
+            raise InputError('nonfinite SBE current')
+        np.negative(matter, out=currents)
+        for p, a, j in zip(points, accepted, matter):
+            endpoint = response.states[p]
+            state = raw(endpoint)
+            state._current = state._native_state.current = j
+            state._A = a
+            state._steps = endpoint._steps = step+1
+            response._adapters[p].A = a.copy()
+    return update
+
+
+def _ld_point_batch(points, bindings, states):
+    """Use only built-in independent LD endpoints with a common native mode."""
+    if len(points) < 2:
+        return None
+    handles = []
+    mode = None
+    for point in points:
+        backend = bindings[point].backend
+        if type(backend) is not LDResponseBackend:
+            return None
+        handle = states[point]._ld_handle
+        if handle is None or (handles and (handle.api is not handles[0].api
+                                          or backend.execution_mode != mode)):
+            return None
+        mode = backend.execution_mode
+        handles.append(handle)
+    api = handles[0].api
+    if api.points is not None:
+        return api, np.array([h.handle.value for h in handles], dtype=np.int64), mode == 'checked'
 
 
 class LDResponseBackend:
@@ -1969,7 +2140,10 @@ class LDResponseBackend:
             import warnings
             warnings.warn('LD A-endpoint current contains dispersive poles only; epsilon_infinity must be included by the field solver via D=epsilon_infinity*E+4*pi*P. It is not an extra current in this adapter.',RuntimeWarning,stacklevel=2)
         state=initial.new_state(dt=dt,execution_mode=self.execution_mode)
+        from .ld import LDState, LorentzDrude, TensorLorentzDrude
+        native = type(initial) in (LorentzDrude, TensorLorentzDrude) and type(state) is LDState
         class State:
+            _ld_handle = state._native_state if native else None
             timing=_response_timing(dt,'LD driven by E_new = -(A_new-A_old)/dt; physical polarization current')
             def advance(self,old,new): return state.step(-(new-old)/dt)[1]
             def close(self): state.close()

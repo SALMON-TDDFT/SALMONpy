@@ -38,6 +38,42 @@ class DistributedTest(unittest.TestCase):
         custom.close()
 
 
+    def test_ld_group_matches_independent_endpoints(self):
+        from contextlib import ExitStack
+        from types import SimpleNamespace
+        import numpy as np
+        from salmonpy.ld import LorentzDrude
+        from salmonpy.material_response import LDResponseBackend, _ld_point_batch
+
+        points = (17, 4, 23)
+        for mode in ('checked', 'performance'):
+            with self.subTest(mode=mode), ExitStack() as stack:
+                backend = LDResponseBackend(execution_mode=mode)
+                bindings = dict.fromkeys(points, SimpleNamespace(backend=backend))
+                states, refs = {}, {}
+                for point in points:
+                    model = LorentzDrude(plasma_frequency=1., strength=[.4, .6],
+                                         resonance=[0., .1], damping=[.1, .2])
+                    for table in (states, refs):  # Interleave unrelated native handles.
+                        table[point] = backend.create_state(model, point, .01, None)
+                        stack.callback(table[point].close)
+                api, ids, checked = _ld_point_batch(points, bindings, states)
+                old = np.zeros((3, 3))
+                result = np.empty_like(old)
+                for step in range(4):
+                    new = np.sin(np.arange(9).reshape(3, 3) + step)
+                    api.advance_points(ids, -(new-old)/.01, result, checked)
+                    expected = np.stack([refs[p].advance(old[i], new[i]) for i, p in enumerate(points)])
+                    self.assertEqual(result.tobytes(), expected.tobytes())
+                    old = new
+                before = states[17]._ld_handle.export()
+                states[4].close()
+                from salmonpy.errors import RuntimeFailure
+                with self.assertRaisesRegex(RuntimeFailure, 'row 2'):
+                    api.advance_points(ids, old, result, checked)
+                for a, b in zip(before, states[17]._ld_handle.export()):
+                    self.assertEqual(a.tobytes(), b.tobytes())
+
     def test_tddft_backend_rejects_other_initial_types(self):
         from salmonpy.material_response import TDDFTResponseBackend
         with self.assertRaises(TypeError):

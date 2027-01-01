@@ -702,6 +702,8 @@ class _State(_NativeStepper):
         self.current = np.zeros(3)
         self.initial_current = np.zeros(3)
         self.energy = None
+        self._energy_out = c.c_double()
+        self._energy_ref = c.byref(self._energy_out)
         self._close_phase = "open"
         self.timing = _response_timing(dt,'native fast-PR HSE '+propagator+'; charge current j')
 
@@ -762,16 +764,16 @@ class _State(_NativeStepper):
 
     def _advance_performance(self,old,new):
         a, b = self._performance_endpoints(old, new)
-        current=np.empty(3);energy=c.c_double()
+        current = np.empty(3)
         try:
-            code=self._call_performance(self.lib.sp_fast_hse_step_performance,a,b,current,c.byref(energy))
+            code=self._call_performance(self.lib.sp_fast_hse_step_performance,a,b,current,self._energy_ref)
             if code==34:raise InputError('A breaks the retained symmetry little group; state unchanged')
             if code:raise RuntimeFailure('performance HSE failed; state is not guaranteed preserved: '+str(code))
         except InputError:
             raise
         except BaseException:
             self.failed=True;raise
-        self.steps+=1;self.A=b;self.current=current;self.energy=energy.value
+        self.steps+=1;self.A=b;self.current=current;self.energy=self._energy_out.value
         return self.current.copy()
 
     soc_initial_only = False
@@ -794,20 +796,20 @@ class _State(_NativeStepper):
         comm = self._native.context.solver_comm
         endpoints = comm.allgather((a.tolist(),b.tolist(),self.steps))
         _agree(comm,'A endpoints differ within fast HSE subgroup' if any(x!=endpoints[0] for x in endpoints) else None)
-        current = np.empty(3); energy = c.c_double()
-        code = self._call(self.lib.sp_fast_hse_step,a,b,current,c.byref(energy))
-        statuses = comm.allgather((int(code),bool(np.isfinite(current).all() and np.isfinite(energy.value))))
+        current = np.empty(3)
+        code = self._call(self.lib.sp_fast_hse_step,a,b,current,self._energy_ref)
+        energy = self._energy_out.value
+        statuses = comm.allgather((int(code),bool(np.isfinite(current).all() and np.isfinite(energy))))
         if any(code or not finite for code,finite in statuses):
             from .embedded_tddft import _checked_step_failure
             _checked_step_failure(self, comm, statuses, hse=True)
         self.steps += 1
         self.A = b
         self.current = current
-        self.energy = energy.value
+        self.energy = energy
         return self.current.copy()
 
-    def step(self,A):
-        return self.advance(self.A,A)
+    step = _NativeStepper._step_endpoint
 
     def _checkpoint_bytes(self):
         if self.soc_initial_only:return NotImplemented

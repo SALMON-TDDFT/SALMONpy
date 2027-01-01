@@ -7,7 +7,7 @@ module sbe_handles
   implicit none
   private
   public :: sp_sbe_model_create,sp_sbe_model_destroy,sp_sbe_state_create
-  public :: sp_sbe_step,sp_sbe_density,sp_sbe_set,sp_sbe_state_destroy
+  public :: sp_sbe_points,sp_sbe_step,sp_sbe_density,sp_sbe_set,sp_sbe_state_destroy
   public :: sp_sbe_state_create_performance,sp_sbe_step_performance
   type model_node
     integer(c_int64_t) :: id=0,live=0
@@ -242,37 +242,103 @@ contains
     real(c_double),intent(in) :: A(3)
     real(c_double),intent(out) :: J(3)
     type(state_node),pointer :: s
-    complex(c_double_complex),allocatable :: old(:,:,:)
-    real(c_double) :: midpoint(3)
-    s=>find_state(id);status=2
-    if(.not.associated(s))return
-    status=4
-    if(.not.vector_finite(A))return
-    midpoint=.5d0*(s%A+A)
-    if(.not.vector_finite(midpoint))return
-    s%trial%rho=s%solver%rho
-    call velocity_evolve(s%trial,s%model%gs,midpoint,s%dt)
-    call evaluate(s%trial,s%model,A,J)
-    if(.not.density_finite(s%trial%rho).or..not.vector_finite(J))return
-    call move_alloc(s%solver%rho,old)
-    call move_alloc(s%trial%rho,s%solver%rho)
-    call move_alloc(old,s%trial%rho)
-    s%A=A;s%J=J;status=0
+    s=>find_state(id)
+    status=prepare_step(s,A,J,.true.)
+    if(status==0)call accept_step(s,A,J,.true.)
   end function
 
-  ! Explicit in-place evolution: no trial-density copy or finite scans.
   integer(c_int32_t) function sp_sbe_step_performance(id,A,J) bind(C) result(status)
     integer(c_int64_t),value::id
     real(c_double),intent(in)::A(3)
     real(c_double),intent(out)::J(3)
     type(state_node),pointer::s
-    real(c_double)::midpoint(3)
-    s=>find_state(id);status=2
+    s=>find_state(id)
+    status=prepare_step(s,A,J,.false.)
+    if(status==0)call accept_step(s,A,J,.false.)
+  end function
+
+  integer(c_int32_t) function prepare_step(s,A,J,checked) result(status)
+    type(state_node),pointer,intent(in) :: s
+    real(c_double),intent(in) :: A(3)
+    real(c_double),intent(out) :: J(3)
+    logical,intent(in) :: checked
+    real(c_double) :: midpoint(3)
+    status=2
     if(.not.associated(s))return
+    if(checked.and..not.allocated(s%trial%rho))return
+    status=4
+    if(checked)then
+      if(.not.vector_finite(A))return
+    end if
     midpoint=.5d0*(s%A+A)
-    call velocity_evolve(s%solver,s%model%gs,midpoint,s%dt)
-    call evaluate(s%solver,s%model,A,J)
-    s%A=A;s%J=J;status=0
+    if(checked)then
+      if(.not.vector_finite(midpoint))return
+      s%trial%rho=s%solver%rho
+      call velocity_evolve(s%trial,s%model%gs,midpoint,s%dt)
+      call evaluate(s%trial,s%model,A,J)
+      if(.not.density_finite(s%trial%rho).or..not.vector_finite(J))return
+    else
+      call velocity_evolve(s%solver,s%model%gs,midpoint,s%dt)
+      call evaluate(s%solver,s%model,A,J)
+    end if
+    status=0
+  end function
+
+  subroutine accept_step(s,A,J,checked)
+    type(state_node),intent(inout) :: s
+    real(c_double),intent(in) :: A(3),J(3)
+    logical,intent(in) :: checked
+    complex(c_double_complex),allocatable :: old(:,:,:)
+    if(checked)then
+      call move_alloc(s%solver%rho,old)
+      call move_alloc(s%trial%rho,s%solver%rho)
+      call move_alloc(old,s%trial%rho)
+    end if
+    s%A=A;s%J=J
+  end subroutine
+
+  integer(c_int32_t) function sp_sbe_points(n,ids,A,J,mode,bad) bind(C) result(status)
+    integer(c_int32_t),value :: n,mode
+    integer(c_int64_t),intent(in) :: ids(n)
+    real(c_double),intent(in) :: A(3,n)
+    real(c_double),intent(out) :: J(3,n)
+    integer(c_int32_t),intent(out) :: bad
+    type ref
+      type(state_node),pointer :: state
+    end type
+    type(ref),allocatable :: rows(:)
+    type(state_node),pointer :: s
+    integer :: i,stat
+    logical :: checked
+    bad=0;status=1
+    if(n<1.or.n==huge(n))return
+    checked=mode/=0
+    status=3
+    allocate(rows(n),stat=stat)
+    if(stat/=0)return
+    ! Resolve increasing IDs against the newest-first registry before evolution.
+    s=>states
+    do i=n,1,-1
+      bad=i;status=2
+      do while(associated(s))
+        if(s%id<=ids(i))exit
+        s=>s%next
+      end do
+      if(.not.associated(s))return
+      if(s%id/=ids(i).or.(allocated(s%trial%rho).neqv.checked))return
+      rows(i)%state=>s
+      s=>s%next
+    end do
+    do i=1,n
+      bad=i
+      status=prepare_step(rows(i)%state,A(:,i),J(:,i),checked)
+      if(status/=0)return
+    end do
+    ! Checked mode commits only after all trial densities and currents pass.
+    do i=1,n
+      call accept_step(rows(i)%state,A(:,i),J(:,i),checked)
+    end do
+    bad=0
   end function
 
   integer(c_int32_t) function sp_sbe_density(id,rho) bind(C) result(status)

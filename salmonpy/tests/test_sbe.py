@@ -186,6 +186,60 @@ class SBEHandles(unittest.TestCase):
         other=initial.new_state(dt=.02);finalizer=other._native_state.finalizer
         del other;gc.collect();self.assertFalse(finalizer.alive)
 
+    def test_endpoint_batch_restore_and_late_rejection(self):
+        from types import SimpleNamespace
+        from salmonpy.materials import bind_material
+        from salmonpy.material_response import _StepAdapter, _sbe_point_batch
+
+        points = (19, 3, 7)
+        for mode in ('checked', 'performance'):
+            binding = bind_material(model(), key='sbe', identity='example', execution_mode=mode)
+            prepared = binding.provider.prepare(None)
+            session = SimpleNamespace(dt=.02, step_index=0, _local_bindings=dict.fromkeys(points, binding))
+
+            def fresh():
+                states = {}
+                for p in points:
+                    states[p] = binding.backend.create_state(prepared, p, session.dt, None)
+                    self.addCleanup(states[p].close)
+                return states
+
+            session.states = fresh()
+            session._adapters = {p: _StepAdapter(s) for p, s in session.states.items()}
+            update = _sbe_point_batch(session, points)
+            refs = fresh()
+            values = np.arange(9, dtype=float).reshape(3, 3)*.001
+            currents = np.empty_like(values)
+            for step in range(3):
+                if step == 1:
+                    saved = session.states
+                    session.states = fresh()
+                    for p, state in session.states.items():
+                        state._raw.restore(saved[p]._raw.snapshot())
+                        state._steps = step
+                        saved[p].close()
+                        session._adapters[p] = _StepAdapter(state)
+                session.step_index = step
+                values += .001
+                update(session, values, currents)
+                for p, a, j in zip(points, values, currents):
+                    state = session.states[p]
+                    self.assertEqual(j.tobytes(), refs[p].step(a).tobytes())
+                    self.assertEqual(state.current.tobytes(), j.tobytes())
+                    self.assertEqual(state._raw.density.tobytes(), refs[p]._raw.density.tobytes())
+                    self.assertEqual(state.time, refs[p].time)
+                    self.assertEqual(session._adapters[p].A.tobytes(), a.tobytes())
+            before = [s._raw.density.tobytes() for s in session.states.values()]
+            session.step_index += 1
+            if mode == 'checked':
+                values[-1] = 1e308
+            else:
+                session.states[7].close()
+            with self.assertRaises((ValueError, RuntimeFailure)):
+                update(session, values, currents)
+            for p, rho in zip(points[:2], before):
+                self.assertEqual(session.states[p]._raw.density.tobytes(), rho)
+
     def test_nonfinite_or_overflow_rejection_preserves_native_state(self):
         initial=model()
         with initial.new_state(dt=.02, execution_mode='checked') as state:

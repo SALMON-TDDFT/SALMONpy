@@ -85,7 +85,29 @@ def _library_path():
     return path
 
 
-class LDAPI(_Library):
+class _PointAPI(_Library):
+    def bind_points(self, name):
+        self.points = None
+        if hasattr(self.library, name):
+            self.points = self.function(name, [
+                c.c_int, c.c_void_p, c.c_void_p, c.c_void_p, c.c_int, c.POINTER(c.c_int)])
+
+    def advance_points(self, ids, field, currents, checked):
+        n = len(ids)
+        if not (0 < n < 2**31-1 and ids.shape == (n,) and ids.dtype == np.int64
+                and ids.flags.c_contiguous and currents.flags.writeable
+                and all(a.shape == (n, 3) and a.dtype == np.float64 and a.flags.c_contiguous
+                        for a in (field, currents))):
+            raise InputError(f'invalid {self.label} point buffers')
+        bad = c.c_int()
+        with self.lock:
+            status = self.points(n, ids.ctypes.data, field.ctypes.data, currents.ctypes.data,
+                                 checked, c.byref(bad))
+        if status:
+            raise RuntimeFailure(f'{self.label} batch rejected row {bad.value} with status {status}')
+
+
+class LDAPI(_PointAPI):
     label = "native LD"
     family_lock = _ld_lock
 
@@ -99,12 +121,12 @@ class LDAPI(_Library):
             'sp_ld_set':[H]+[c.c_void_p]*5,
             'sp_ld_destroy':[H]}
         self.bind(signatures, c.c_int)
+        self.bind_points('sp_ld_points')
         self.legacy=self.library.salmonpy_ld
         self.legacy.argtypes=[c.c_int,c.c_int,c.c_double,c.c_double]+[c.POINTER(c.c_double)]*8
         self.legacy.restype=None
 
-
-class SBEAPI(_Library):
+class SBEAPI(_PointAPI):
     label = "native SBE"
     family_lock = _sbe_lock
 
@@ -121,6 +143,7 @@ class SBEAPI(_Library):
             'sp_sbe_set':[H,c.c_void_p,c.c_void_p,c.c_void_p],
             'sp_sbe_state_destroy':[H]}
         self.bind(signatures, c.c_int32)
+        self.bind_points('sp_sbe_points')
         self.legacy=self.library.salmonpy_sbe
         self.legacy.argtypes=[c.c_int]*5+[c.c_double]*2+[c.c_void_p]*7+[c.c_int,c.c_void_p]
         self.legacy.restype=None

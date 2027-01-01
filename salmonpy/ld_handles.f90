@@ -8,7 +8,7 @@ module ld_handles
   implicit none
   private
   public :: sp_ld_create_tensor,sp_ld_create,sp_ld_advance,sp_ld_export,sp_ld_set,sp_ld_destroy
-  public :: sp_ld_advance_performance
+  public :: sp_ld_advance_performance,sp_ld_points
   type entry
     integer(c_int64_t) :: id=0
     logical :: tensor=.false.
@@ -311,7 +311,7 @@ contains
     integer(c_int),value::nt
     real(c_double),intent(in)::e(3,nt)
     real(c_double),intent(out)::p(3,nt+1),j(3,nt+1)
-    status=advance_impl(id,nt,e,p,j,.true.)
+    status=advance_impl(lookup(id),nt,e,p,j,.true.)
   end function
 
   integer(c_int) function sp_ld_advance_performance(id,nt,e,p,j) bind(C) result(status)
@@ -319,19 +319,65 @@ contains
     integer(c_int),value::nt
     real(c_double),intent(in)::e(3,nt)
     real(c_double),intent(out)::p(3,nt+1),j(3,nt+1)
-    status=advance_impl(id,nt,e,p,j,.false.)
+    status=advance_impl(lookup(id),nt,e,p,j,.false.)
   end function
 
-  integer(c_int) function advance_impl(id,nt,e,p,j,checked) result(status)
-    integer(c_int64_t),value :: id
+  ! One independent endpoint per handle. Keep the single-state arithmetic
+  ! and report the first rejected row; a partial group cannot be retried.
+  integer(c_int) function sp_ld_points(n,ids,e,current,checked,bad) bind(C) result(status)
+    integer(c_int),value :: n,checked
+    integer(c_int64_t),intent(in) :: ids(n)
+    real(c_double),intent(in) :: e(3,n)
+    real(c_double),intent(out) :: current(3,n)
+    integer(c_int),intent(out) :: bad
+    real(c_double) :: p(3,2),j(3,2)
+    type ref
+      type(entry),pointer :: state
+    end type
+    type(ref),allocatable :: rows(:)
+    type(entry),pointer :: s
+    integer :: i,stat
+    status=1
+    bad=0
+    if(n<1 .or. n==huge(n))return
+    status=3
+    allocate(rows(n),stat=stat)
+    if(stat/=0)return
+    ! Handles are created in point order, newest first in the registry.
+    ! Resolve them once under the caller's LD lock before updating any point.
+    status=2
+    s=>first
+    do i=n,1,-1
+      bad=i
+      do while(associated(s))
+        if(s%id<=ids(i))exit
+        s=>s%next
+      end do
+      if(.not.associated(s))return
+      if(s%id/=ids(i))return
+      rows(i)%state=>s
+      s=>s%next
+    end do
+    do i=1,n
+      status=advance_impl(rows(i)%state,1_c_int,e(:,i:i),p,j,checked/=0)
+      if(status/=0)then
+        bad=i
+        return
+      endif
+      current(:,i)=j(:,2)
+    end do
+    bad=0
+  end function
+
+  integer(c_int) function advance_impl(s,nt,e,p,j,checked) result(status)
+    type(entry),pointer,intent(in) :: s
     integer(c_int),value :: nt
     real(c_double),intent(in) :: e(3,nt)
     real(c_double),intent(out) :: p(3,nt+1),j(3,nt+1)
     logical,intent(in)::checked
-    type(entry),pointer :: s
     real(c_double) :: old(3),x(1,1,1),y(1,1,1),z(1,1,1),zero(1,1,1)
     integer :: k,b
-    status=2;s=>lookup(id)
+    status=2
     if(.not.associated(s))return
     status=1
     if(nt<0 .or. nt==huge(nt))return

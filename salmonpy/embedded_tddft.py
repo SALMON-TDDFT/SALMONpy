@@ -313,7 +313,7 @@ class _NativeState(_NativeStepper):
             self.failed=True;raise
         self.A = new
         self.steps += 1
-        return self._current_sign*J
+        return J if self._current_sign == 1 else -J
 
     def advance(self,old,new):
         return self._advance(self, old, new)
@@ -338,7 +338,7 @@ class _NativeState(_NativeStepper):
             _checked_step_failure(self, comm, outcomes)
         self.A = new
         self.steps += 1
-        return self._current_sign*J  # Legacy matter J or handle charge j, converted once.
+        return J if self._current_sign == 1 else -J  # Legacy matter J or handle charge j, converted once.
 
     def close(self):
         if self.closed:return
