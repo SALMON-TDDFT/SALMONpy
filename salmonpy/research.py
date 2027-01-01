@@ -73,7 +73,9 @@ def _read(path):
 
     value = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique,
                        parse_constant=invalid)
-    _bytes(value)
+    # Reject overflowed floats and unpaired surrogates without sorting or
+    # pretty-printing the entire ledger. Only writes and digests need _bytes.
+    json.dumps(value, ensure_ascii=False, allow_nan=False).encode('utf-8')
     return value
 
 
