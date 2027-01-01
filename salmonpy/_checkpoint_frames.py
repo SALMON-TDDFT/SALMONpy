@@ -444,9 +444,16 @@ class AnalysisHistory(CheckpointHistory):
         self._enabled = record
         self._last = None
 
+    def needs_frame(self, step):
+        # A wall-clock save is decided only after the step succeeds.
+        return self._enabled and (self.on_save or step % self.interval == 0)
+
     def capture(self, step, frame):
+        needed = self.needs_frame(step)
+        if needed and frame is None:
+            raise ValueError('missing analysis frame')
         super().capture(step, frame)
-        if self._enabled and (self.on_save or step % self.interval == 0):
+        if needed:
             self._pending = frame
             if not self.on_save:
                 self.prepare_save(step)

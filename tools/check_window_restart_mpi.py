@@ -1,6 +1,7 @@
 """Synthetic FDTD port history with optional frozen native checkpoint tiles. Run phases 0,1,2 in separate 16,12,16 rank jobs.
 
 mpirun -np 16 python -B -m mpi4py tools/check_window_restart_mpi.py NEW_ROOT 0
+For the synthetic two-rank smoke test use -np 2 for all three phases.
 Repeat with the same root for phases 1 and 2. For native tests append
 GRID POLICY MODE AUDITED_EH_BUILD_JSON AUDITED_LD_LIBRARY [off|INTERVAL|planes] to each command.
 Run performance and checked in separate jobs. The second mode compares both
@@ -22,11 +23,10 @@ from salmonpy import _checkpoint_frames as cf
 from salmonpy.checkpointing import CheckpointSchedule
 from salmonpy.coupled import FieldSubcycledStepper, NativeEHField, CoordinateEHField
 from salmonpy.distributed import ParallelPlan, SolverGroup
-from salmonpy.examples._field_history import checkpoint_after_step
 from salmonpy.timing import crystal_default
 
 ENDS = (0, 255, 511, 768)
-FIELDS = (4, 3, 5)
+FIELDS = (1, 1, 1) if WORLD.size == 2 else (4, 3, 5)
 POINTS = tuple(range(7))
 DT = 1 / 1024
 
@@ -298,9 +298,10 @@ def run(root, phase, coordinate, policy, mode, reference, record=None, stride=1,
     if reference:
         start = 0
     n = FIELDS[phase]
-    plan = ParallelPlan((SolverGroup('field', tuple(range(n)), role='field'),
-                         SolverGroup('first', tuple(range(n, n+4)), points[:3]),
-                         SolverGroup('second', tuple(range(n+4, WORLD.size)), points[3:])))
+    groups = ((SolverGroup('mixed', (1,), points),) if WORLD.size == 2 else
+              (SolverGroup('first', tuple(range(n, n+4)), points[:3]),
+               SolverGroup('second', tuple(range(n+4, WORLD.size)), points[3:])))
+    plan = ParallelPlan((SolverGroup('field', tuple(range(n)), role='field'), *groups))
     ctx = ParallelContext.create(WORLD, plan)
     r = ResponseSession(ctx, dict.fromkeys(points, material()), dt=3*dt, execution_mode=mode)
     native = f = None
@@ -409,28 +410,27 @@ def run(root, phase, coordinate, policy, mode, reference, record=None, stride=1,
     def after(field):
         events.append(('after', field.step_index))
 
+    def callbacks(i):
+        return (before if f is not None and i % 2 and comm.rank == 0 else None,
+                after if f is not None and i % 4 >= 2 and comm.rank == min(1, n-1) else None)
+
     expected = []
-    for lo in range(start, end, 256):
-        pairs = []
-        for i in range(lo+1, min(lo+256, end)+1):
-            b = before if f is not None and i % 2 and comm.rank == 0 else None
-            a = after if f is not None and i % 4 >= 2 and comm.rank == 1 else None
-            pairs.append((b, a))
-            for j in range(3*(i-1), 3*i):
-                if b:
-                    expected.append(('before', j))
-                if a:
-                    expected.append(('after', j+1))
+    for i in range(start+1, end+1):
+        b, a = callbacks(i)
+        for j in range(3*(i-1), 3*i):
+            if b:
+                expected.append(('before', j))
+            if a:
+                expected.append(('after', j+1))
         if reference:
-            stream = (d.step(before_field_step=b, after_field_step=a) for b, a in pairs)
-        else:
-            stream = d.step_window(pairs)
-        for frame in stream:
+            frame = d.step(before_field_step=b, after_field_step=a)
             if f is not None:
                 frames.append(frame)
-            if not reference:
-                assert not checkpoint_after_step(schedule, d.step_index, save)
-        drained()
+        if reference and (i-start) % 256 == 0:
+            drained()
+    if not reference:
+        d.run_until(end, callbacks_at=callbacks, on_frame=frames.append, schedule=schedule, save=save)
+    drained()
     assert events == expected and d.step_index == r.step_index == end and not r.failed
     if not reference:
         assert saves == [end] and schedule.last_saved_step == end
@@ -462,7 +462,7 @@ def run(root, phase, coordinate, policy, mode, reference, record=None, stride=1,
 
 def main():
     root, phase = Path(sys.argv[1]), int(sys.argv[2])
-    if not __debug__ or phase not in range(3) or WORLD.size != (16, 12, 16)[phase]:
+    if not __debug__ or phase not in range(3) or (WORLD.size != (16, 12, 16)[phase] and not (WORLD.size == 2 and len(sys.argv) == 3)):
         raise RuntimeError('expected phases 0..2 with 16,12,16 ranks and assertions enabled')
     if len(sys.argv) > 3:
         from unittest.mock import patch

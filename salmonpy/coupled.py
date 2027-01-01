@@ -1225,7 +1225,7 @@ def _setup_current_routing(stepper, *, field_packets=False):
 
 
 def _finish_current_step(stepper, payload, upstream_error, samples, *, field_packets=False,
-                         subcycled=False, per_step=False):
+                         subcycled=False, per_step=False, return_frame=True):
     """Vote once on the response and detached history before publishing either."""
     response = stepper.response
     protected = getattr(response, '_protected_step', False)
@@ -1239,11 +1239,13 @@ def _finish_current_step(stepper, payload, upstream_error, samples, *, field_pac
         phase = 'history'
         next_step = stepper.step_index + 1
         if stepper.field is not None:
-            result = stepper._history_frame(next_step, samples, per_step)
-            previous = stepper.J.copy()
-            # Returned history must not alias the extrapolation or restart state.
-            result['J_previous'] = previous.copy() if subcycled else previous
-            result['J_charge'] = current.copy()
+            # Extrapolation and restart need independent state even without output.
+            if subcycled:
+                previous = stepper.J.copy()
+            if return_frame:
+                result = stepper._history_frame(next_step, samples, per_step)
+                result['J_previous'] = stepper.J.copy()
+                result['J_charge'] = current.copy()
     except Exception as exc:
         if protected:
             raise
@@ -1405,7 +1407,7 @@ class CoupledStepper(_OwnerHistory):
         result = context.solver_comm.bcast(result, root=0)
         return {**result, 'matter': matter} if result is not None else None
 
-    def step_protected(self, targets):
+    def step_protected(self, targets, *, return_frame=True):
         """Opt-in mixed step with explicit full-state/side-effect rollback targets.
 
         Provide exactly one StepTarget per local field/material owner. No native
@@ -1470,7 +1472,7 @@ class CoupledStepper(_OwnerHistory):
                 if coordinate:
                     self.field._protected_step = True
                 try:
-                    return self.step()
+                    return self.step(return_frame=return_frame)
                 finally:
                     if coordinate:
                         self.field._protected_step = False
@@ -1484,7 +1486,8 @@ class CoupledStepper(_OwnerHistory):
             _coupled_failure(self, exc)
             raise
 
-    def step(self):
+    def step(self, *, return_frame=True):
+        """Advance one step. Set return_frame=False to omit detached output only."""
         r=self.response;context=r.context;A=None;error=None
         if r.closed or r.failed:error='response is not usable'
         if r.step_index!=self.step_index or (self.field is not None and self.field.step_index!=self.step_index):
@@ -1505,7 +1508,7 @@ class CoupledStepper(_OwnerHistory):
         try:
             payload = A if context.group.role == 'field' and (
                 context.is_leader or getattr(r, '_direct_enabled', False)) else None
-            return _finish_current_step(self, payload, error, A)
+            return _finish_current_step(self, payload, error, A, return_frame=return_frame)
         except BaseException as exc:
             _coupled_failure(self, exc)
             raise
@@ -1592,7 +1595,8 @@ class PacketCoupledStepper:
 
     step_protected = CoupledStepper.step_protected
 
-    def step(self):
+    def step(self, *, return_frame=True):
+        """Advance one step. Set return_frame=False to omit detached output only."""
         from .field_input import FieldPacket,FieldValue
         r=self.response;cxt=r.context;error=None;packets=None;samples=None
         try:
@@ -1646,7 +1650,7 @@ class PacketCoupledStepper:
                                 position=sample.positions[i],unit=sample.unit,checked=getattr(r,"execution_mode","checked")=="checked")
                         packets[point]=FieldPacket(**components)
                 except Exception as exc:error=f'{type(exc).__name__}: {exc}'
-            return _finish_current_step(self, packets, error, samples, field_packets=True)
+            return _finish_current_step(self, packets, error, samples, field_packets=True, return_frame=return_frame)
         except BaseException as exc:
             _coupled_failure(self, exc)
             raise
@@ -1856,14 +1860,13 @@ class FieldSubcycledStepper(_OwnerHistory):
         self._previous_J=None
         self.field_current = None if field is None else self.J.copy()
         self._initial_E=None if field is None else self._sample(field.E)
-        self._history_fn=None
         if current_policy=='linear-extrapolation':
             error=None
             if field is not None:
                 try:
-                    import ctypes as c
-                    from ._material_handles import kernel_function
-                    self._history_fn=kernel_function('sp_field_history_mix',[c.c_int,c.c_double,c.c_int]+[c.c_void_p]*4)
+                    from ._material_handles import _HistoryMix
+                    self._current_mix = _HistoryMix()
+                    self._endpoint_mix = _HistoryMix()
                 except Exception as exc:error=str(exc)
             response.agree(error)
         error=None
@@ -1935,8 +1938,9 @@ class FieldSubcycledStepper(_OwnerHistory):
             digest.update(block.astype('<f8', copy=False))
         return local, digest.digest()
 
-    def step(self, *, before_field_step=None, after_field_step=None):
-        return self._step(before_field_step, after_field_step, None)
+    def step(self, *, before_field_step=None, after_field_step=None, return_frame=True):
+        """Omitting the frame keeps callbacks, sampling and preceding current intact."""
+        return self._step(before_field_step, after_field_step, None, return_frame)
 
     def iter_steps(self, count, *, before_field_step=None, after_field_step=None):
         """Stream a known run of identical callback pairs in bounded windows.
@@ -1948,7 +1952,73 @@ class FieldSubcycledStepper(_OwnerHistory):
             length = min(count - start, 256)
             yield from self.step_window(repeat((before_field_step, after_field_step), length))
 
-    def step_window(self, callbacks):
+    def run_until(self, stop, *, callbacks_at=None, on_frame=None, schedule=None, save=None):
+        """Advance collectively to an absolute electronic step or a scheduled stop.
+
+        callbacks_at(n) is a pure field-local planner returning (before, after)
+        for accepted step n. It may be queried up to 256 steps ahead. on_frame
+        consumes each detached field frame before the collective save decision.
+        Without a consumer no frames are built. Pass a synchronized
+        CheckpointSchedule and collective save(step) together to enable saving.
+        """
+        from .checkpointing import CheckpointSchedule, _check_schedule
+        from itertools import repeat
+        r = self.response
+        comm = r.context._error_comm
+        error = None
+        policy = None
+        if type(stop) is not int or stop < self.step_index:
+            error = 'invalid absolute electronic stop'
+        if self.field is not None and any(x is not None and not callable(x) for x in (callbacks_at, on_frame)):
+            error = 'expected callable field planner and observer'
+        if schedule is not None:
+            if (not isinstance(schedule, CheckpointSchedule) or not callable(save)
+                    or getattr(schedule.comm, 'size', 1) != comm.size):
+                error = 'expected a collective checkpoint schedule and save(step)'
+            else:
+                try:
+                    policy = schedule._window_policy(self.step_index, stop)
+                except InputError as exc:
+                    error = str(exc)
+        elif save is not None:
+            error = 'saving requires a checkpoint schedule'
+        fast = (getattr(r, 'execution_mode', 'checked') == 'performance'
+                and not getattr(r, '_protected_step', False))
+        _check_schedule(comm, (self.step_index, stop, policy, fast), error)
+
+        consume = self.field is not None and on_frame is not None
+        timed = schedule is not None and (schedule.interval_seconds is not None
+                                          or schedule.stop_after_seconds is not None)
+        while self.step_index < stop:
+            start = self.step_index
+            end = min(start + 256, stop)
+            if schedule is not None:
+                end = schedule._window_end(end)
+            pairs = ((callbacks_at(n) for n in range(start + 1, end + 1))
+                     if self.field is not None and callbacks_at is not None
+                     else repeat((None, None), end - start))
+            if not fast:
+                try:
+                    pairs = tuple((b, a) for b, a in pairs)
+                except Exception as exc:
+                    error = f'field sampling plan: {exc}'
+                r.agree(error)
+            for frame in self.step_window(pairs, return_frame=consume, _synchronized=True):
+                if consume:
+                    try:
+                        on_frame(frame)
+                    except Exception as exc:
+                        if fast:
+                            r._abort_step(exc)
+                        error = f'field observer: {exc}'
+                if not fast:
+                    r.agree(error)
+                if schedule is not None and (timed or self.step_index == end):
+                    if schedule._after_synchronized_step(self.step_index, save):
+                        return self.step_index
+        return self.step_index
+
+    def step_window(self, callbacks, *, return_frame=True, _synchronized=False):
         """Yield one frame per (before, after) pair, using None for absent callbacks.
 
         Consume in lockstep on all ranks, with 1..256 pairs per window.
@@ -1962,19 +2032,21 @@ class FieldSubcycledStepper(_OwnerHistory):
                 and not getattr(r, '_protected_step', False))
         decisions = None
         try:
-            pairs = tuple((before, after) for before, after in islice(callbacks, 257))
+            pairs = callbacks if _synchronized and not fast else tuple(
+                (before, after) for before, after in islice(callbacks, 257))
             if not 1 <= len(pairs) <= 256:
                 raise ValueError('sampling window requires 1..256 callback pairs')
-            if fast and self.field is not None and self._sampling == 'dynamic':
+            if (fast or _synchronized) and self.field is not None and self._sampling == 'dynamic':
                 decisions = _sampling_window(r.context.solver_comm, pairs)
         except Exception as exc:
             if fast:
                 r._abort_step(exc)
             raise
+        advance = self._step
         for index, (before, after) in enumerate(pairs):
-            yield self._step(before, after, None if decisions is None else bool(decisions[index]))
+            yield advance(before, after, None if decisions is None else bool(decisions[index]), return_frame)
 
-    def _step(self, before_field_step, after_field_step, planned):
+    def _step(self, before_field_step, after_field_step, planned, return_frame=True):
         r = self.response
         cxt = r.context
         error = None
@@ -2017,21 +2089,35 @@ class FieldSubcycledStepper(_OwnerHistory):
             payload = A if cxt.group.role == 'field' and (
                 cxt.is_leader or getattr(r, '_direct_enabled', False)) else None
             return _finish_current_step(self, payload, error, A, subcycled=True,
-                                        per_step=per_step_sampling)
+                                        per_step=per_step_sampling, return_frame=return_frame)
         except BaseException as exc:
             _coupled_failure(self, exc)
             raise
 
+    @property
+    def field_current(self):
+        """Detach on observation so retained callback values survive scratch reuse."""
+        if self._borrowed_current:
+            self._field_current = self._field_current.copy()
+            self._borrowed_current = False
+        return self._field_current
+
+    @field_current.setter
+    def field_current(self, current):
+        self._field_current = current
+        self._borrowed_current = False
+
     def _advance_field(self, sample_each, before, after):
         field = self.field
         if not sample_each:
-            self.field_current = self._current_at_substep(self.field_steps - 1)
+            self._set_current(self.field_steps - 1)
             return field.advance_substeps(self.J, self._previous_J, field_steps=self.field_steps,
                                           current_policy=self.current_policy)
 
+        # For dense inputs gather the two owned slices once per electronic step.
+        packed = self._pack_current()
         for substep in range(self.field_steps):
-            current = self._current_at_substep(substep)
-            self.field_current = current
+            current = self._set_current(substep, packed)
             if before is not None:
                 before(field)
             A = field.advance_owned(current)
@@ -2043,9 +2129,10 @@ class FieldSubcycledStepper(_OwnerHistory):
         """Convert the right-endpoint field integral to trapezoidal electronic A."""
         rows = self.current_rows
         weight = 0.5 * self.field_dt
+        checked = getattr(self.response, 'execution_mode', 'checked') == 'checked'
         if rows is None or hasattr(self.field, '_port_peers'):
-            return self._mix(A, self.field.E, self._initial_E, weight)
-        A[rows] = self._mix(A[rows], self.field.E[rows], self._initial_E, weight)
+            return self._endpoint_mix(A, self.field.E, self._initial_E, weight, checked)
+        A[rows] = self._endpoint_mix(A[rows], self.field.E[rows], self._initial_E, weight, checked)
         return A
 
     def _history_frame(self, next_step, A, per_step):
@@ -2061,30 +2148,33 @@ class FieldSubcycledStepper(_OwnerHistory):
             'E_at_points': self._sample(self.field.E),
         }
 
-    def _current_at_substep(self, substep):
-        if self.current_policy != 'linear-extrapolation' or self._previous_J is None:
-            return self.J
-        rows = self.field.current_rows
-        weight = (substep + .5) / self.field_steps
-        if rows is None or self.current_rows is not None:
-            return self._mix(self.J, self.J, self._previous_J, weight)
-        current = self.J.copy()
-        owned = self.J[rows]
-        current[rows] = self._mix(owned, owned, self._previous_J[rows], weight)
+    def _pack_current(self):
+        if self.current_policy == 'linear-extrapolation' and self._previous_J is not None:
+            rows = self.field.current_rows
+            if rows is not None and self.current_rows is None:
+                return self.J.copy(), self.J[rows], self._previous_J[rows]
+
+    def _set_current(self, substep, packed=None):
+        current = self._current_at_substep(substep, packed)
+        self._field_current = current
+        self._borrowed_current = current is not self.J
         return current
 
-    def _mix(self,base,newer,older,weight):
-        import ctypes as c
-        from .errors import NumericalError
-        arrays=[np.ascontiguousarray(v,dtype=np.float64) for v in (base,newer,older)]
-        result=np.empty_like(arrays[0])
-        if not len(result):return result
-        checked=int(getattr(self.response,'execution_mode','checked')=='checked')
-        code=self._history_fn(len(result),float(weight),checked,
-                              *(v.ctypes.data_as(c.c_void_p) for v in (*arrays,result)))
-        if code==4:raise NumericalError('nonfinite multirate history arithmetic')
-        if code:raise InputError('invalid multirate vector history')
-        return result
+    def _current_at_substep(self, substep, packed=None):
+        if self.current_policy != 'linear-extrapolation' or self._previous_J is None:
+            return self.J
+        checked = getattr(self.response, 'execution_mode', 'checked') == 'checked'
+        weight = (substep + .5) / self.field_steps
+        if self.field.current_rows is None or self.current_rows is not None:
+            return self._current_mix(self.J, self.J, self._previous_J, weight, checked)
+        current, now, prior = packed or self._pack_current()
+        current[self.field.current_rows] = self._current_mix(now, now, prior, weight, checked)
+        return current
+
+    def _mix(self, base, newer, older, weight):
+        # Checkpoint validation may retain this result beyond the next update.
+        from ._material_handles import _HistoryMix
+        return _HistoryMix()(base, newer, older, weight, getattr(self.response, 'execution_mode', 'checked') == 'checked')
 
     def export_history(self):
         """Detached local scheduler payload, not a field/electron checkpoint."""

@@ -563,7 +563,10 @@ def main():
         loop_start=_clock()
         timed_save = direct.scheduled(output, history) if periodic else None
         for index in range(start, stop):
-            frame = coupled.step_protected(step_targets) if step_targets is not None else coupled.step()
+            replay = restored is not None and index < metadata['step']
+            want_frame = export or replay or (keep_frames and history.needs_frame(index+1))
+            frame = (coupled.step_protected(step_targets, return_frame=want_frame)
+                     if step_targets is not None else coupled.step(return_frame=want_frame))
             if observations is not None:
                 observations.record()
             # Whole-step guards have committed/released before any observer runs.
@@ -571,14 +574,14 @@ def main():
                 sample=field.sample_planes()
                 if sample:plane_history.append(sample)
             if frame is not None:
-                if restored is not None and index < metadata['step']:
+                if replay:
                     for key, values in restored.items():
                         rows = coupled.current_rows
                         np.testing.assert_array_equal(frame[key], values[index] if rows is None else values[index][rows])
                 if export:
                     series.append(frame)
-                if keep_frames:
-                    history.capture(index+1, frame)
+            if keep_frames:
+                history.capture(index+1, frame)
             if periodic and checkpoint_after_step(schedule, index+1, timed_save, retention=timed_save):
                 stop=index+1
                 break

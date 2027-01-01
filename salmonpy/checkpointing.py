@@ -1119,6 +1119,19 @@ class CheckpointSchedule:
         if self.interval_steps is not None:
             self._saved_step = start - start % self.interval_steps
 
+    def _window_policy(self, start, stop):
+        if (self.stopped or self._previous_step != start or self._final_save
+                or (self._final_step is not None and type(stop) is int and stop > self._final_step)
+                or self._window_end(start + 1) <= start):
+            raise InputError('expected a synchronized periodic schedule at the accepted step')
+        return (self._saved_step, self.interval_steps, self.interval_seconds, self.stop_after_seconds,
+                self.clock_check_steps, self._first_clock_check, self._periodic_disabled, self._final_step)
+
+    def _window_end(self, end):
+        if self.interval_steps and not self._periodic_disabled:
+            return min(end, self._saved_step + self.interval_steps)
+        return end
+
     def _after_synchronized_step(self, step, save):
         """Only for lockstep drivers with a common accepted loop index.
 

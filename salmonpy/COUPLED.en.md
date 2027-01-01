@@ -236,6 +236,8 @@ Each cycle advances the field m times, sends A, advances the electrons once, and
 stepper = FieldSubcycledStepper(response, field, field_steps=m)
 ```
 
+All ranks can call `stepper.run_until(stop, callbacks_at=plan, on_frame=record)` with an absolute electronic stop even after restart. The pure field-side `plan(n)` returns a pair of callbacks up to 256 updates ahead to batch dynamic sampling decisions. Field ranks call `record(frame)` after acceptance. Omit it to skip frame creation. Saving defaults to off. For periodic saves supply a collective `schedule` aligned to the starting step and `save(step)`. Check the returned step for a timed stop.
+
 
 Extrapolation is the standard policy, not a guarantee of second-order accuracy for the complete coupled calculation. The Si/PZ optical-refinement current differences were approximately second order. Electronic-refinement work defects were near first order without predictor/corrector, and order 1.70 to 1.87 with it enabled. Check both timesteps for the intended use.
 
@@ -244,7 +246,7 @@ The kinetic operator and projector phase use the same midpoint A; observations u
 
 Fortran extrapolates currents locally on owning field ranks. A/j exchange remains once per electronic update; no application-wide collective is added to individual optical updates. All ranks call `step()` once per electronic update. Field callbacks `before_field_step`/`after_field_step` can observe actual optical updates; `stepper.field_current` is the injected current. Retain `field_step`, `electronic_step`, and timing's `scheme`, both steps, `electronic_time_origin_au`, and `current_policy`.
 
-Without optical callbacks, Fortran advances the m field steps and integrates A on owning ranks, then exchanges A and E together once at the electronic endpoint, restricted to shared points in direct performance mode. If any field rank supplies `before_field_step` or `after_field_step`, every field rank retains per-optical-step E sampling. Field ranks agree on this routing once per electronic update. Error agreement and halo exchanges are separate communication. `field.point_sampling_counts()` reports point-value reduction counts. Block updates require `sp_eh_substeps` in the selected FDTD calculation library.
+Without optical callbacks, Fortran advances the m field steps and integrates A on owning ranks, then exchanges A and E together once at the electronic endpoint, restricted to shared points in direct performance mode. If any field rank supplies `before_field_step` or `after_field_step`, every field rank retains per-optical-step E sampling. With standalone `step()`, field ranks agree on this routing once per electronic update. Error agreement and halo exchanges are separate communication. `field.point_sampling_counts()` reports point-value reduction counts. Block updates require `sp_eh_substeps` in the selected FDTD calculation library.
 
 | A output | Meaning | Clock |
 |---|---|---|

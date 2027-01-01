@@ -460,6 +460,25 @@ class PacketHistoryTests(unittest.TestCase):
         self.assertEqual((field.step_index, r.step_index, driver.step_index), (1, 1, 1))
         np.testing.assert_array_equal(result["J_charge"], 1.)
 
+    def test_omitted_frame_preserves_next_step(self):
+        from unittest.mock import patch
+        for kind in (CoupledStepper, PacketCoupledStepper, FieldSubcycledStepper):
+            for mode in ('checked', 'performance'):
+                def run(skip):
+                    d = self.driver(True, None, kind)
+                    r = d.response
+                    r.context = SimpleNamespace(group=SimpleNamespace(role='field'), is_leader=True)
+                    r.execution_mode = mode
+                    r.agree = self.assertIsNone
+                    with patch.object(d, '_history_frame', wraps=d._history_frame) as make:
+                        first = d.step(return_frame=not skip)
+                        self.assertEqual(first is None, skip)
+                        self.assertEqual(make.call_count, int(not skip))
+                    return {k: v.tobytes() if isinstance(v, np.ndarray) else v
+                            for k, v in d.step().items()}
+                with self.subTest(kind=kind, mode=mode):
+                    self.assertEqual(run(True), run(False))
+
     def test_linear_history_is_detached(self):
         driver = self.driver(True, None, FieldSubcycledStepper)
         driver.response.context = SimpleNamespace(group=SimpleNamespace(role='field'), is_leader=True)
@@ -468,7 +487,7 @@ class PacketHistoryTests(unittest.TestCase):
         driver.field_dt = driver.field.dt
         driver._initial_E = driver.field.E.copy()
         driver.field.current_rows = None
-        driver._mix = lambda base, newer, older, weight: base + weight * (newer - older)
+        driver._current_mix = driver._endpoint_mix = lambda a, b, c, w, checked: a + w * (b - c)
         frame = driver.step()
         frame['J_previous'][:] = 99
         frame['J_charge'][:] = 99
