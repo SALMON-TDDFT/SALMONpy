@@ -818,8 +818,19 @@ class ChatTests(ResearchFixture):
         self.api.propose(self.project, proposal(), inputs=self.source, pins=[pin])
         self.api.inspect(self.project)
         self.reply(self.show())
-        pin.write_bytes(b'new')
-        self.assertFalse(self.api.status(self.project)['current_confirmation'])
+        with patch.object(self.api, '_checker_identity', wraps=self.api._checker_identity) as check:
+            self.assertTrue(self.api.status(self.project)['current_confirmation'])
+            check.assert_called_once_with()
+        pin.write_bytes(b'modified')
+        for missing in (False, True):
+            if missing:
+                pin.unlink()
+            self.assertRaisesRegex(InputError, 'pinned file', self.api.display, self.project)
+            status = self.api.status(self.project)
+            self.assertFalse(status['current_confirmation'])
+            action = status['summary']['next_actions'][0]
+            self.assertEqual(action['action'], 'propose')
+            self.assertIn(str(pin.resolve()), action['reason'])
 
     def test_next_response_in_gs_folder_does_not_need_new_save(self):
         self.project = self.root / 'responses'

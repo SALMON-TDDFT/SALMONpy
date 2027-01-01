@@ -306,12 +306,18 @@ def _pin_record(path):
     source = Path(path).expanduser().resolve(strict=True)
     if not source.is_file():
         raise InputError('only regular files can be pinned: ' + str(source))
-    data = source.read_bytes()
-    return {
-        'path': str(source),
-        'bytes': len(data),
-        'sha256': _digest(data),
-    }
+    digest = hashlib.sha256()
+    size = 0
+    with source.open('rb') as stream:
+        before = os.fstat(stream.fileno())
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+            size += len(chunk)
+    after = source.stat()
+    if (not os.path.samestat(before, after) or size != before.st_size or size != after.st_size
+            or before.st_mtime_ns != after.st_mtime_ns or before.st_ctime_ns != after.st_ctime_ns):
+        raise InputError('pinned file changed while reading: ' + str(source))
+    return {'path': str(source), 'bytes': size, 'sha256': digest.hexdigest()}
 
 
 def _pin_mismatches(entry):
@@ -715,7 +721,11 @@ def _audit_status(record, checker):
     return 'current' if _checker_matches(audit.get('checker'), checker) else 'stale'
 
 
-def _packet(root, state):
+class _PinMismatch(InputError):
+    pass
+
+
+def _packet(root, state, *, checker=_LATEST):
     record, entry = _entry(root, state)
     gaps = _gaps(entry['plan'])
     if gaps:
@@ -723,11 +733,13 @@ def _packet(root, state):
     audit = record['audit']
     if not isinstance(audit, dict):
         raise InputError('current static audit required')
-    if _audit_status(record, _available_checker()) != 'current':
+    if checker is _LATEST:
+        checker = _available_checker()
+    if _audit_status(record, checker) != 'current':
         raise InputError('static audit is failed or stale; inspect exact snapshots again')
     changed = _pin_mismatches(entry)
     if changed:
-        raise InputError('pinned file changed or missing: ' + changed[0]['path'] + '; propose again')
+        raise _PinMismatch('pinned file changed or missing: ' + changed[0]['path'] + '; propose again')
     return _review_packet(state, entry, _review_audit(record))
 
 
@@ -1298,7 +1310,7 @@ def status(directory):
         key: dict(value, plan=value['proposal']['plan'], audit_status=_audit_status(value, checker))
         for key, value in state['proposals'].items()
     }
-    result['summary'] = _summary(root, state, result)
+    result['summary'] = _summary(root, state, result, checker)
     result['current_manual_confirmation'] = result['summary']['current_manual_confirmation']
     result['current_chat_confirmation'] = result['summary']['current_chat_confirmation']
     result['current_confirmation'] = result['summary']['current_confirmation']
@@ -1492,7 +1504,7 @@ def _conversation_digest():
     return _digest(value.encode('utf-8')) if value else _batch_conversation.get()
 
 
-def _summary(root, state, result):
+def _summary(root, state, result, checker):
     """Advisory orientation derived from the records; never approval or verification.
 
     next_actions orders the Skill's harness steps by the first missing record.
@@ -1558,8 +1570,12 @@ def _summary(root, state, result):
         'audit_status': audit,
         'gaps': gaps,
     }
+    pin_error = None
     try:
-        packet = _packet(root, state)
+        packet = _packet(root, state, checker=checker)
+    except _PinMismatch as error:
+        packet = None
+        pin_error = str(error)
     except (InputError, OSError, ValueError):
         packet = None
     summary['displayed_current'] = packet is not None and _matches_display(state.get('displayed'), packet)
@@ -1791,9 +1807,11 @@ def _summary(root, state, result):
                 actions[-1]['launch_command'] = command
     if actions:
         return summary
-    if gaps:
+    if gaps or pin_error:
         add('ai', 'propose', _command('propose', root, '--plan PLAN.json', '--inputs INPUT.json'),
-            'fill or justify the comparison/plan gaps')
+            pin_error or 'fill or justify the comparison/plan gaps')
+        if pin_error:
+            actions[-1]['failure'] = _failure_info('preflight')
         return summary
     if audit != 'current' or packet is None:
         add('ai', 'inspect', _command('inspect', root), 'static audit is ' + audit)
