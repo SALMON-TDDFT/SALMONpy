@@ -1,8 +1,9 @@
-"""Single-machine MPI launch and per-host CPU checks for native solvers."""
+"""Local MPI launcher, batch request diagnostics and per-host CPU checks."""
 import argparse
 import ctypes
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -64,6 +65,96 @@ def _count(value, name):
     return value
 
 
+def _demand(ranks, omp, blas, cap=None):
+    if omp > 1 and blas > 1:
+        raise InputError('nested OpenMP and BLAS teams are prohibited')
+    if cap is not None and omp * blas > _count(cap, 'CPUs per task'):
+        raise InputError('OpenMP x BLAS exceeds the Slurm allocation per task')
+    return ranks * omp * blas
+
+
+def _layout(value):
+    """Slurm compressed counts, without expanding a large allocation."""
+    for item in value.split(','):
+        match = re.fullmatch(r'([0-9]+)(?:\(x([0-9]+)\))?', item)
+        if not match:
+            raise InputError('invalid Slurm per-node count')
+        yield _count(match[1], 'per-node count'), _count(match[2] or 1, 'node repetitions')
+
+
+def _node_count(value):
+    index = os.environ.get('SLURM_NODEID', '0')
+    if not re.fullmatch('[0-9]+', index):
+        raise InputError('invalid Slurm node index')
+    node = int(index)
+    for count, repeat in tuple(_layout(value)):
+        if node < repeat:
+            return count
+        node -= repeat
+    raise InputError('missing Slurm node allocation')
+
+
+def batch_resources(ranks, threads, blas=1, *, allocated=False, cores=None):
+    """Request arithmetic or allocation bounds. Never probe a login host as a worker."""
+    ranks = _count(ranks, 'MPI ranks')
+    omp, blas = _count(threads, 'OpenMP'), _count(blas, 'BLAS')
+    env = os.environ if allocated else {}
+    required = _demand(ranks, omp, blas, env.get('SLURM_CPUS_PER_TASK'))
+    if cores is not None and required > _count(cores, 'total CPU budget'):
+        raise InputError('requested MPI team exceeds total CPU budget')
+    result = dict(context='allocated' if allocated else 'login', ranks=ranks, omp=omp,
+                  blas=blas, required=required, allocation_checked=False)
+    if not allocated:
+        return result
+    ids = [env[k] for k in ('SLURM_JOB_ID', 'PBS_JOBID', 'PJM_JOBID', 'LSB_JOBID') if env.get(k)]
+    if len(ids) != 1 or not ids[0].strip():
+        raise InputError('missing or ambiguous scheduler job ID')
+    if env.get('SLURM_JOB_ID'):
+        if not re.fullmatch('[0-9]+', ids[0]) or not int(ids[0]):
+            raise InputError('invalid Slurm job ID')
+        nodes = env.get('SLURM_JOB_NUM_NODES')
+        if nodes is not None:
+            nodes = _count(nodes, 'nodes')
+        if 'SLURM_JOB_CPUS_PER_NODE' in env:
+            layout = list(_layout(env['SLURM_JOB_CPUS_PER_NODE']))
+            if nodes is not None and nodes != sum(n for _, n in layout):
+                raise InputError('inconsistent Slurm node counts')
+            slots = sum((cpus // (omp * blas)) * n for cpus, n in layout)
+            if ranks > slots:
+                raise InputError('MPI teams do not fit allocated CPUs per node')
+            result.update(allocation_checked=True, rank_capacity=slots)
+        elif 'SLURM_CPUS_ON_NODE' in env and nodes == 1:
+            if required > _count(env['SLURM_CPUS_ON_NODE'], 'allocated CPUs'):
+                raise InputError('MPI team exceeds allocated CPUs')
+            result['allocation_checked'] = True
+    return result
+
+
+def plan_resources(plan, *, handoff=False, batch=False):
+    """Use the declared launch route, never SSH or portal session markers."""
+    resources = plan.get('resources')
+    scheduled = batch or 'slurm' in plan or 'scheduler' in plan
+    if not isinstance(resources, dict):
+        if scheduled:
+            raise InputError('scheduler requires a resources mapping')
+        return
+    context = resources.get('context', 'login' if scheduled else None)
+    if context is None and 'context' not in resources:
+        return  # Existing unscheduled plans may only describe an estimated cost.
+    ranks, threads = resources.get('mpi_ranks'), resources.get('threads')
+    blas = resources.get('blas_threads', 1)
+    if context == 'local' and not scheduled:
+        return dict(check(ranks, threads, blas, budget=os.getenv('SALMONPY_CPU_BUDGET')), context=context)
+    if context not in ('login', 'allocated') or (context == 'login' and handoff and not batch):
+        raise InputError('login requests require a scheduler handoff, not direct execution')
+    if 'slurm' in plan and blas != 1:
+        raise InputError('Slurm launcher uses one BLAS thread')
+    report = batch_resources(ranks, threads, blas, allocated=handoff or context == 'allocated')
+    if handoff and not batch and not report['allocation_checked']:
+        raise InputError('direct launch needs verifiable allocation capacity; use the scheduler handoff')
+    return report
+
+
 def check(ranks, omp, blas, *, budget=None, bound=False):
     return _team(ranks, omp, blas, budget, bound=bound, auto=False)
 
@@ -74,6 +165,12 @@ def _team(ranks, omp, blas, budget, *, bound, auto):
     caps = [host['physical_cores'], host['quota_cores']]
     if not host['physical_cores']:
         raise InputError('cannot verify physical CPU capacity on this host')
+    env = os.environ
+    if env.get('SLURM_JOB_ID'):
+        if 'SLURM_CPUS_ON_NODE' in env:
+            caps.append(_count(env['SLURM_CPUS_ON_NODE'], 'allocated CPUs'))
+        if 'SLURM_JOB_CPUS_PER_NODE' in env and 'SLURM_NODEID' in env:
+            caps.append(_node_count(env['SLURM_JOB_CPUS_PER_NODE']))
     if budget is not None:
         caps.append(_count(budget, 'CPU budget'))
     # A launched rank may see only its own binding, not the launcher's CPU set.
@@ -82,16 +179,11 @@ def _team(ranks, omp, blas, budget, *, bound, auto):
         caps.append(affinity)
     limit = min(v for v in caps if v is not None)
     cap = os.environ.get('SLURM_CPUS_PER_TASK')
-    if cap is not None:
-        cap = _count(cap, 'CPUs per task')
     if auto:
-        omp = max(1, min(limit // ranks, cap or limit)) if blas == 1 else 1
+        per_task = limit if cap is None else _count(cap, 'CPUs per task')
+        omp = max(1, min(limit // ranks, per_task)) if blas == 1 else 1
     omp = _count(omp, 'OpenMP')
-    if omp > 1 and blas > 1:
-        raise InputError('nested OpenMP and BLAS teams are prohibited')
-    if cap and omp*blas > cap:
-        raise InputError('OpenMP x BLAS exceeds the Slurm allocation per task')
-    demand = ranks*omp*blas
+    demand = _demand(ranks, omp, blas, cap)
     if demand > limit or (bound and affinity and omp*blas > affinity):
         raise InputError(f'local MPI {ranks} x OpenMP {omp} x BLAS {blas} = {demand} exceeds '
                          f'CPU limit {limit} or process affinity {affinity}')
@@ -103,6 +195,8 @@ def scheduled_multinode(env):
     for key in ('SLURM_JOB_NUM_NODES', 'SLURM_NNODES', 'PJM_NODE', 'PBS_NUM_NODES', 'LSB_DJOB_NUMHOSTS'):
         if key in env and str(env[key]).isdigit() and int(env[key]) > 1:
             return True
+    if 'SLURM_JOB_CPUS_PER_NODE' in env:
+        return sum(n for _, n in _layout(env['SLURM_JOB_CPUS_PER_NODE'])) > 1
     if env.get('PBS_JOBID') and env.get('PBS_NODEFILE'):
         with open(env['PBS_NODEFILE'], encoding='ascii') as nodes:
             first = None
@@ -121,19 +215,9 @@ def check_native(comm):
     if len(sizes)>1:
         raise InputError('inconsistent MPI local sizes')
     multi = not sizes and scheduled_multinode(env)
-    if not sizes and 'SLURM_TASKS_PER_NODE' in env and ('SLURM_NODEID' in env or not multi):
-        import re
-        node = _count(int(env.get('SLURM_NODEID','0'))+1, 'node index')
-        for item in env['SLURM_TASKS_PER_NODE'].split(','):
-            match = re.fullmatch(r'(\d+)(?:\(x(\d+)\))?', item)
-            if not match:
-                raise InputError('invalid Slurm per-node task count')
-            node -= int(match[2] or 1)
-            if node <= 0:
-                sizes.add(_count(match[1], 'Slurm local ranks'))
-                break
-        if not sizes:
-            raise InputError('missing Slurm node allocation')
+    tasks = env.get('SLURM_STEP_TASKS_PER_NODE', env.get('SLURM_TASKS_PER_NODE'))
+    if not sizes and tasks is not None and ('SLURM_NODEID' in env or not multi):
+        sizes.add(_node_count(tasks))
     if not sizes and not any(k in env for k in ('PMI_SIZE','OMPI_COMM_WORLD_SIZE','SLURM_PROCID','PMIX_RANK')):
         if not type(comm).__module__.startswith('mpi4py'):
             return  # simulated communicator
@@ -149,6 +233,9 @@ def check_native(comm):
     if any(key not in env for key in _BLAS):
         raise InputError('set explicit BLAS thread counts via salmonpy.local_mpi before MPI startup')
     report = check(ranks, omp, blas, budget=env.get('SALMONPY_CPU_BUDGET'), bound=True)
+    if env.get('SLURM_JOB_ID') and env.get('SLURM_MEM_PER_NODE') not in (None, '0'):
+        cap = _count(env['SLURM_MEM_PER_NODE'], 'Slurm memory per node') * 2**20
+        report['memory_bytes'] = min(cap, report.get('memory_bytes') or cap)
     if task_only:
         # Unknown local occupancy cannot authorize a whole node's memory for one rank.
         report.update(local_ranks=None, required=None)
@@ -157,7 +244,6 @@ def check_native(comm):
 
 def check_runtime():
     """Check after loading the solver as the parent may already use OpenMP."""
-    import re
     if sys.platform.startswith('linux'):
         rows = Path('/proc/self/maps').read_text(encoding='utf-8', errors='surrogateescape')
         images = [fields[5] for row in rows.splitlines()
@@ -228,16 +314,23 @@ def inside_mpi():
         mpi is not None and mpi.Is_initialized() and not mpi.Is_finalized())
 
 
-def preflight_launch(ranks, threads, blas, cores, cmd=()):
-    """One local check for dry runs and launches. Do not cache across launches."""
+def preflight_launch(ranks, threads, blas, cores=None, cmd=(), *, context='local'):
+    """Batch modes are diagnostics only. The local launcher never selects them."""
     from .preparation import _decide
     report = {'errors': []}
     phase = 'resources'
     try:
         if inside_mpi():
             raise InputError('nested MPI launch')
-        budget = min(_count(cores, 'cores'), _count(os.environ.get('SALMONPY_CPU_BUDGET', cores), 'CPU budget'))
-        report.update(launch_team(ranks, threads, blas, budget))
+        if context == 'local':
+            budget = min(_count(cores, 'cores'), _count(os.environ.get('SALMONPY_CPU_BUDGET', cores), 'CPU budget'))
+            report.update(launch_team(ranks, threads, blas, budget), context=context)
+        elif context in ('login', 'allocated'):
+            report.update(batch_resources(ranks, threads, blas, allocated=context == 'allocated', cores=cores))
+            if context == 'allocated' and not report['allocation_checked']:
+                report['warnings'] = [dict(phase=phase, message='Node capacity unavailable; check local ranks at startup')]
+        else:
+            raise InputError('expected local, login or allocated context')
         phase = 'python'
         if cmd and (cmd[0].startswith('-') or ':' in cmd):
             raise InputError('expected executable after --')
@@ -245,7 +338,7 @@ def preflight_launch(ranks, threads, blas, cores, cmd=()):
         if dep:
             report['python_dependency'] = dep
             if 'warning' in dep:
-                report['warnings'] = [dict(phase=phase, message=dep['warning'])]
+                report.setdefault('warnings', []).append(dict(phase=phase, message=dep['warning']))
     except (InputError, SyntaxError, OSError, UnicodeError) as exc:
         report['errors'].append(dict(phase=phase, message=str(exc)))
     return _decide(report)

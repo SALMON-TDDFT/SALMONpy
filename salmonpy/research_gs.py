@@ -947,6 +947,11 @@ def _check_locked(root, project, proposal_id, proposal_sha256, request_id, ticke
         from .research_attempts import _check_scheduler_disputes
         _check_scheduler_disputes(project, row)
     entry = project['proposals'][proposal_id]['proposal']
+    research_attempts._recheck_scope(root, project, row)
+    # The generic counter protocol permits anonymous, non-executing trials.
+    from .local_mpi import plan_resources
+    scheduled = slurm is not None or (ticket is not None and publishing and publishing.get('job_id'))
+    plan_resources(entry['plan'], handoff=True, batch=bool(scheduled))
     if ticket is not None and not row.get('confirmation_id'):
         research_attempts._check_resume(project, row)
         # Existing planning-only counter trials can have no electronic materials.
@@ -1002,6 +1007,7 @@ def launch_mixed(directory, *, proposal_id, proposal_sha256, request_id, argv):
         if research._review_blocked(summary) or not summary['current_confirmation']:
             raise InputError('resolve outstanding review before launch')
         _, planned, _ = research_attempts._project_plan(root, project, proposal_id, proposal_sha256)
+        research_attempts._recheck_scope(root, project, row)
         research_attempts._check_resume(project, row)
         research_attempts._record_project_transition(project, planned, request_id, 'unknown',
                                                      'mixed exec handoff; verify actual start')

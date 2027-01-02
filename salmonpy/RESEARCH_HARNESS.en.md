@@ -373,6 +373,25 @@ locking and storage. Planning-only project integration is available below; actua
 execution integration is not implemented. `execution_authorized` always remains false. A manual
 declaration cannot turn this bookkeeping into execution permission.
 
+### MPI resource diagnostics over SSH or Open OnDemand
+
+```sh
+python -m salmonpy.check mpi 4 --threads 2 --cores 8
+python -m salmonpy.check mpi 4800 --threads 2 --context login
+python -m salmonpy.check mpi 4800 --threads 2 --context allocated
+```
+
+The connection grants no allocation or permission. These read-only examples cover local, pre-submission and allocated contexts.
+Local checks require `--cores`. Login checks validate the request and nested threading without probing login-host capacity.
+For batch checks `--cores` optionally caps the whole job. After allocation, check job identity and available Slurm task and node CPU limits.
+`allocation_checked=false` means unverified capacity. Missing layout data (including PBS) warrants a warning and cannot justify direct execution.
+MPI workers check local placement. Known Slurm per-node memory limits cap usable memory; they do not guarantee a fit.
+
+Set `context` (`local`, `login`, `allocated`), `mpi_ranks`, `threads` and optionally `blas_threads` under `resources`.
+Plans with `slurm` or `scheduler` default to `login`, with rechecking on the compute node.
+Direct mixed launches cannot use `login`. The Slurm submitter sets single-threaded BLAS.
+`salmonpy.local_mpi` remains a single-host launcher.
+
 ## Save a planning ledger with the research record
 
 Optionally include `"execution_budget": {"resume_limit": 1, "retry_limit": 0}` in
@@ -380,6 +399,21 @@ the comparison proposal. These example values are not recommendations or adopted
 conditions. Unspecified additional limits are zero. Changes need a new proposal
 and audit. Negative, boolean, fractional and unknown budget fields are rejected
 before review or reservation.
+
+Optional `execution_scope[CASE_ID][initial|resume|retry]` is an allowlist.
+Supply `launch_argv` and a rule such as `{"max_attempts":1,"after":["failed"],"evidence_required":{"exit_code":75,"restored":true}}`.
+Initial starts require limit 1 and `after: []`. Continuations require the last consumed attempt
+under this proposal to match `after`, with both case and overall budget remaining.
+Reuse the current confirmation with `plan-attempt --confirmed`. Unlisted actions and cases are excluded.
+
+Use `{}` for no checks. Failure requires a specific nonzero `exit_code`. Prose is insufficient.
+The verifier hashes a JSON object with `proposal_sha256, case_id, kind, source_request` (null initially).
+Write those fields and observed `checks` to `evidence-<SHA256>.json` in the project root.
+After failure include the previous finish record with `request_id, exit_code` as `outcome`;
+use its SHA256 as the previous terminal reference. Omit the failure-only exit code after success.
+Hash sorted JSON with two-space indentation, UTF-8, unescaped non-ASCII and no trailing newline.
+Use regular files up to 64 KiB. Matching verifies content only. A trusted verifier must control
+these records. Stop on unknown or unverifiable outcomes. Receipts never authorize execution.
 
 These operations are **planning only**: they do not launch or observe processes.
 PROPOSAL_ID and PROPOSAL_SHA256 are the id/sha256 returned by propose; CASE_ID is

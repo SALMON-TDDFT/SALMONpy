@@ -98,12 +98,14 @@ def _command(root, packet, tracked, config, resources, binary):
     # claim-start also rechecks mixed GS bindings inside the same ledger lock.
     gate = shlex.join([sys.executable, '-m', 'salmonpy.research_slurm',
                        'claim-start', str(root), tracked['request_id']])
+    from .local_mpi import _BLAS
     command = ' && '.join((
         '[ "${SLURM_RESTART_COUNT:-0}" = 0 ]',
         'mkdir -- ' + shlex.quote(str(directory / '.launch-claim')),
         'mkdir -- ' + shlex.quote(str(directory / '.started')),
         'sha256sum --check --status --strict .launch-sha256',
         'export OMP_NUM_THREADS=' + str(resources['threads']),
+        'export OMP_MAX_ACTIVE_LEVELS=1 OMP_NESTED=FALSE ' + ' '.join(key + '=1' for key in _BLAS),
         gate,
         'exec ' + step + ' < ' + shlex.quote('./' + config['input']),
     ))
@@ -164,7 +166,7 @@ def wait_submit(directory, *, validated_sha256, timeout=3600, interval=2, on_rea
                 break
             if first_poll and on_ready is not None:
                 on_ready(root, packet['lang'])
-            if (confirmation.get('id') != initial_confirmation_id
+            if ((confirmation.get('id') != initial_confirmation_id or 'execution_scope' in packet['plan'])
                     and research._manual_matches(state, reviewed)
                     and all(confirmation.get(key) == value for key, value in expected.items())):
                 tracked = dict(request_id=request_id, job_name=request_id, job_id=None,
@@ -618,6 +620,7 @@ def _claim_start(directory, request_id):
         if saved.get('slurm_claim') != row['slurm_claim'] or not _intact_claim(saved, tracked, pending=True):
             raise InputError('Slurm handoff evidence differs')
         # Publish permission only after both receipts and the committed ledger agree.
+        research_attempts._recheck_scope(root, state, row)
         marker = Path(tracked['directory']) / '.started'
         os.link(marker / 'receipt.json', marker / 'verified.json')
         return dict(request_id=request_id, claimed=True)

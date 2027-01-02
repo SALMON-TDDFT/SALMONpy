@@ -567,6 +567,7 @@ def begin(ticket, script):
                         if not valid:
                             _import_locked(root, project, request, observed_blocker='launch_inputs_changed')
                             return MISMATCH
+                    attempts._recheck_scope(root, project, row)
                     data['authorization'] = _hash(start)
                     _save(root, project)
                     if _bound(research._load(root), request) != row:
