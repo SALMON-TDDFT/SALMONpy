@@ -341,6 +341,35 @@ class _AnalysisLog:
         return result
 
 
+class _PortWorkspace:
+    """Native output lanes owned by one local state and one port layout."""
+
+    def __init__(self, indices, local):
+        self.indices = indices
+        count = len(indices)
+        # The ABI requires at least one row. Index zero deposits no current.
+        self.size = max(1, count)
+        self.dummy = None
+        if not count:
+            self.dummy = np.zeros((1, 3))
+            indices = np.zeros((1, 3), dtype=np.int32)
+        self.native_indices = indices
+        self.index_ptr = indices.ctypes.data
+        self.work = np.empty(2)
+        self.buffers = local._buffers
+        self.fields = local._fields
+        # Pin the destinations as well as caching their addresses.
+        self.destinations = (self.work, *self.buffers, self.fields)
+        tail = tuple(v.ctypes.data for v in self.destinations)
+        self.lanes = []
+        for _ in range(2):
+            e = np.empty((self.size, 3))
+            volumes = np.empty(self.size)
+            args = (e.ctypes.data, volumes.ctypes.data, *tail)
+            self.lanes.append((e[:count], volumes[:count], args))
+        self.next_lane = 0
+
+
 class CoordinateEHField(TimingManifest):
     """A/c-driven crystal coupling over an owned nonuniform FDTD state.
 
@@ -406,7 +435,7 @@ class CoordinateEHField(TimingManifest):
         return plan, selected, report
 
     def __init__(self, context, calculation, directory, *, points, grid=None, execution_mode="performance",
-                 balance_grid=False, analysis_interval_steps=1,
+                 balance_grid=False, analysis_interval_steps=1, diagnostic_interval_steps=1,
                  plane_indices=(), plane_interval_steps=None):
         self._comm = context.solver_comm
         self._mpi = self._comm.size > 1
@@ -414,6 +443,8 @@ class CoordinateEHField(TimingManifest):
         self._tiled = self._mpi or (MPI is not None and isinstance(self._comm, MPI.Comm))
         error = None
         try:
+            if type(diagnostic_interval_steps) is not int or not 1 <= diagnostic_interval_steps <= 2**31-1:
+                raise InputError('diagnostic_interval_steps must be a positive int32')
             if analysis_interval_steps is not None and (
                     type(analysis_interval_steps) is not int or analysis_interval_steps < 1):
                 raise InputError('analysis_interval_steps must be None or a positive integer')
@@ -453,7 +484,7 @@ class CoordinateEHField(TimingManifest):
         self.grid_comparison = None
         if self._mpi:
             controls = (execution_mode, self.checkpoint_decomposition, balance_grid, calculation.steps,
-                        analysis_interval_steps, plane_indices, plane_interval_steps)
+                        analysis_interval_steps, diagnostic_interval_steps, plane_indices, plane_interval_steps)
             agree_field_map(self._comm, raw, controls,
                             'field point maps or execution modes differ across ranks, or grid controls differ')
             if balance_grid:
@@ -467,6 +498,7 @@ class CoordinateEHField(TimingManifest):
         self.dt = calculation.dt
         self.capacity = calculation.steps
         self._analysis_interval = analysis_interval_steps
+        self._diagnostic_interval = diagnostic_interval_steps
         self.step_index = 0
         self.closed = False
         self.failed = False
@@ -485,6 +517,8 @@ class CoordinateEHField(TimingManifest):
             self.lib = api.library
             if self._mpi:
                 digest = api.sha256
+            if diagnostic_interval_steps > 1:
+                self._set_interval = kernel_function('sp_grid_diagnostic_interval', [c.c_void_p, c.c_int])
             symbol = 'sp_grid_session_crystal_step'
             if self.execution_mode == 'performance':
                 query = kernel_function('sp_grid_session_crystal_performance_protocol', [])
@@ -493,6 +527,10 @@ class CoordinateEHField(TimingManifest):
                 symbol += '_performance'
             self._fn = kernel_function(symbol,
                 [c.c_void_p, c.c_int, c.c_void_p, c.c_void_p, c.c_int, c.c_double] + [c.c_void_p] * 8)
+            if (self._mpi and self.execution_mode == 'performance'
+                    and hasattr(self.lib, 'sp_grid_crystal_substeps')):
+                self._block_fn = kernel_function('sp_grid_crystal_substeps',
+                    [c.c_void_p, c.c_int, c.c_void_p, c.c_int, c.c_int] + [c.c_void_p] * 10)
             self._integral_mix = _HistoryMix()
             self._current_mix = _HistoryMix()
         except Exception as exc:
@@ -528,6 +566,7 @@ class CoordinateEHField(TimingManifest):
         self.manifest = {
             'library_sha256': default_kernel_api().sha256,
             'execution_mode': self.execution_mode,
+            'diagnostic_interval_steps': self._diagnostic_interval,
             'mapping': 'linear E interpolation; dual-volume-weighted transpose current',
             'field_ranks': self._comm.size,
             'grid': list(self.checkpoint_decomposition), 'energy_balance_applicable': self._fdtd.energy_balance_applicable,
@@ -544,6 +583,7 @@ class CoordinateEHField(TimingManifest):
                 raise
 
     _plane_writer = None
+    _block_fn = None
 
     def _write_manifest(self):
         if getattr(self, '_distributed_owners', False):
@@ -690,6 +730,8 @@ class CoordinateEHField(TimingManifest):
         """Keep only local edge contributions between numerical reductions."""
         rows = self.current_rows
         self._port_indices = self.indices[rows]
+        if hasattr(self, '_fdtd'):
+            self._local_state._port_workspace = None  # Release dense setup buffers.
         if hasattr(self, '_grid_map'):
             self._indices = None
         self._local_A = self._local_A[rows]
@@ -733,6 +775,7 @@ class CoordinateEHField(TimingManifest):
         """Explicit collective full-field output; only field rank zero receives it."""
         return self._fdtd.gather_fields() if self._tiled else self._fdtd.fields_split
 
+    _diagnostic_interval = 1
     _analysis_interval = 1
 
     @property
@@ -786,6 +829,12 @@ class CoordinateEHField(TimingManifest):
                 return None
         else:
             total = values
+        if self._diagnostic_interval > 1:
+            # Off-phase restart endpoints are observations, not energy references.
+            keep = np.rint(times / self.dt).astype(np.int64) % self._diagnostic_interval == 0
+            times, total = times[keep], total[keep]
+            if not len(times):
+                return np.empty((0, 7))
         return coordinate_work_balance(times, total)
 
     def _prepare_analysis(self, local):
@@ -831,7 +880,7 @@ class CoordinateEHField(TimingManifest):
         else:
             log.append(local._buffers, work)
 
-    def _port(self, current, *, advance, collect=True):
+    def _port(self, current, *, advance, collect=True, block=None):
         if (not advance or not self._tiled or self.execution_mode != 'performance'
                 or getattr(self, '_protected_step', False)):
             return self._port_impl(current, advance=advance, collect=collect)
@@ -851,15 +900,16 @@ class CoordinateEHField(TimingManifest):
             tile._coordinate_stopped = self.failed = True
             comm = getattr(self.context, '_error_comm', self._comm)
             try:
+                failed_step = step + max(0, block[2].value - 1) if block else step
                 print(f'SALMONpy fatal coordinate FDTD rank={comm.rank} '
-                      f'field_rank={self._comm.rank} field_step={step} {reason}',
+                      f'field_rank={self._comm.rank} field_step={failed_step} {reason}',
                       file=sys.stderr, flush=True)
             finally:
                 comm.Abort(1)
 
         tile._coordinate_stop = stop
         try:
-            return self._port_impl(current, advance=True, collect=collect)
+            return self._port_impl(current, advance=True, collect=collect, block=block)
         except Exception as exc:
             stop(f'{type(exc).__name__}: {exc}')
             raise
@@ -867,7 +917,7 @@ class CoordinateEHField(TimingManifest):
             tile._coordinate_stop = None
             tile._coordinate_stopped = False
 
-    def _port_impl(self, current, *, advance, collect):
+    def _port_impl(self, current, *, advance, collect, block=None):
         error = None
         try:
             if self.closed or self.failed:
@@ -877,47 +927,86 @@ class CoordinateEHField(TimingManifest):
             if (current.shape != (len(indices), 3)
                     or (self.execution_mode == 'checked' and not np.isfinite(current).all())):
                 raise InputError('finite physical point currents required')
-            if advance and self.step_index >= self.capacity:
+            if advance and self.step_index + (block[0] if block else 1) > self.capacity:
                 raise InputError('field capacity exhausted')
+            local = self._local_state
+            port = getattr(local, '_port_workspace', None)
+            if (port is None or port.indices is not indices or port.fields is not local._fields
+                    or port.buffers is not local._buffers):
+                if self._diagnostic_interval > 1:
+                    FDTDState._check(self._set_interval(local._handle, self._diagnostic_interval))
+                port = local._port_workspace = _PortWorkspace(indices, local)
             if advance:
-                self._prepare_analysis(self._local_state)
+                self._prepare_analysis(local)
         except Exception as exc:
             error = str(exc)
         if self._mpi and self.execution_mode == 'checked':
             MPIFDTDState._agree(self._comm, error)
         elif error:
             raise InputError(error)
-        sample = float(self.calculation.source.samples[self.step_index]) if advance else 0.
-        # The existing ABI requires np >= 1. A zero index is outside every
-        # tile and is skipped before any grid access or deposition. Even an
-        # empty owner must enter the field update and numerical reductions.
-        count = len(current)
-        if not count:
-            indices = np.zeros((1, 3), dtype=np.int32)
-            current = np.zeros((1, 3))
-        electric = np.empty_like(current)
-        volumes = np.empty(len(current))
-        work = np.empty(2)
-        local = self._local_state
-        code = self._fn(local._handle, len(current), indices.ctypes.data,
-                        current.ctypes.data, int(advance), sample, electric.ctypes.data,
-                        volumes.ctypes.data, work.ctypes.data,
-                        *(v.ctypes.data for v in local._buffers), local._fields.ctypes.data)
-        if getattr(self._fdtd, '_coordinate_stopped', False):
-            raise RuntimeFailure('coordinate MPI_Abort returned unexpectedly')
-        FDTDState._check(code)
-        electric = electric[:count]
+        if port.dummy is not None:
+            current = port.dummy
+        electric, volumes, outputs = port.lanes[port.next_lane]
+        if block:
+            self._advance_block(local, port, current, outputs, *block)
+        else:
+            sample = float(self.calculation.source.samples[self.step_index]) if advance else 0.
+            code = self._fn(local._handle, port.size, port.index_ptr, current.ctypes.data,
+                            int(advance), sample, *outputs)
+            if getattr(self._fdtd, '_coordinate_stopped', False):
+                raise RuntimeFailure('coordinate MPI_Abort returned unexpectedly')
+            FDTDState._check(code)
+        # Publish only accepted native output. The other lane holds the last endpoint.
+        port.next_lane ^= 1
         self._local_E = electric
-        self._local_volumes = volumes[:count]
-        if advance:
+        self._local_volumes = volumes
+        if advance and not block:
             local.step_number += 1
-            self._record_analysis(local, work)
+            self._record_analysis(local, port.work)
             self.step_index += 1
             if self._plane_writer is not None:
                 self._plane_writer.capture(local.step_number, local._fields)
             self._local_A = self._mix(self._local_A, electric, None, -self.dt)
         if collect:
             self._collect_ports()
+
+    def _advance_block(self, local, port, current, outputs, count, prior, active):
+        # Intermediate field snapshots are not needed. Keep the diagnostics
+        # for each optical step, including the restart endpoint.
+        if not hasattr(port, 'rows'):
+            port.rows = np.empty((32, 35))
+            port.scratch = np.empty((3, port.size, 3))
+            port.integral = np.zeros((port.size, 3))
+        linear = prior is not None
+        if not linear or port.dummy is not None:
+            prior = current
+        prior = np.ascontiguousarray(prior, dtype=np.float64)
+        if prior.shape != current.shape:
+            raise InputError('current history shape mismatch')
+        port.integral[:len(port.indices)] = self._local_A
+        samples = np.ascontiguousarray(self.calculation.source.samples[self.step_index:self.step_index+count],
+                                       dtype=np.float64)
+        if samples.shape != (count,):
+            raise InputError('incomplete coordinate source samples')
+        code = self._block_fn(local._handle, port.size, port.index_ptr, count, int(linear),
+                              current.ctypes.data, prior.ctypes.data, samples.ctypes.data,
+                              port.integral.ctypes.data, port.scratch.ctypes.data, *outputs[:2],
+                              port.rows.ctypes.data, outputs[-1], c.byref(active))
+        if getattr(self._fdtd, '_coordinate_stopped', False):
+            raise RuntimeFailure('coordinate MPI_Abort returned unexpectedly')
+        FDTDState._check(code)
+        self._local_A = port.integral[:len(port.indices)]
+        skip = count - 1 if self._analysis_interval is None else 0
+        local.step_number += skip
+        self.step_index += skip
+        for i, row in enumerate(port.rows[skip:count]):
+            if i:
+                self._prepare_analysis(local)
+            for buf, cols in zip(local._buffers, _AnalysisLog.columns, strict=True):
+                buf[:] = row[cols]
+            local.step_number += 1
+            self.step_index += 1
+            self._record_analysis(local, row[33:])
 
     def advance_owned(self, current):
         self._port(current, advance=True)
@@ -926,6 +1015,11 @@ class CoordinateEHField(TimingManifest):
     def advance_substeps(self, now, previous, *, field_steps, current_policy):
         if current_policy not in ('linear-extrapolation', 'hold-last-accepted'):
             raise InputError('unknown current policy')
+        if (self._block_fn is not None and 1 < field_steps <= 32 and self._plane_writer is None
+                and not getattr(self, '_protected_step', False)):
+            prior = previous if current_policy == 'linear-extrapolation' else None
+            self._port(now, advance=True, block=(field_steps, prior, c.c_int()))
+            return self.A.copy()
         for s in range(field_steps):
             current = now
             if previous is not None and current_policy == 'linear-extrapolation':
@@ -1015,6 +1109,7 @@ class CoordinateEHField(TimingManifest):
                 archive.writestr(zipfile.ZipInfo('checkpoint.json'), json.dumps(metadata, indent=2)+'\n')
             archive.writestr(zipfile.ZipInfo('coupling.json'), json.dumps({
                 'execution_mode': self.execution_mode,
+                'diagnostic_interval_steps': getattr(self, '_diagnostic_interval', 1),
                 **({'restart_only': True} if restart_only else {'work_history': np.asarray(self.work_history).tolist()}),
                 **({'grid_identity': self._grid_identity(),
                     'port_indices': self._port_indices.tolist()}
@@ -1086,6 +1181,11 @@ class _CoordinateCandidate:
         self.step, self.A, self.E = step, A, E
         self.state = None
 
+    def _check_diagnostics(self, info):
+        stride = info.get('diagnostic_interval_steps', 1)
+        if type(stride) is not int or stride != getattr(self.owner, '_diagnostic_interval', 1):
+            raise InputError('coordinate diagnostic interval differs')
+
     def stage(self):
         names = {'state.bin', 'input.json', 'observations.npz', 'checkpoint.json', 'coupling.json'}
         with tempfile.TemporaryDirectory(prefix='coordinate-crystal-restore-') as folder:
@@ -1094,6 +1194,7 @@ class _CoordinateCandidate:
                     raise InputError('invalid coordinate field inventory')
                 archive.extractall(folder)
             info = json.loads((Path(folder) / 'coupling.json').read_text(encoding='utf-8'))
+            self._check_diagnostics(info)
             if info['execution_mode'] != self.owner.execution_mode:
                 raise InputError('coordinate field execution mode differs')
             if 'grid_identity' in info:
@@ -1341,6 +1442,7 @@ class _CoordinateRetileCandidate(_CoordinateCandidate):
                     raise InputError('invalid coordinate donor inventory')
                 info = json.loads(archive.read('coupling.json'))
                 meta = json.loads(archive.read('checkpoint.json'))
+                self._check_diagnostics(info)
                 if info['execution_mode'] != self.owner.execution_mode:
                     raise InputError('coordinate donor execution mode differs')
                 if 'grid_identity' in info:

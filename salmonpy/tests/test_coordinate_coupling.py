@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from salmonpy.coupled import CoordinateEHField
-from salmonpy.errors import InputError
+from salmonpy.errors import InputError, NumericalError
 from salmonpy.fdtd import FDTD, CurrentSource, Boundaries
 from salmonpy.geometry import Geometry, Grid
 from salmonpy.critical_point import CriticalPoint, CPTerm
@@ -39,6 +39,97 @@ def context():
 
 
 class CrystalCoordinatePorts(unittest.TestCase):
+    def test_port_workspace_reuses_outputs_without_overwriting_accepted_samples(self):
+        import ctypes as ct
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            f = CoordinateEHField(context(), calculation(), Path(folder)/'field',
+                                  points={10: (4, 2, 2)}, execution_mode='checked')
+            stack.callback(f.close)
+            port = f._local_state._port_workspace
+            old = f.E
+            expected = old.tobytes()
+            addresses = []
+            for _ in range(4):
+                f.advance_owned([[.001, -.002, .003]])
+                addresses.append(f._local_E.ctypes.data)
+            self.assertIs(port, f._local_state._port_workspace)
+            self.assertEqual(addresses[:2], addresses[2:])
+            self.assertNotEqual(*addresses[:2])
+            self.assertEqual(old.tobytes(), expected)
+            accepted = f._local_E.tobytes(), f._local_volumes.tobytes()
+            def fail(*args):
+                ct.memset(args[6], 255, 24)
+                ct.memset(args[7], 255, 8)
+                return 4
+            with patch.object(f, '_fn', fail), self.assertRaises(NumericalError):
+                f.advance_owned([[.003, .002, .001]])
+            self.assertEqual(accepted, (f._local_E.tobytes(), f._local_volumes.tobytes()))
+
+    def test_diagnostics_follow_absolute_clock_independently_of_observations(self):
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            def make(name, interval, analysis=1):
+                field = CoordinateEHField(context(), calculation(), Path(folder)/name,
+                    points={10: (4, 2, 2)}, execution_mode='checked',
+                    diagnostic_interval_steps=interval, analysis_interval_steps=analysis)
+                stack.callback(field.close)
+                return field
+
+            for bad in (True, 0, -1, 1.5, 2**31):
+                with self.assertRaisesRegex(InputError, 'diagnostic_interval'):
+                    make('bad', bad)
+            ref, sampled = make('full', 1), make('sampled', 4, 3)
+            for _ in range(6):
+                for f in (ref, sampled):
+                    f.advance_owned([[.001, -.002, .003]])
+            saved = Path(folder)/'six.bin'
+            sampled.checkpoint(saved)
+            resumed = make('resume', 4, 3)
+            for f in (ref, resumed):
+                candidate = f.restore_candidate(saved, expected_step=6,
+                    expected_A=sampled.A.tolist(), expected_E=sampled.E.tolist())
+                if f is ref:
+                    with self.assertRaisesRegex(InputError, 'diagnostic interval'):
+                        candidate.stage()
+                    candidate.discard()
+                    continue
+                candidate.stage()
+                candidate.publish()
+                f.step_index = 6
+                f.A, f.E = sampled.A.copy(), sampled.E.copy()
+            for _ in range(6):
+                for f in (ref, sampled, resumed):
+                    f.advance_owned([[.001, -.002, .003]])
+                    self.assertEqual(f.gather_fields().tobytes(), ref.gather_fields().tobytes())
+            self.assertEqual(list(resumed.analysis_steps), [9, 12])
+            self.assertEqual(sampled.gather_work().tobytes(), ref.gather_work()[2::3].tobytes())
+            self.assertEqual(sampled.gather_energy_balance().tobytes(), ref.gather_energy_balance()[::12].tobytes())
+            self.assertEqual(resumed.gather_energy_balance().shape, (1, 7))
+
+    def test_port_geometry_cache_tracks_indices_and_reuses_storage(self):
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            def make(name, x):
+                field = CoordinateEHField(context(), calculation(), Path(folder)/name,
+                                          points={10: (x, 2, 2)}, execution_mode='checked')
+                stack.callback(field.close)
+                return field
+
+            target, reference = make('target', 2), make('reference', 4)
+            for field in (target, reference):
+                field.advance_owned([[0., 0., 0.]])
+            # Change the node in place without changing the count or pointer.
+            target.indices[:] = reference.indices
+            current = [[.001, -.002, .003]]
+            for i in range(4):
+                for f in (target, reference):
+                    f.advance_owned(current)
+                if not i:
+                    size = target._local_state.numerical_state_bytes
+                self.assertEqual(target._local_state.numerical_state_bytes, size)
+                for key in ('A', 'E', 'volumes', 'work_history'):
+                    self.assertEqual(np.asarray(getattr(target, key)).tobytes(),
+                                     np.asarray(getattr(reference, key)).tobytes())
+                self.assertEqual(target.gather_fields().tobytes(), reference.gather_fields().tobytes())
+
     def test_substep_mix_matches_individual_updates(self):
         with tempfile.TemporaryDirectory() as folder:
             with ExitStack() as stack:
@@ -92,6 +183,7 @@ class CrystalCoordinatePorts(unittest.TestCase):
                 with self.assertRaisesRegex(InputError, 'execution mode'):
                     rejected.stage()
                 rejected.discard()
+                old_workspace = receiver._local_state._port_workspace
                 before = receiver.gather_fields()
                 bad = receiver.restore_candidate(saved, expected_step=7,
                     expected_A=performance.A.tolist(), expected_E=performance.E.tolist())
@@ -110,6 +202,7 @@ class CrystalCoordinatePorts(unittest.TestCase):
                 for _ in range(8):
                     for field in (checked, performance, receiver):
                         field.advance_owned([[.002, .003, .004]])
+                self.assertIsNot(receiver._local_state._port_workspace, old_workspace)
                 for field in (performance, receiver):
                     np.testing.assert_array_equal(field.gather_fields(), checked.gather_fields())
                     np.testing.assert_array_equal(field.A, checked.A)

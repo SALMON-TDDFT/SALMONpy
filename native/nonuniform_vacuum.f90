@@ -16,7 +16,7 @@ module salmonpy_nonuniform_vacuum
  use salmonpy_convergence_kernel,only:sp_local_grid_cfl
  implicit none
  private
- public :: sp_grid_session_save_pipe,sp_grid_tfsf
+ public :: sp_grid_session_save_pipe,sp_grid_tfsf,sp_grid_crystal_substeps
  public::sp_vacuum_grid_check,sp_dielectric_grid_response,sp_ld_grid_response
  public::sp_tensor_grid_response,sp_tensor_ld_grid_response,sp_absorbing_grid_response
  type s_grid_ld
@@ -33,6 +33,7 @@ module salmonpy_nonuniform_vacuum
   real(8),allocatable::e(:),b(:),ce(:),ch(:),drive(:)
  end type
  type s_grid_continuation
+  integer::diagnostic_interval=1 ! runtime control, reapplied on restore
   type(s_incident)::wave
   logical::ready=.false.,tensor_active=.false.
   integer::step=0
@@ -50,7 +51,6 @@ module salmonpy_nonuniform_vacuum
   real(8),allocatable::dual(:,:)
   real(8),allocatable::coord(:,:)
   real(8),allocatable::cb(:)
-  real(8),allocatable::source_old(:,:,:,:)
   real(8),allocatable::ec1(:,:,:,:)
   real(8),allocatable::decay(:,:,:,:)
  end type
@@ -67,9 +67,17 @@ module salmonpy_nonuniform_vacuum
  end type
  ! The C address refers to this owner. A successful trial can replace
  ! its payload without copying the allocatable simulation arrays again.
+ type s_crystal_ports
+  integer(c_int),allocatable::nodes(:,:),runs(:,:)
+  logical::prepared=.false.
+  real(8),allocatable::weights(:,:,:),omega(:),edge_volume(:,:,:),current(:,:,:,:)
+ end type
  type s_grid_session_handle
+  ! Scratch follows the handle, not the checked trial or serialized state.
+  type(s_crystal_ports)::ports
   type(s_grid_session),allocatable::payload
  end type
+ public::sp_grid_diagnostic_interval
  public::sp_grid_session_create,sp_grid_session_step,sp_grid_session_close
  public::sp_grid_session_step_current,sp_grid_dipole_current,sp_grid_chi2_axis_current
  public::sp_grid_session_clone,sp_grid_session_assign,sp_grid_predict_fields
@@ -243,7 +251,7 @@ contains
   real(c_double),intent(out)::electric(3,np),volumes(np),work(2)
   real(c_double),intent(out)::history(10),material_history(11),source_history(5),balance_history(7),final(*)
   status=crystal_step_impl(handle,np,indices,jpoint,advance,sample,electric,volumes,work,history, &
-   material_history,source_history,balance_history,final,.true.)
+   material_history,source_history,balance_history,final,.true.,.true.)
  end function
  integer(c_int) function sp_grid_session_crystal_step_performance(handle,np,indices,jpoint,advance,sample, &
    electric,volumes,work,history,material_history,source_history,balance_history,final) bind(C) result(status)
@@ -255,10 +263,201 @@ contains
   real(c_double),intent(out)::electric(3,np),volumes(np),work(2)
   real(c_double),intent(out)::history(10),material_history(11),source_history(5),balance_history(7),final(*)
   status=crystal_step_impl(handle,np,indices,jpoint,advance,sample,electric,volumes,work,history, &
-   material_history,source_history,balance_history,final,advance==0)
+   material_history,source_history,balance_history,final,advance==0,.true.)
  end function
+ ! One electronic interval without intermediate field observers. The caller
+ ! owns scratch and history rows. Keep all numerical halo exchanges in order.
+ integer(c_int) function sp_grid_crystal_substeps(handle,np,indices,n,linear,now,prior,samples, &
+   integral,scratch,electric,volumes,rows,final,active) bind(C) result(status)
+  use salmonpy_macroscopic_fields,only:sp_field_history_mix
+  type(c_ptr),value::handle
+  integer(c_int),value::np,n,linear
+  integer(c_int),intent(in)::indices(3,np)
+  integer(c_int),intent(out)::active
+  real(c_double),intent(in)::now(3,np),prior(3,np),samples(n)
+  real(c_double),intent(inout)::integral(3,np)
+  real(c_double),intent(out)::scratch(3,np,3),electric(3,np),volumes(np),rows(35,n),final(*)
+  type(s_grid_session),pointer::t
+  integer::s
+  real(c_double)::dt
+  active=0;status=1
+  if(.not.c_associated(handle).or.np<1.or.n<1.or.n>32)return
+  t=>session_state(handle)
+  dt=t%dt
+  scratch(:,:,3)=0d0
+  if(linear==0)scratch(:,:,1)=now
+  do s=1,n
+   active=s
+   if(linear/=0)then
+    status=sp_field_history_mix(np,(s-.5d0)/n,0,now,now,prior,scratch(:,:,1))
+    if(status/=0)return
+   endif
+   status=crystal_step_impl(handle,np,indices,scratch(:,:,1),1,samples(s),electric,volumes, &
+     rows(34:35,s),rows(1:10,s),rows(11:21,s),rows(22:26,s),rows(27:33,s),final,.false.,s==n)
+   if(status/=0)return
+   status=sp_field_history_mix(np,-dt,0,integral,electric,scratch(:,:,3),scratch(:,:,2))
+   if(status/=0)return
+   integral=scratch(:,:,2)
+  enddo
+ end function
+ integer(c_int) function sp_grid_diagnostic_interval(handle,stride) bind(C) result(status)
+  type(c_ptr),value::handle
+  integer(c_int),value::stride
+  type(s_grid_session),pointer::state
+  status=1
+  if(.not.c_associated(handle).or.stride<1)return
+  state=>session_state(handle)
+  state%continuation%diagnostic_interval=stride
+  status=0
+ end function
+
+ subroutine move_ledger(src,dst)
+  type(s_pml_ledger),intent(inout)::src,dst
+  dst%work=src%work
+  call move_alloc(src%electric,dst%electric)
+  call move_alloc(src%magnetic,dst%magnetic)
+  call move_alloc(src%previous,dst%previous)
+ end subroutine
+
+ subroutine reset_ports(handle)
+  type(c_ptr),value::handle
+  type(s_grid_session_handle),pointer::owner
+  call c_f_pointer(handle,owner)
+  owner%ports=s_crystal_ports()
+ end subroutine
+
+ subroutine prepare_ports(port,t,np,indices,status)
+  type(s_crystal_ports),intent(inout)::port
+  type(s_grid_session),intent(in)::t
+  integer(c_int),intent(in)::np,indices(3,np)
+  integer(c_int),intent(out)::status
+  integer::ios,p,d,a,side,ix(3),edge(3)
+  real(8)::left,right,ve
+  status=0
+  if(allocated(port%nodes))then
+   if(size(port%nodes,2)==np)then
+    if(all(port%nodes==indices))return
+   else
+    deallocate(port%nodes,port%weights,port%omega,port%edge_volume)
+   endif
+  endif
+  if(.not.allocated(port%nodes))then
+   allocate(port%nodes(3,np),port%weights(2,3,np),port%omega(np),port%edge_volume(2,3,np),stat=ios)
+   if(ios/=0)then
+    port=s_crystal_ports()
+    status=2
+    return
+   endif
+  endif
+  port%prepared=.false.
+  if(allocated(port%runs))deallocate(port%runs)
+  port%nodes=indices
+  port%omega=0d0
+  do p=1,np
+   ix=indices(:,p)
+   if(any(ix<1).or.any(ix>t%dims))cycle
+   port%omega(p)=product([t%continuation%dual(ix(1),1), &
+    t%continuation%dual(ix(2),2),t%continuation%dual(ix(3),3)])
+   do d=1,3
+    left=t%continuation%h(ix(d)-1,d);right=t%continuation%h(ix(d),d)
+    port%weights(:,d,p)=[right,left]/(left+right)
+    do side=1,2
+     edge=ix;edge(d)=ix(d)+side-2
+     if(any(edge<1).or.any(edge>t%dims))cycle
+     ve=t%continuation%h(edge(d),d)
+     do a=1,3
+      if(a/=d)ve=ve*t%continuation%dual(edge(a),a)
+     enddo
+     ! Preserve the division after multiplying by the instantaneous current.
+     port%edge_volume(side,d,p)=ve
+    enddo
+   enddo
+  enddo
+ end subroutine
+
+ ! Build disjoint x intervals in the original k,j,i traversal order.
+ ! Reuse the deposit buffer as a temporary mask. A nonzero edge also
+ ! contributes to div J at its successor, including the periodic wrap.
+ subroutine prepare_runs(port,t)
+  type(s_crystal_ports),intent(inout)::port
+  type(s_grid_session),intent(in)::t
+  integer::i,j,k,d,p,side,ix(3),pass,first,ios,nx,ny,nz
+  integer(c_int64_t)::idx,n,used
+  if(port%prepared)return
+  nx=t%dims(1);ny=t%dims(2);nz=t%dims(3)
+  associate(mask=>port%current(:,:,:,1))
+   mask=0d0
+   idx=0
+   do d=1,3
+    do k=1,nz
+     do j=1,ny
+      do i=1,nx
+       idx=idx+1
+       if(t%profile(idx)==0d0)cycle
+       ix=[i,j,k]
+       mask(i,j,k)=1d0
+       ix(d)=mod(ix(d),t%dims(d))+1
+       mask(ix(1),ix(2),ix(3))=1d0
+      enddo
+     enddo
+    enddo
+   enddo
+   do p=1,size(port%omega)
+    if(port%omega(p)==0d0)cycle
+    do d=1,3
+     do side=1,2
+      ix=port%nodes(:,p);ix(d)=ix(d)+side-2
+      if(ix(d)<1)cycle
+      mask(ix(1),ix(2),ix(3))=1d0
+      ix(d)=mod(ix(d),t%dims(d))+1
+      mask(ix(1),ix(2),ix(3))=1d0
+     enddo
+    enddo
+   enddo
+   do pass=1,2
+    n=0;used=0
+    do k=1,nz
+     do j=1,ny
+      i=1
+      do while(i<=nx)
+       if(mask(i,j,k)==0d0)then
+        i=i+1
+        cycle
+       endif
+       first=i
+       do while(i<=nx)
+        if(mask(i,j,k)==0d0)exit
+        i=i+1
+       enddo
+       n=n+1;used=used+(i-first)
+       if(pass==2)port%runs(:,n)=[first,i-1,j,k]
+      enddo
+     enddo
+    enddo
+    ! Above half coverage prefer a contiguous scan without an index.
+    if(pass==2.or.used>size(mask,kind=c_int64_t)/2)exit
+    allocate(port%runs(4,n),stat=ios)
+    if(ios/=0)exit ! Dense traversal also handles an unavailable index.
+   enddo
+  end associate
+  port%current=0d0
+  port%prepared=.true.
+ end subroutine
+
+ pure subroutine source_span(runs,r,nx,ny,lo,hi,j,k)
+  integer(c_int),optional,intent(in)::runs(:,:)
+  integer(c_int64_t),intent(in)::r
+  integer,intent(in)::nx,ny
+  integer,intent(out)::lo,hi,j,k
+  if(present(runs))then
+   lo=runs(1,r);hi=runs(2,r);j=runs(3,r);k=runs(4,r)
+  else
+   lo=1;hi=nx;j=int(mod(r-1,int(ny,c_int64_t)))+1;k=int((r-1)/ny)+1
+  endif
+ end subroutine
+
  integer(c_int) function crystal_step_impl(handle,np,indices,jpoint,advance,sample, &
-   electric,volumes,work,history,material_history,source_history,balance_history,final,checked) result(status)
+   electric,volumes,work,history,material_history,source_history,balance_history,final,checked,export_fields) result(status)
   type(c_ptr),value::handle
   integer(c_int),value::np,advance
   integer(c_int),intent(in)::indices(3,np)
@@ -266,44 +465,39 @@ contains
   real(c_double),value::sample
   real(c_double),intent(out)::electric(3,np),volumes(np),work(2)
   real(c_double),intent(out)::history(10),material_history(11),source_history(5),balance_history(7),final(*)
-  logical,intent(in)::checked
+  logical,intent(in)::checked,export_fields
   type(s_grid_session),pointer::t
-  real(8),allocatable::current(:,:,:,:),old(:,:,:,:),weights(:,:,:)
-  real(8)::hleft,hright,w,ve,value,oldvalue,pointwork,gridwork,position(3)
-  real(8),allocatable::omega(:)
+  type(s_grid_session_handle),pointer::owner
+  real(8)::ve,value,oldvalue,pointwork,gridwork,position(3)
   integer::p,d,q,a,ix(3),edge(3),side,ios,nx,ny,nz
-  integer(c_int64_t)::nexport
+  integer(c_int64_t)::nexport,r,nruns
+  integer::lo,hi
   status=1;work=0d0
   if(.not.c_associated(handle).or.np<1.or.(advance/=0.and.advance/=1))return
   if(checked)then
    if(.not.ieee_is_finite(sample))return
   endif
-  t=>session_state(handle)
+  call c_f_pointer(handle,owner)
+  t=>owner%payload
   if(.not.t%continuation%ready)return
   ! Local indices include one halo. Deposit shared halo sources, but sample
   ! and measure work on owned E edges only. The host sums sparse endpoint data.
   nx=t%dims(1);ny=t%dims(2);nz=t%dims(3)
-  allocate(weights(2,3,np),omega(np),stat=ios)
-  status=0
-  if(ios/=0)status=2
+  call prepare_ports(owner%ports,t,np,indices,status)
   call parallel_status(t%material%solve%grid%parallel,status)
   if(status/=0)return
-  electric=0d0;volumes=0d0;omega=0d0;weights=0d0
+  associate(weights=>owner%ports%weights,omega=>owner%ports%omega)
+  electric=0d0;volumes=0d0
   status=1
   port_validation:block
   do p=1,np
    ix=indices(:,p)
    if(any(ix<1).or.any(ix>t%dims))cycle
-   omega(p)=product([t%continuation%dual(ix(1),1), &
-    t%continuation%dual(ix(2),2),t%continuation%dual(ix(3),3)])
    if(parallel_owned(t%material%solve%grid%parallel,ix))volumes(p)=omega(p)
    do d=1,3
     if(checked)then
      if(.not.ieee_is_finite(jpoint(d,p)))exit port_validation
     endif
-    hleft=t%continuation%h(ix(d)-1,d);hright=t%continuation%h(ix(d),d)
-    weights(:,d,p)=[hright,hleft]/(hleft+hright)
-    electric(d,p)=0d0
     do side=1,2
      edge=ix;edge(d)=ix(d)+side-2
      if(any(edge<1).or.any(edge>t%dims))cycle
@@ -328,16 +522,25 @@ contains
   end block port_validation
   call parallel_status(t%material%solve%grid%parallel,status)
   if(status/=0.or.advance==0)return
-  allocate(current(nx,ny,nz,3),old(nx,ny,nz,3),stat=ios)
   status=0
-  if(ios/=0)status=2
+  if(.not.allocated(owner%ports%current))then
+   allocate(owner%ports%current(nx,ny,nz,3),stat=ios)
+   if(ios/=0)status=2
+  endif
   call parallel_status(t%material%solve%grid%parallel,status)
   if(status/=0)return
-  current=0d0
-  do d=1,3
-   q=2*d-1
-   old(:,:,:,d)=t%continuation%f(1:nx,1:ny,1:nz,q)+t%continuation%f(1:nx,1:ny,1:nz,q+1)
-  enddo
+  call prepare_runs(owner%ports,t)
+  associate(current=>owner%ports%current)
+  nruns=int(ny,c_int64_t)*nz
+  if(allocated(owner%ports%runs))then
+   nruns=size(owner%ports%runs,2,kind=c_int64_t)
+   do r=1,nruns
+    call source_span(owner%ports%runs,r,nx,ny,lo,hi,side,a)
+    current(lo:hi,side,a,:)=0d0
+   enddo
+  else
+   current=0d0
+  endif
   do p=1,np
    ix=indices(:,p)
    if(omega(p)==0d0)cycle
@@ -345,22 +548,19 @@ contains
     do side=1,2
      edge=ix;edge(d)=ix(d)+side-2
      if(any(edge<1).or.any(edge>t%dims))cycle
-     ve=t%continuation%h(edge(d),d)
-     do a=1,3
-      if(a/=d)ve=ve*t%continuation%dual(edge(a),a)
-     enddo
+     ve=owner%ports%edge_volume(side,d,p)
      current(edge(1),edge(2),edge(3),d)=current(edge(1),edge(2),edge(3),d)+ &
       omega(p)*weights(side,d,p)*jpoint(d,p)/ve
     enddo
    enddo
   enddo
   if(checked)then
-   status=sp_grid_session_step_current(handle,sample,int(size(current),c_int64_t),current, &
-    history,material_history,source_history,balance_history,final)
+   status=step_ports(handle,sample,size(current,kind=c_int64_t),current, &
+    history,material_history,source_history,balance_history,final,owner%ports%runs)
   else
-   status=sp_grid_session_step_current_fast(handle,sample,int(size(current),c_int64_t),current, &
-    history,material_history,source_history,balance_history)
-   if(status==0)then
+   status=step_ports_fast(handle,sample,size(current,kind=c_int64_t),current, &
+    history,material_history,source_history,balance_history,owner%ports%runs,.not.export_fields)
+   if(status==0.and.export_fields)then
     nexport=12_c_int64_t*nx*ny*nz
     final(1:nexport)=reshape(t%continuation%f(1:nx,1:ny,1:nz,1:12),[nexport])
    endif
@@ -385,9 +585,10 @@ contains
   enddo
   do d=1,3
    q=2*d-1
-   do a=1,nz
-   do side=1,ny
-   do p=1,nx
+   do r=1,nruns
+   call source_span(owner%ports%runs,r,nx,ny,lo,hi,side,a)
+   do p=lo,hi
+    if(current(p,side,a,d)==0d0)cycle
     ix=[p,side,a]
     if(.not.parallel_owned(t%material%solve%grid%parallel,ix))cycle
     ve=t%continuation%h(ix(d),d)
@@ -395,12 +596,15 @@ contains
      if(ios/=d)ve=ve*t%continuation%dual(ix(ios),ios)
     enddo
     value=t%continuation%f(p,side,a,q)+t%continuation%f(p,side,a,q+1)
-    gridwork=gridwork+t%dt*ve*current(p,side,a,d)*.5d0*(old(p,side,a,d)+value)
-   enddo
+    ! session_run captured the same pre-update E, before any halo exchange.
+    oldvalue=t%material%solve%old(d,p,side,a)
+    gridwork=gridwork+t%dt*ve*current(p,side,a,d)*.5d0*(oldvalue+value)
    enddo
    enddo
   enddo
   work=[pointwork,gridwork]
+  end associate
+  end associate
  end function
 
  ! Read-only E/H observation at common positions and integer field step n.
@@ -727,7 +931,13 @@ contains
   call checkpoint_real_4(u,t%continuation%oldh,writing,ios)
   call checkpoint_real_4(u,t%continuation%ec1,writing,ios)
   call checkpoint_real_4(u,t%continuation%decay,writing,ios)
-  call checkpoint_real_4(u,t%continuation%source_old,writing,ios,workspace=.true.)
+  ! Preserve the scratch descriptor on disk without allocating a second E.
+  block
+   integer::flag,bounds(2,4)
+   flag=1;bounds(1,:)=1;bounds(2,:)=[3,t%dims]
+   call checkpoint_layout(u,writing,bounds,flag,ios,.true.,8)
+   if(ios==0.and.(flag/=1.or.any(bounds(1,:)/=1).or.any(bounds(2,:)/=[3,t%dims])))ios=1
+  end block
   call checkpoint_logical_3(u,t%continuation%port_nodes,writing,ios)
   call checkpoint_real_4(u,t%continuation%ledger%electric,writing,ios)
   call checkpoint_real_4(u,t%continuation%ledger%magnetic,writing,ios)
@@ -996,9 +1206,6 @@ contains
   if(.not.allocated(t%continuation%one))return
   if(any(lbound(t%continuation%one)/=[0,0,0]))return
   if(any(int(shape(t%continuation%one),c_int64_t)/=int([nx+2,ny+2,nz+2],c_int64_t)))return
-  if(.not.allocated(t%continuation%source_old))return
-  if(any(lbound(t%continuation%source_old)/=[1,1,1,1]))return
-  if(any(int(shape(t%continuation%source_old),c_int64_t)/=int([3,nx,ny,nz],c_int64_t)))return
   if(.not.allocated(t%continuation%charge))return
   if(any(lbound(t%continuation%charge)/=[1,1,1]))return
   if(any(int(shape(t%continuation%charge),c_int64_t)/=int([nx,ny,nz],c_int64_t)))return
@@ -1545,8 +1752,6 @@ contains
   if(ios/=0)goto 900
   call retile_last(t%continuation%decay,ns,ios)
   if(ios/=0)goto 900
-  call retile_first(t%continuation%source_old,ns,ios)
-  if(ios/=0)goto 900
   call retile_first(t%continuation%ledger%electric,ns,ios)
   if(ios/=0)goto 900
   call retile_first(t%continuation%ledger%magnetic,ns,ios)
@@ -1695,7 +1900,6 @@ contains
    if(allocated(t%continuation%oldh))t%continuation%oldh(i,j,k,:)=a%continuation%oldh(u(1),u(2),u(3),:)
    if(allocated(t%continuation%ec1))t%continuation%ec1(i,j,k,:)=a%continuation%ec1(u(1),u(2),u(3),:)
    if(allocated(t%continuation%decay))t%continuation%decay(i,j,k,:)=a%continuation%decay(u(1),u(2),u(3),:)
-   if(allocated(t%continuation%source_old))t%continuation%source_old(:,i,j,k)=a%continuation%source_old(:,u(1),u(2),u(3))
    if(allocated(t%continuation%ledger%electric))t%continuation%ledger%electric(:,i,j,k)= &
     a%continuation%ledger%electric(:,u(1),u(2),u(3))
    if(allocated(t%continuation%ledger%magnetic))t%continuation%ledger%magnetic(:,i,j,k)= &
@@ -1893,8 +2097,6 @@ contains
   if(ios/=0)return
   call crop_last(t%continuation%decay,ng,offset,ns,ios)
   if(ios/=0)return
-  call crop_first(t%continuation%source_old,ng,offset,ns,ios)
-  if(ios/=0)return
   call crop_first(t%continuation%ledger%electric,ng,offset,ns,ios)
   if(ios/=0)return
   call crop_first(t%continuation%ledger%magnetic,ng,offset,ns,ios)
@@ -2028,6 +2230,7 @@ contains
   if(ios/=0)return
   t%profile=reshape(temporary,[size(temporary)])
   t%dims=ns;t%material%solve%grid%dims=ns;t%probe=max(2,min(ns-1,state%probe-offset+1))
+  call reset_ports(handle)
   state=t
   x=state%x;y=state%y;z=state%z;info=[ns,0,state%probe];index=0
   do q=1,12
@@ -2397,13 +2600,12 @@ contains
    state%continuation%oldh(0:ns(1)+1,0:ns(2)+1,0:ns(3)+1,3), &
    state%continuation%one(0:ns(1)+1,0:ns(2)+1,0:ns(3)+1), &
    state%continuation%ec1(0:ns(1)+1,0:ns(2)+1,0:ns(3)+1,3), &
-   state%continuation%source_old(3,ns(1),ns(2),ns(3)), &
    state%continuation%charge(ns(1),ns(2),ns(3)), &
    state%continuation%coord(maxval(ns)+1,3),state%continuation%cb(0:maxval(ns)+1),stat=ios)
   status=2
   if(ios/=0)goto 900
   associate(t=>state%continuation)
-   t%f=0d0;t%co=0d0;t%oldh=0d0;t%one=1d0;t%ec1=1d0;t%source_old=0d0;t%charge=0d0;t%cb=1d0
+   t%f=0d0;t%co=0d0;t%oldh=0d0;t%one=1d0;t%ec1=1d0;t%charge=0d0;t%cb=1d0
    t%coord=0d0;t%coord(:ns(1)+1,1)=state%x;t%coord(:ns(2)+1,2)=state%y;t%coord(:ns(3)+1,3)=state%z
    t%h=h;t%dual=dual;t%length=domain(2,:)-domain(1,:);t%minimum=minimum;t%limit=limit;t%pi=pi
    t%source_work=0d0;t%source_integral=0d0;t%source_scale=0d0;t%source_gauss=0d0;t%budget_scale=0d0
@@ -2515,10 +2717,18 @@ contains
  integer(c_int64_t) function sp_grid_session_storage_bytes(handle) bind(C) result(bytes)
   type(c_ptr),value::handle
   type(s_grid_session),pointer::t
+  type(s_grid_session_handle),pointer::owner
   integer::m
   bytes=0
   if(.not.c_associated(handle))return
-  t=>session_state(handle)
+  call c_f_pointer(handle,owner)
+  t=>owner%payload
+  associate(port=>owner%ports)
+   if(allocated(port%runs))bytes=bytes+4*size(port%runs,kind=c_int64_t)
+   if(allocated(port%current))bytes=bytes+8*size(port%current,kind=c_int64_t)
+   if(allocated(port%nodes))bytes=bytes+4*size(port%nodes,kind=c_int64_t)+8*(size(port%omega,kind=c_int64_t)+ &
+    size(port%weights,kind=c_int64_t)+size(port%edge_volume,kind=c_int64_t))
+  end associate
   if(allocated(t%x))bytes=bytes+size(t%x,kind=c_int64_t)*int(storage_size(t%x)/8,c_int64_t)
   if(allocated(t%y))bytes=bytes+size(t%y,kind=c_int64_t)*int(storage_size(t%y)/8,c_int64_t)
   if(allocated(t%z))bytes=bytes+size(t%z,kind=c_int64_t)*int(storage_size(t%z)/8,c_int64_t)
@@ -2543,8 +2753,6 @@ contains
    size(t%continuation%ec1,kind=c_int64_t)*int(storage_size(t%continuation%ec1)/8,c_int64_t)
   if(allocated(t%continuation%decay))bytes=bytes+ &
    size(t%continuation%decay,kind=c_int64_t)*int(storage_size(t%continuation%decay)/8,c_int64_t)
-  if(allocated(t%continuation%source_old))bytes=bytes+ &
-   size(t%continuation%source_old,kind=c_int64_t)*int(storage_size(t%continuation%source_old)/8,c_int64_t)
   if(allocated(t%continuation%port_nodes))bytes=bytes+ &
    size(t%continuation%port_nodes,kind=c_int64_t)*int(storage_size(t%continuation%port_nodes)/8,c_int64_t)
   if(allocated(t%continuation%ledger%electric))bytes=bytes+ &
@@ -2871,6 +3079,7 @@ contains
   if(.not.c_associated(handle).or..not.c_associated(backup))return
   state=>session_state(handle);candidate=>session_state(backup)
   if(any(state%dims/=candidate%dims).or.state%dt/=candidate%dt)return
+  call reset_ports(handle)
   state=candidate
   history=state%continuation%last_history;mat=state%continuation%last_material
   src=state%continuation%last_source;bal=state%continuation%last_balance
@@ -2933,6 +3142,17 @@ contains
   real(c_double),intent(in)::current(ncurrent)
   real(c_double),intent(out)::history(10),material_history(11),source_history(5),balance_history(7)
   real(c_double),intent(inout)::final(*)
+  status=step_ports(handle,sample,ncurrent,current,history,material_history,source_history,balance_history,final)
+ end function
+ integer(c_int) function step_ports(handle,sample,ncurrent,current,history, &
+   material_history,source_history,balance_history,final,runs) result(status)
+  type(c_ptr),value::handle
+  real(c_double),value::sample
+  integer(c_int64_t),value::ncurrent
+  real(c_double),intent(in)::current(ncurrent)
+  real(c_double),intent(out)::history(10),material_history(11),source_history(5),balance_history(7)
+  real(c_double),intent(inout)::final(*)
+  integer(c_int),optional,intent(in)::runs(:,:)
   type(s_grid_session),pointer::state
   type(s_grid_session_handle),pointer::owner
   type(s_grid_session),allocatable::trial
@@ -2957,7 +3177,7 @@ contains
   if(status/=0)return
   trial=state
   trial%profile=sample*state%profile+current;samples=1d0
-  status=session_run(trial,1,samples,hist,mat,src,bal,unexported,export_fields=.false.)
+  status=session_run(trial,1,samples,hist,mat,src,bal,unexported,export_fields=.false.,runs=runs)
   call parallel_status(state%material%solve%grid%parallel,status)
   if(status/=0)return
   trial%continuation%source_integral=state%continuation%source_integral+state%dt*sample
@@ -2976,6 +3196,17 @@ contains
   integer(c_int64_t),value::ncurrent
   real(c_double),intent(in)::current(ncurrent)
   real(c_double),intent(out)::history(10),material_history(11),source_history(5),balance_history(7)
+  status=step_ports_fast(handle,sample,ncurrent,current,history,material_history,source_history,balance_history)
+ end function
+ integer(c_int) function step_ports_fast(handle,sample,ncurrent,current,history, &
+   material_history,source_history,balance_history,runs,intermediate) result(status)
+  logical,optional,intent(in)::intermediate
+  type(c_ptr),value::handle
+  real(c_double),value::sample
+  integer(c_int64_t),value::ncurrent
+  real(c_double),intent(in)::current(ncurrent)
+  real(c_double),intent(out)::history(10),material_history(11),source_history(5),balance_history(7)
+  integer(c_int),optional,intent(in)::runs(:,:)
   type(s_grid_session),pointer::state
   real(8)::hist(10,0:1),mat(11,0:1),src(5,0:1),bal(7,0:1),samples(1),dummy(1),integral
   integer(c_int64_t)::i
@@ -3016,7 +3247,8 @@ contains
   integral=state%continuation%source_integral+state%dt*sample
   samples=1d0
   status=session_run(state,1,samples,hist,mat,src,bal,dummy,export_fields=.false., &
-   parallel_performance=state%material%solve%grid%parallel%active,drive=sample,external_j=current,vacuum=vacuum)
+   parallel_performance=state%material%solve%grid%parallel%active,drive=sample,external_j=current,vacuum=vacuum, &
+   runs=runs,intermediate=intermediate)
   call parallel_status(state%material%solve%grid%parallel,status)
   if(status/=0)return
   state%continuation%source_integral=integral
@@ -3111,7 +3343,9 @@ contains
   call c_f_pointer(handle,owner);deallocate(owner);handle=c_null_ptr;status=0
  end function
  integer function session_run(state,steps,samples,hist,mat,src,bal,final,export_fields,parallel_performance, &
-   drive,external_j,vacuum) result(status)
+   drive,external_j,vacuum,runs,intermediate) result(status)
+  logical,optional,intent(in)::intermediate
+  integer(c_int),optional,intent(in)::runs(:,:)
   logical,optional,intent(in)::vacuum
   real(8),optional,intent(in)::drive,external_j(*)
   logical,optional,intent(in)::parallel_performance
@@ -3125,8 +3359,13 @@ contains
   integer(c_int64_t)::nexport
   integer::nx,ny,nz,ios
   nx=state%dims(1);ny=state%dims(2);nz=state%dims(3);epsilon_one=1d0;center=0d0
-  allocate(charge(nx,ny,nz),stat=ios);status=2
-  if(ios/=0)return
+  ! Detach while grid_check also owns the continuation. No aliased arguments.
+  if(state%continuation%ready)then
+   call move_alloc(state%continuation%charge,charge)
+  else
+   allocate(charge(nx,ny,nz),stat=ios);status=2
+   if(ios/=0)return
+  endif
   nexport=12_c_int64_t*nx*ny*nz
   if(present(export_fields))then
    if(.not.export_fields)nexport=0
@@ -3137,7 +3376,8 @@ contains
    profile=state%profile,samples=samples,initial_amplitude=0d0,source_history=src,charge=charge, &
    boundary=state%boundary,balance_history=bal,balance_stats=bstats,continuation=state%continuation, &
    parallel=state%material%solve%grid%parallel,parallel_performance=parallel_performance, &
-   drive=drive,external_j=external_j,vacuum=vacuum)
+   drive=drive,external_j=external_j,vacuum=vacuum,runs=runs,intermediate=intermediate)
+  call move_alloc(charge,state%continuation%charge)
   associate(p=>state%material%solve%grid%parallel)
    p%electric_halo_ready=status==0.and.steps>0.and.p%reuse_synced_e.and..not.any(p%wall)
   end associate
@@ -3379,7 +3619,9 @@ contains
    packet_axis,center,width,probe,uniform_reference,nfinal,history,stats,final,n_epsilon,permittivity, &
    material,material_history,tensor,tensor_material,nprofile,profile,samples,initial_amplitude, &
    source_history,charge,boundary,balance_history,balance_stats,continuation,parallel,parallel_performance, &
-   drive,external_j,vacuum) result(status)
+   drive,external_j,vacuum,runs,intermediate) result(status)
+  logical,optional,intent(in)::intermediate
+  integer(c_int),optional,intent(in)::runs(:,:)
   logical,optional,intent(in)::vacuum
   real(8),optional,intent(in)::drive,external_j(*)
   logical,optional,intent(in)::parallel_performance
@@ -3396,7 +3638,8 @@ contains
   type(s_tensor_ld),optional,intent(inout)::tensor_material
   integer(c_int64_t),optional,intent(in)::nprofile
   real(c_double),optional,intent(in)::profile(*),samples(*),initial_amplitude
-  real(c_double),optional,intent(out)::source_history(5,0:steps),charge(nx,ny,nz)
+  real(c_double),optional,intent(out)::source_history(5,0:steps)
+  real(c_double),optional,intent(inout)::charge(nx,ny,nz)
   real(8),allocatable::source_old(:,:,:,:)
   real(8)::source_work,source_integral,source_scale,source_gauss
   real(c_double),optional,intent(out)::balance_history(7,0:steps),balance_stats(3)
@@ -3421,6 +3664,7 @@ contains
   integer::dims(3),is(3),ie(3),i,j,k,d,q,n,allocation_status,idx(3),other(3),maximum,base,part
   integer(c_int64_t)::expected,offset
   integer,parameter::direction(12)=[2,3,3,1,1,2,2,3,3,1,1,2]
+  logical::detailed,probe_only
   integer,parameter::source1(12)=[11,9,7,11,9,7,5,3,1,5,3,1]
   integer,parameter::source2(12)=[12,10,8,12,10,8,6,4,2,6,4,2]
   integer,parameter::signs(12)=[1,-1,1,-1,1,-1,-1,1,-1,1,-1,1]
@@ -3458,7 +3702,7 @@ contains
    do n=1,steps
     if(.not.ieee_is_finite(samples(n)))return
    enddo
-   charge=0d0;source_history=0d0
+   source_history=0d0
   endif
   if(present(continuation))then
    if(continuation%ready)then
@@ -3470,11 +3714,10 @@ contains
     call move_alloc(continuation%dual,dual)
     call move_alloc(continuation%coord,coord)
     call move_alloc(continuation%cb,cb)
-    call move_alloc(continuation%source_old,source_old)
     call move_alloc(continuation%ec1,ec1)
     call move_alloc(continuation%decay,decay)
     call move_alloc(continuation%port_nodes,port_nodes)
-    ledger=continuation%ledger
+    call move_ledger(continuation%ledger,ledger)
     length=continuation%length
     minimum=continuation%minimum
     initial_energy=continuation%initial_energy
@@ -3486,13 +3729,14 @@ contains
     source_gauss=continuation%source_gauss
     budget_scale=continuation%budget_scale
     tensor_active=continuation%tensor_active
-    charge=continuation%charge;stats=continuation%stats;balance_stats=continuation%balance_stats
+    stats=continuation%stats;balance_stats=continuation%balance_stats
     history(:,0)=continuation%last_history;material_history(:,0)=continuation%last_material
     source_history(:,0)=continuation%last_source;balance_history(:,0)=continuation%last_balance
     goto 100
    endif
   endif
-  if(present(nprofile))then
+  if(present(nprofile))charge=0d0
+  if(present(nprofile).and..not.present(tensor_material))then
    allocate(source_old(3,nx,ny,nz),stat=allocation_status)
    status=2
    if(allocation_status/=0)return
@@ -3725,6 +3969,8 @@ contains
   if(status/=0)return
   initial_energy=history(2,0);stats(1)=initial_energy;stats(5)=limit
 100 continue
+  probe_only=.false.
+  if(present(intermediate))probe_only=intermediate
   empty_medium=.false.
   if(present(vacuum))empty_medium=vacuum
   overlap=partition%active.and.partition%overlap_fields.and..not.any(partition%wall).and. &
@@ -3738,14 +3984,13 @@ contains
   endif
   do n=1,steps
    if(allocated(ledger%electric))call ledger_begin(boundary,ledger,dims,f)
-   if(present(nprofile).and.present(tensor_material).and..not.empty_medium)then
-    ! Keep both snapshots: tensor_apply may refresh only the solver halos.
+   ! Tensor exchanges refresh ghosts only. Work and PML sums use owned cells.
+   if(present(tensor_material))then
 !$omp parallel do schedule(static) collapse(2) private(i)
     do k=1,nz
     do j=1,ny
     do i=1,nx
-     source_old(:,i,j,k)=f(i,j,k,1:5:2)+f(i,j,k,2:6:2)
-     tensor_material%solve%old(:,i,j,k)=source_old(:,i,j,k)
+     tensor_material%solve%old(:,i,j,k)=f(i,j,k,1:5:2)+f(i,j,k,2:6:2)
     enddo
     enddo
     enddo
@@ -3754,11 +3999,14 @@ contains
     do d=1,3
      source_old(d,:,:,:)=f(1:nx,1:ny,1:nz,2*d-1)+f(1:nx,1:ny,1:nz,2*d)
     enddo
-   elseif(present(tensor_material))then
-    do d=1,3
-     tensor_material%solve%old(d,:,:,:)=f(1:nx,1:ny,1:nz,2*d-1)+f(1:nx,1:ny,1:nz,2*d)
-    enddo
    endif
+   detailed=.true.
+   if(present(continuation))detailed=mod(continuation%step+n,continuation%diagnostic_interval)==0
+   if(probe_only.and..not.detailed.and..not.allocated(ledger%electric))then
+    ! An unobserved interior substep needs only the centered probe H.
+    i=probe(1);j=probe(2);k=probe(3)
+    oldh(i,j,k,:)=f(i,j,k,7:11:2)+f(i,j,k,8:12:2)
+   else
 !$omp parallel do collapse(2) schedule(static) private(d)
    do k=lbound(oldh,3),ubound(oldh,3)
    do j=lbound(oldh,2),ubound(oldh,2)
@@ -3768,6 +4016,7 @@ contains
    enddo
    enddo
 !$omp end parallel do
+   endif
    if(tensor_active)then
     do d=1,3
      tensor%old(d,:,:,:)=f(1:nx,1:ny,1:nz,2*d-1)+f(1:nx,1:ny,1:nz,2*d)
@@ -3834,7 +4083,11 @@ contains
    if(overlap.and.status/=0)return
    if(present(nprofile))then
     ! Only owned E cells contribute. Drain even if the work sum is nonfinite.
-    call accumulate_source_work(n)
+    if(present(tensor_material))then
+     call accumulate_source_work(n,tensor_material%solve%old)
+    else
+     call accumulate_source_work(n,source_old)
+    endif
     if(overlap)then
      work_status=status
      call halo(f,11)
@@ -3845,7 +4098,11 @@ contains
     if(status/=0)return
    endif
    if(allocated(ledger%electric))then
-    call ledger_electric(boundary,ledger,dims,f,source_old,h,dual,dt,status)
+    if(present(tensor_material))then
+     call ledger_electric(boundary,ledger,dims,f,tensor_material%solve%old,h,dual,dt,status)
+    else
+     call ledger_electric(boundary,ledger,dims,f,source_old,h,dual,dt,status)
+    endif
     call parallel_status(partition,status)
     if(status/=0)return
    endif
@@ -3859,6 +4116,17 @@ contains
     call ledger_magnetic(boundary,ledger,dims,f,oldh,h,dual,dt,status)
     call parallel_status(partition,status)
     if(status/=0)return
+   endif
+   if(present(continuation).and.present(tensor_material))then
+    if(.not.detailed)then
+     if(overlap)then
+      call halo(f,12)
+      if(status/=0)return
+     endif
+     call monitor(n)
+     if(status/=0)return
+     cycle
+    endif
    endif
    call diagnose(n,overlap)
    if(status/=0)return
@@ -3895,11 +4163,10 @@ contains
    call move_alloc(dual,continuation%dual)
    call move_alloc(coord,continuation%coord)
    call move_alloc(cb,continuation%cb)
-   call move_alloc(source_old,continuation%source_old)
    call move_alloc(ec1,continuation%ec1)
    call move_alloc(decay,continuation%decay)
    call move_alloc(port_nodes,continuation%port_nodes)
-   continuation%ledger=ledger
+   call move_ledger(ledger,continuation%ledger)
    continuation%length=length
    continuation%minimum=minimum
    continuation%initial_energy=initial_energy
@@ -3911,7 +4178,7 @@ contains
    continuation%source_gauss=source_gauss
    continuation%budget_scale=budget_scale
    continuation%tensor_active=tensor_active
-   continuation%charge=charge;continuation%stats=stats;continuation%balance_stats=balance_stats
+   continuation%stats=stats;continuation%balance_stats=balance_stats
    continuation%last_history=history(:,steps);continuation%last_material=material_history(:,steps)
    continuation%last_source=source_history(:,steps);continuation%last_balance=balance_history(:,steps)
   endif
@@ -3935,7 +4202,8 @@ contains
   end function
   subroutine inject_source(step)
    integer,intent(in)::step
-   integer::a,b,c,d,q,t(3)
+   integer(c_int64_t)::r,nruns
+   integer::lo,hi,a,b,c,d,q,t(3)
    integer(c_int64_t)::plane,block,row,idx,back(3)
    real(8)::current,divj,coefficient,here,prior
    status=4
@@ -3945,12 +4213,14 @@ contains
    ! Uniform sources have zero strides. Ghost cells use the same wrap as current_profile.
    plane=int(nx,c_int64_t)*ny
    block=merge(plane*nz,0_c_int64_t,nprofile/=3)
-   do c=1,nz
+   nruns=int(ny,c_int64_t)*nz
+   if(present(runs))nruns=size(runs,2,kind=c_int64_t)
+   do r=1,nruns
+   call source_span(runs,r,nx,ny,lo,hi,b,c)
    back(3)=merge(plane,plane-block,c>1)
-   do b=1,ny
    back(2)=merge(int(nx,c_int64_t),nx-plane,b>1)
    row=plane*(c-1)+int(nx,c_int64_t)*(b-1)
-   do a=1,nx
+   do a=lo,hi
     back(1)=merge(1,1-nx,a>1)
     t=[a,b,c];divj=0d0
     do d=1,3
@@ -3995,28 +4265,31 @@ contains
     if(.not.ieee_is_finite(charge(a,b,c)))return
    enddo
    enddo
-   enddo
    status=0
   end subroutine
-  subroutine accumulate_source_work(step)
+  subroutine accumulate_source_work(step,old_e)
+   real(8),intent(in)::old_e(:,:,:,:)
    integer,intent(in)::step
-   integer::a,b,c,d,q,t(3)
+   integer(c_int64_t)::r,nruns
+   integer::lo,hi,a,b,c,d,q,t(3)
    real(8)::emid,volume,current
-   do c=1,nz
-   do b=1,ny
-   do a=1,nx
+   nruns=int(ny,c_int64_t)*nz
+   if(present(runs))nruns=size(runs,2,kind=c_int64_t)
+   do r=1,nruns
+   call source_span(runs,r,nx,ny,lo,hi,b,c)
+   do a=lo,hi
     t=[a,b,c]
     if(.not.parallel_owned(partition,t))cycle
     do d=1,3
      current=samples(step)*current_profile(a,b,c,d)
-     emid=.5d0*(source_old(d,a,b,c)+f(a,b,c,2*d-1)+f(a,b,c,2*d))
+     if(present(runs).and.current==0d0)cycle
+     emid=.5d0*(old_e(d,a,b,c)+f(a,b,c,2*d-1)+f(a,b,c,2*d))
      volume=h(t(d),d)
      do q=1,3
       if(q/=d)volume=volume*dual(t(q),q)
      enddo
      source_work=source_work+dt*volume*current*emid
     enddo
-   enddo
    enddo
    enddo
    status=4
@@ -4474,10 +4747,61 @@ contains
    if(.not.ieee_is_finite(material%work).or..not.ieee_is_finite(material%heat))return
    status=0
   end subroutine
+  subroutine record_probe(step)
+   integer,intent(in)::step
+   integer::a,b,c,d
+   history(1,step)=real(step,8)*dt
+   if(present(continuation))history(1,step)=real(continuation%step+step,8)*dt
+   do d=1,3
+    a=probe(1);b=probe(2);c=probe(3)
+    history(2+d,step)=f(a,b,c,2*d-1)+f(a,b,c,2*d)
+    history(5+d,step)=.5d0*(oldh(a,b,c,d)+f(a,b,c,2*d+5)+f(a,b,c,2*d+6))
+   enddo
+   if(partition%active.and..not.partition%probe_owner)then
+    history(3:8,step)=0d0
+    if(present(material_history))material_history(6:11,step)=0d0
+   endif
+  end subroutine
+
+  ! Between diagnostic samples retain the last detailed columns. Probe
+  ! fields and cumulative work/loss must still track each optical step.
+  subroutine monitor(step)
+   integer,intent(in)::step
+   integer::a,b,c,q,lo(3),hi(3)
+   status=4
+   lo=1;hi=dims
+   if(partition%active)then
+    lo=2;hi=partition%core+1
+   endif
+   do q=1,12,2
+    do c=lo(3),hi(3)
+     do b=lo(2),hi(2)
+      do a=lo(1),hi(1)
+       if(.not.ieee_is_finite(f(a,b,c,q)+f(a,b,c,q+1)))return
+      enddo
+     enddo
+    enddo
+   enddo
+   associate(m=>tensor_material)
+    if(.not.all(ieee_is_finite([source_work,ledger%work,m%energy,m%heat,m%work])))return
+    history(:,step)=history(:,step-1)
+    material_history(:,step)=material_history(:,step-1)
+    material_history(2:4,step)=[m%energy,m%heat,m%work]
+    material_history(6:8,step)=m%polarization(:,probe(1),probe(2),probe(3))
+    material_history(9:11,step)=m%current(:,probe(1),probe(2),probe(3))
+    source_history(:,step)=source_history(:,step-1)
+    source_history(1:2,step)=[source_work,-source_work]
+    balance_history(:,step)=balance_history(:,step-1)
+    balance_history(2:5,step)=[m%energy,m%heat,source_work,ledger%work]
+   end associate
+   call record_probe(step)
+   status=0
+  end subroutine
+
   subroutine diagnose(step,finish_h)
    logical,optional,intent(in)::finish_h
    integer,intent(in)::step
-   integer::a,b,c,q,d,t(3),prev(3),next(3),pole,id
+   integer::a,b,c,d,t(3),prev(3),next(3),pole,id
    real(8)::e0(3),h0(3),vE(3),vH(3),value,errE,errH,em,hp,field_energy,material_energy
    real(8)::polarization,current,oldcurrent,oldfield,gain,reference,balanced,work_defect
    real(8)::gauss_error,total_charge
@@ -4524,9 +4848,6 @@ contains
    do b=lo(2),hi(2)
    bm=merge(b-1,ny,b>1)
    do a=lo(1),hi(1)
-    do q=1,12
-     if(.not.ieee_is_finite(f(a,b,c,q)))return
-    enddo
     if(present(tensor_material))then
      ! Reuse the reconstructed E and Yee volumes from tensor_apply.
      ! Only D wraps here; H already has the physical or exchanged halo.
@@ -4539,6 +4860,9 @@ contains
             g%displacement(2,a,bm,c)+4d0*pi*pol(2,a,bm,c), &
             g%displacement(3,a,b,cm)+4d0*pi*pol(3,a,b,cm)]
       h0=f(a,b,c,7:11:2)+f(a,b,c,8:12:2)
+      ! A nonfinite split component cannot yield a finite IEEE sum.
+      ! Check the final Yee fields after source, material and halo updates.
+      if(.not.all(ieee_is_finite(e0)).or..not.all(ieee_is_finite(h0)))return
       forward=[f(a+1,b,c,7)+f(a+1,b,c,8),f(a,b+1,c,9)+f(a,b+1,c,10),f(a,b,c+1,11)+f(a,b,c+1,12)]
       width=[dual(a,1),dual(b,2),dual(c,3)]
       spacing=[h(a,1),h(b,2),h(c,3)]
@@ -4556,6 +4880,7 @@ contains
       e0(d)=f(a,b,c,2*d-1)+f(a,b,c,2*d)
       h0(d)=f(a,b,c,2*d+5)+f(a,b,c,2*d+6)
      enddo
+     if(.not.all(ieee_is_finite(e0)).or..not.all(ieee_is_finite(h0)))return
      vE=[h(a,1)*dual(b,2)*dual(c,3),dual(a,1)*h(b,2)*dual(c,3),dual(a,1)*dual(b,2)*h(c,3)]
      vH=[dual(a,1)*h(b,2)*h(c,3),h(a,1)*dual(b,2)*h(c,3),h(a,1)*h(b,2)*dual(c,3)]
      de=0d0;dh=0d0
@@ -4654,18 +4979,8 @@ contains
     if(present(material_history))material_history(5,step)=budget_residual
     source_history(3,step)=budget_residual-ledger%work
    endif
-   history(:,step)=0d0;history(1,step)=real(step,8)*dt
-   if(present(continuation))history(1,step)=real(continuation%step+step,8)*dt
+   call record_probe(step)
    history(2,step)=value
-   do d=1,3
-    a=probe(1);b=probe(2);c=probe(3)
-    history(2+d,step)=f(a,b,c,2*d-1)+f(a,b,c,2*d)
-    history(5+d,step)=.5d0*(oldh(a,b,c,d)+f(a,b,c,2*d+5)+f(a,b,c,2*d+6))
-   enddo
-   if(partition%active.and..not.partition%probe_owner)then
-    history(3:8,step)=0d0
-    if(present(material_history))material_history(6:11,step)=0d0
-   endif
    history(9:10,step)=[errE,errH]
    if(step>0)then
     stats(6)=max(stats(6),abs(balanced-initial_energy))
