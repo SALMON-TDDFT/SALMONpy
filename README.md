@@ -115,11 +115,12 @@ SALMONpy is derived from SALMON (Apache-2.0). See [LICENSE](LICENSE),
 macOSはApple Siliconに対応します。分子SOC混成は対象外です。
 MPI結合と分子の反復フィードバックは実験機能です。excitingは別途導入します。
 
-For the published v0.1.0a12, cite Tomohito Otobe, SALMONpy, v0.1.0a12 (2026), using the version DOI below.
+For the published v0.1.0a13, cite Tomohito Otobe, SALMONpy, v0.1.0a13 (2027), using the version DOI below.
 [CITATION.cff](CITATION.cff) lists the software and the accompanying manuscript separately.
 
-v0.1.0a12の引用には、Tomohito Otobe、SALMONpy、v0.1.0a12（2026年）と下記の版別DOIを記載してください。[CITATION.cff](CITATION.cff)ではソフトウェアと関連論文を分けて記載しています。
+v0.1.0a13の引用には、Tomohito Otobe、SALMONpy、v0.1.0a13（2027年）と下記の版別DOIを記載してください。[CITATION.cff](CITATION.cff)ではソフトウェアと関連論文を分けて記載しています。
 
+- SALMONpy [v0.1.0a13](https://github.com/SALMON-TDDFT/SALMONpy/releases/tag/v0.1.0a13) · 版別 DOI [10.5281/zenodo.25892351](https://doi.org/10.5281/zenodo.25892351)
 - SALMONpy [v0.1.0a12](https://github.com/SALMON-TDDFT/SALMONpy/releases/tag/v0.1.0a12) · 版別 DOI [10.5281/zenodo.25738015](https://doi.org/10.5281/zenodo.25738015)
 - SALMONpy [v0.1.0a11](https://github.com/SALMON-TDDFT/SALMONpy/releases/tag/v0.1.0a11) · 版別 DOI [10.5281/zenodo.25709930](https://doi.org/10.5281/zenodo.25709930)
 - SALMONpy v0.1.0a10 · 版別 DOI [10.5281/zenodo.25683957](https://doi.org/10.5281/zenodo.25683957)
