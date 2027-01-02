@@ -25,6 +25,9 @@ _PARTITIONED = 'salmonpy.checkpoint-frames/4'
 _SEALED = 'salmonpy.checkpoint-frames/5'
 _READ_BYTES = 1 << 20
 _WINDOWS = os.name == 'nt'
+# Linux inode timestamps can repeat within a clock tick. Windows ctime may
+# denote creation. Keep copy-on-write but verify the cloned prefix on both.
+_REUSE_CLONE_HASH = sys.platform == 'darwin'
 _COPY_PLATFORM = sys.platform
 _TAG = 27146
 _RELAY_TAG = 27147
@@ -178,10 +181,7 @@ class FrameFiles(list):
         self.prefix = previous
         # Only a filesystem clone of an unchanged, published file qualifies.
         # A normal copy still needs end-to-end verification of the new bytes.
-        # Windows path ctime can be creation time: a same-size rewrite
-        # within one mtime tick can leave the entire source stamp unchanged.
-        # Even a clone provider must verify the prefix bytes on Windows.
-        if (cloned and not _WINDOWS and stamp[1] and before[1] and previous.suffix == suffix
+        if (cloned and _REUSE_CLONE_HASH and not _WINDOWS and stamp[1] and before[1] and previous.suffix == suffix
                 and previous.stamp == before == _frame_stamp(previous.path)):
             self._clone = stamp
 
