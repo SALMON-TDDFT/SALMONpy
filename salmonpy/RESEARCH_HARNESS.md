@@ -324,15 +324,13 @@ python -m salmonpy.check mpi 4800 --threads 2 --context allocated
 ```
 
 接続方法で実行権や割り当てを推定しません。上からローカル、投入前、割り当て後の読み取り専用診断です。
-ローカルでは `--cores` が必須です。投入前は要求値と多重並列だけを検査し、ログイン機の容量と比較しません。
-バッチでの `--cores` は任意のジョブ全体の上限です。割り当て後はジョブIDとSlurmのタスク・ノード別CPU枠を照合します。
-`allocation_checked=false` は容量未確認です。PBS等で割り当てを取得できない場合も、診断は警告に留め、直接起動の根拠にはできません。
-実配置はMPIランクごとに確認します。メモリはSlurmのノード上限が分かれば使用可能量を制限します。必要量の保証はしません。
-
-研究計画は `resources` に `context`（`local`、`login`、`allocated`）、`mpi_ranks`、`threads`、必要なら `blas_threads` を指定します。
-`slurm` または `scheduler` 付きの計画は既定で `login`。投入後、計算ノードで再照合します。
-`login` は混合計算の直接起動には使えません。Slurm投入機能はBLASを1スレッドに固定します。
-`salmonpy.local_mpi` は引き続き単一ホスト用です。
+ローカルでは `--cores` が必須で、資源超過を拒否します。`salmonpy.local_mpi` は単一ホスト用です。
+研究計画の `resources` に `context`（`local`、`login`、`allocated`）、`mpi_ranks`、`threads`、任意で `blas_threads` を指定します。
+`slurm` または `scheduler` 付きの計画は既定で `login`。ログイン機の容量は使わず、直接起動を禁止し、計算ノードで再照合します。
+バッチでは任意の `--cores`（ジョブ全体）やCPU枠の超過、容量未確認（`allocation_checked=false`）、OpenMPとBLASの併用は警告です。
+SlurmはBLAS既定1で、タスクごとに `threads × blas_threads` CPUを要求します。MPI各ランクでも配置を検査します。
+`resources` の `memory_mib_per_node` と `walltime_seconds` は各々 `estimated_` と `limit_` の両方を付けたキーがあれば比較し、超過を警告します。割り当ては変更しません。
+警告は起動許可を与えず、再承認も不要です。不正な並列数、割り当て後のジョブID欠損・矛盾、二重起動は拒否します。
 
 ## 予約計画を研究記録とまとめて保存する
 

@@ -224,7 +224,8 @@ class HostBudgetTests(unittest.TestCase):
                     for changes in (dict(cores=9599), dict(blas=2), dict(context='allocated')):
                         args = dict(context='login', ranks=4800, threads=2)
                         args.update(changes)
-                        self.assertEqual(diagnose('mpi', **args)['decision'], 'reject')
+                        self.assertEqual(diagnose('mpi', **args)['decision'],
+                                         'reject' if 'context' in changes else 'warn')
                     run.assert_not_called()
 
     def test_allocation_and_rank_binding(self):
@@ -236,8 +237,8 @@ class HostBudgetTests(unittest.TestCase):
                 def audit(ranks=13, threads=4):
                     return diagnose('mpi', context='allocated', ranks=ranks, threads=threads)
                 self.assertEqual(audit()['details']['rank_capacity'], 13)
-                self.assertEqual(audit(14)['decision'], 'reject')
-                self.assertEqual(audit(1, 5)['decision'], 'reject')
+                self.assertEqual(audit(14)['decision'], 'warn')
+                self.assertEqual(audit(1, 5)['decision'], 'warn')
                 for changes in (dict(SLURM_JOB_CPUS_PER_NODE='16(x0)'), dict(SLURM_JOB_NUM_NODES='2'),
                                 dict(PBS_JOBID='42.server'), dict(SLURM_CPUS_PER_TASK='0')):
                     with patch.dict(os.environ, changes):
@@ -249,10 +250,10 @@ class HostBudgetTests(unittest.TestCase):
                 comm = SimpleNamespace(size=13)
                 report = m.check_native(comm)
                 self.assertEqual((report['local_ranks'], report['limit'], report['memory_bytes']), (1, 6, 2**31))
-                with patch.dict(os.environ, MPI_LOCALNRANKS='2'), self.assertRaises(InputError):
-                    m.check_native(comm)
-                with patch.dict(os.environ, SLURM_CPUS_ON_NODE='3'), self.assertRaises(InputError):
-                    m.check_native(comm)
+                with patch.dict(os.environ, MPI_LOCALNRANKS='2'):
+                    self.assertTrue(m.check_native(comm)['warnings'])
+                with patch.dict(os.environ, SLURM_CPUS_ON_NODE='3'):
+                    self.assertTrue(m.check_native(comm)['warnings'])
 
     def test_request_and_handoff(self):
         plan = dict(resources=dict(mpi_ranks=16, threads=2), slurm={})
@@ -261,9 +262,28 @@ class HostBudgetTests(unittest.TestCase):
             m.plan_resources(plan, handoff=True)
         with patch.dict(os.environ, SLURM_JOB_ID='421', SLURM_JOB_CPUS_PER_NODE='16(x2)'):
             self.assertTrue(m.plan_resources(plan, handoff=True, batch=True)['allocation_checked'])
-            with patch.dict(os.environ, SLURM_JOB_CPUS_PER_NODE='16'), self.assertRaises(InputError):
-                m.plan_resources(plan, handoff=True, batch=True)
+            with patch.dict(os.environ, SLURM_JOB_CPUS_PER_NODE='16'):
+                self.assertTrue(m.plan_resources(plan, handoff=True, batch=True)['warnings'])
             direct = dict(resources=dict(plan['resources'], context='allocated'))
             self.assertTrue(m.plan_resources(direct, handoff=True)['allocation_checked'])
-            with patch.dict(os.environ, {'SLURM_JOB_ID':'421'}, clear=True), self.assertRaises(InputError):
-                m.plan_resources(direct, handoff=True)
+            with patch.dict(os.environ, {'SLURM_JOB_ID':'421'}, clear=True):
+                self.assertTrue(m.plan_resources(direct, handoff=True)['warnings'])
+
+    def test_scheduler_warnings_do_not_relax_local_or_invalid_inputs(self):
+        plan = dict(resources=dict(context='login', mpi_ranks=4, threads=2, blas_threads=2,
+                                   estimated_memory_mib_per_node=512, limit_memory_mib_per_node=256,
+                                   estimated_walltime_seconds=90, limit_walltime_seconds=60))
+        self.assertEqual(len(m.plan_resources(plan)['warnings']), 3)
+        os.environ.update(dict.fromkeys(m._BLAS,'2'), OMP_NUM_THREADS='2',
+                          MPI_LOCALNRANKS='6', PBS_JOBID='123.site')
+        comm = SimpleNamespace(size=6, rank=1)
+        self.assertEqual(len(m.check_native(comm)['warnings']), 2)
+        from salmonpy.fdtd import _worker_environment
+        record = {}
+        _worker_environment(4, local_ranks=6, capture=record)
+        self.assertTrue(record['warnings'])
+        with self.assertRaises(InputError):
+            m.check(6, 2, 2)
+        for bad in (dict(SLURM_JOB_ID='2'), dict(OMP_NUM_THREADS='0'), dict(MPI_LOCALNRANKS='-2')):
+            with patch.dict(os.environ, bad), self.assertRaises(InputError):
+                m.check_native(comm)

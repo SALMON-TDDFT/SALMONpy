@@ -78,7 +78,7 @@ class SlurmTests(ConfirmationTests):
 
     def test_login_request_and_compute_node_capacity(self):
         from salmonpy import research_slurm as slurm
-        self.plan['resources'].update(mpi_ranks=48, threads=2)
+        self.plan['resources'].update(mpi_ranks=48, threads=2, blas_threads=2)
         with patch.dict(os.environ, OOD_SESSION_ID='web', SALMONPY_CPU_BUDGET='1'), \
                 patch('salmonpy.local_mpi.machine', side_effect=AssertionError):
             self.prepare_proposal()
@@ -86,7 +86,8 @@ class SlurmTests(ConfirmationTests):
                     patch('salmonpy.research_slurm.subprocess.run',
                           return_value=subprocess.CompletedProcess([], 0, '421;cluster\n', '')) as submit:
                 tracked = self.wait()
-                self.assertIn('OPENBLAS_NUM_THREADS=1', submit.call_args.args[0][-1])
+                self.assertIn('OPENBLAS_NUM_THREADS=2', submit.call_args.args[0][-1])
+                self.assertIn('--cpus-per-task=4', submit.call_args.args[0])
                 self.assertEqual(self.wait()['request_id'], tracked['request_id'])
                 submit.assert_called_once()
         directory = Path(tracked['directory'])
@@ -94,9 +95,15 @@ class SlurmTests(ConfirmationTests):
             (directory / name).mkdir()
         env = dict(SLURM_JOB_ID='421', SLURM_JOB_CPUS_PER_NODE='32(x2)', SLURM_CPUS_PER_TASK='2')
         with patch.dict(os.environ, env, clear=True), self._launch_poll(tracked):
-            with self.assertRaisesRegex(ValueError, 'allocated CPUs'):
-                slurm._claim_start(self.project, tracked['request_id'])
-        self.assertFalse((directory / '.started/verified.json').exists())
+            request = tracked['request_id']
+            self.assertTrue(slurm._claim_start(self.project, request)['claimed'])
+            with self.assertRaises(ValueError):
+                slurm._claim_start(self.project, request)
+        self.assertTrue((directory / '.started/verified.json').exists())
+        state = self.api._load(self.project)
+        self.assertEqual(len(state['attempts'][request]['resource_warnings']), 3)
+        report = state['proposals'][state['latest']]['audit']['report']
+        self.assertEqual((report['decision'], report['status']), ('warn', 'passed'))
 
     def test_claim_polls_current_job_with_or_without_prior_status(self):
         from salmonpy import research_slurm as slurm

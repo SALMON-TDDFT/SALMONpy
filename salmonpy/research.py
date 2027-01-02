@@ -726,6 +726,7 @@ def inspect(directory):
         try:
             resources = plan_resources(entry['plan'])
             if resources:
+                report.setdefault('warnings', []).extend(resources.pop('warnings', []))
                 report['checks']['resources'] = resources
                 if resources.get('allocation_checked') is False:
                     report['not_checked'].append('Node capacity and rank placement require a runtime check.')

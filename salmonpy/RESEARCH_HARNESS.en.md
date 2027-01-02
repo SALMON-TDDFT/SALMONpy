@@ -382,15 +382,13 @@ python -m salmonpy.check mpi 4800 --threads 2 --context allocated
 ```
 
 The connection grants no allocation or permission. These read-only examples cover local, pre-submission and allocated contexts.
-Local checks require `--cores`. Login checks validate the request and nested threading without probing login-host capacity.
-For batch checks `--cores` optionally caps the whole job. After allocation, check job identity and available Slurm task and node CPU limits.
-`allocation_checked=false` means unverified capacity. Missing layout data (including PBS) warrants a warning and cannot justify direct execution.
-MPI workers check local placement. Known Slurm per-node memory limits cap usable memory; they do not guarantee a fit.
-
+Local checks require `--cores` and reject excess demand. `salmonpy.local_mpi` is a single-host launcher.
 Set `context` (`local`, `login`, `allocated`), `mpi_ranks`, `threads` and optionally `blas_threads` under `resources`.
-Plans with `slurm` or `scheduler` default to `login`, with rechecking on the compute node.
-Direct mixed launches cannot use `login`. The Slurm submitter sets single-threaded BLAS.
-`salmonpy.local_mpi` remains a single-host launcher.
+Plans with `slurm` or `scheduler` default to `login`. Skip login-host capacity checks, prohibit direct execution and recheck on the compute node.
+Batch checks warn on exceeding optional job-wide `--cores` or CPU slots, unknown capacity (`allocation_checked=false`) and combined OpenMP and BLAS threading.
+Slurm defaults to one BLAS thread and requests `threads × blas_threads` CPUs per task. MPI workers also check placement.
+For each of `memory_mib_per_node` and `walltime_seconds`, supply both `estimated_` and `limit_` prefixed keys in `resources` to warn on excess demand. This does not change the allocation.
+Warnings neither authorize execution nor require renewed approval. Invalid thread counts, missing or conflicting job IDs after allocation and duplicate launches are rejected.
 
 ## Save a planning ledger with the research record
 

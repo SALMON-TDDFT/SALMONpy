@@ -88,7 +88,9 @@ def _command(root, packet, tracked, config, resources, binary):
     manifest = directory / '.launch-sha256'
     manifest.write_text('\n'.join(checks) + '\n', encoding='utf-8')
     manifest.chmod(0o400)
-    tasks = [f"--ntasks={resources['mpi_ranks']}", f"--cpus-per-task={resources['threads']}"]
+    from .local_mpi import _BLAS, _count
+    blas = _count(resources.get('blas_threads', 1), 'BLAS')
+    tasks = [f"--ntasks={resources['mpi_ranks']}", f"--cpus-per-task={resources['threads'] * blas}"]
     mpi = ['--mpi=' + config['mpi']] if 'mpi' in config else []
     plan = packet['plan']
     spec = research_attempts._resume_spec(plan, plan['cases'][0])
@@ -98,14 +100,13 @@ def _command(root, packet, tracked, config, resources, binary):
     # claim-start also rechecks mixed GS bindings inside the same ledger lock.
     gate = shlex.join([sys.executable, '-m', 'salmonpy.research_slurm',
                        'claim-start', str(root), tracked['request_id']])
-    from .local_mpi import _BLAS
     command = ' && '.join((
         '[ "${SLURM_RESTART_COUNT:-0}" = 0 ]',
         'mkdir -- ' + shlex.quote(str(directory / '.launch-claim')),
         'mkdir -- ' + shlex.quote(str(directory / '.started')),
         'sha256sum --check --status --strict .launch-sha256',
         'export OMP_NUM_THREADS=' + str(resources['threads']),
-        'export OMP_MAX_ACTIVE_LEVELS=1 OMP_NESTED=FALSE ' + ' '.join(key + '=1' for key in _BLAS),
+        'export OMP_MAX_ACTIVE_LEVELS=1 OMP_NESTED=FALSE ' + ' '.join(f'{key}={blas}' for key in _BLAS),
         gate,
         'exec ' + step + ' < ' + shlex.quote('./' + config['input']),
     ))
