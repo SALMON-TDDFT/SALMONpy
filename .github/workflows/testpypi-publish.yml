@@ -1,0 +1,88 @@
+name: Publish verified release to TestPyPI
+on: workflow_dispatch
+permissions: {}
+concurrency: testpypi-publish
+env:
+  VERSION: 0.1.0a13
+  SUMS_SHA256: 1247890a7c2314db24650c9378a99d2feb217496a25793fd502f9ab50fb37bf5
+
+jobs:
+  publish:
+    if: github.repository == 'SALMON-TDDFT/SALMONpy' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: testpypi
+    permissions:
+      id-token: write
+    timeout-minutes: 15
+    steps:
+      # No checkout, package build, or execution of package code with OIDC access.
+      - name: Verify release manifest and exactly 15 wheels plus one sdist
+        run: |
+          set -euo pipefail
+          url="https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v$VERSION"
+          curl -fsSL --retry 3 "$url/SHA256SUMS" -o SHA256SUMS
+          echo "$SUMS_SHA256  SHA256SUMS" | sha256sum -c -
+          mkdir dist
+          awk '$2 ~ /\.whl$/ || $2 ~ /\.tar\.gz$/ {print}' SHA256SUMS > selected
+          cd dist
+          while read -r digest file; do
+            [[ "$file" == "salmonpy-$VERSION-"*.whl || "$file" == "salmonpy-$VERSION.tar.gz" ]]
+            [[ "$file" != */* ]]
+            curl -fsSL --retry 3 "$url/$file" -o "$file"
+          done < ../selected
+          wheels=(*.whl)
+          test "${#wheels[@]}" = 15
+          test -f "salmonpy-$VERSION.tar.gz"
+          sha256sum --strict -c ../selected
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true
+
+  verify:
+    needs: publish
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022, macos-15]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check all uploaded hashes and install the platform wheel in isolation
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/SALMON-TDDFT/SALMONpy/releases/download/v$VERSION/SHA256SUMS" -o SHA256SUMS
+          python - <<'PY'
+          import hashlib, json, os, pathlib, time, urllib.request, urllib.error
+          data = pathlib.Path("SHA256SUMS").read_bytes()
+          if hashlib.sha256(data).hexdigest() != os.environ["SUMS_SHA256"]:
+              raise SystemExit("Incorrect release manifest")
+          expected = {n: h for h,n in map(str.split, data.decode().splitlines())
+                      if n.endswith((".whl", ".tar.gz"))}
+          version = os.environ["VERSION"]
+          for attempt in range(24):
+              try:
+                  with urllib.request.urlopen(f"https://test.pypi.org/pypi/salmonpy/{version}/json", timeout=15) as response:
+                      actual = {f["filename"]: f["digests"]["sha256"] for f in json.load(response)["urls"]}
+                  if actual == expected and len(actual) == 16:
+                      break
+              except urllib.error.HTTPError as exc:
+                  if exc.code != 404:
+                      raise
+              time.sleep(5)
+          else:
+              raise SystemExit("TestPyPI inventory differs from verified release")
+          hashes = " ".join("--hash=sha256:"+h for n,h in expected.items() if n.endswith(".whl"))
+          pathlib.Path("pins.txt").write_text(f"salmonpy=={version} {hashes}\n", encoding="ascii")
+          PY
+          python -m venv clean
+          py=clean/bin/python
+          if [[ "$RUNNER_OS" == Windows ]]; then py=clean/Scripts/python.exe; fi
+          "$py" -I -m pip --isolated install --only-binary=:all: 'numpy>=1.23.5'
+          "$py" -I -m pip --isolated install --no-cache-dir --no-deps --only-binary=:all: --require-hashes --index-url https://test.pypi.org/simple/ -r pins.txt
+          "$py" -I -m pip check
+          "$py" -I -m salmonpy.quickstart
