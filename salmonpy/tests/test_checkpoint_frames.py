@@ -1055,12 +1055,11 @@ class FrameRanges(TestCase):
                 folder = root/str(stop)
                 header = json.loads((folder/'frames.json').read_text(encoding='utf-8'))
                 delta = {259: 256, 260: 1}.get(stop, stop)
-                spans = [delta] if clone or delta == stop else [stop-delta, delta]
+                spans = [delta] if (clone and cf._REUSE_CLONE_HASH) or delta == stop else [stop-delta, delta]
                 for writer in header['writers']:
                     path = folder/f'frames-{writer}.bin'
-                    expected = spans
+                    expected = spans.copy()
                     if os.name == 'nt':
-                        expected = [stop-delta, delta] if delta < stop else [stop]
                         with path.open('rb') as stream:
                             if cf.os.fstat(stream.fileno()).st_ino != path.stat().st_ino:
                                 expected += [stop]
