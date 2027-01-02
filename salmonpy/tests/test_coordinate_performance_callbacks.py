@@ -771,7 +771,9 @@ class CoordinateCallbacks(unittest.TestCase):
             field._port_layout = NS(shared={})
             field._pack_ports()
             original = field._fn
+            pointers = []
             def sample(handle, n, indices, current, *rest):
+                pointers.append((indices, current))
                 self.assertEqual(n, 1)
                 self.assertEqual(list((ct.c_int32 * 3).from_address(indices)),
                                  [7, 8, 9] if owned else [0, 0, 0])
@@ -782,6 +784,7 @@ class CoordinateCallbacks(unittest.TestCase):
             values = np.array([[4., 5., 6.]])[:len(owned)]
             field.advance_substeps(values, None, field_steps=2, current_policy='hold-last-accepted')
             self.assertEqual(trace, ['sum', 'accepted', 'sum', 'accepted'])
+            self.assertEqual(pointers[0], pointers[1])
             self.assertEqual(field._local_A.shape, (len(owned), 3))
             self.assertEqual(field._local_E.shape, (len(owned), 3))
             np.testing.assert_array_equal(field.A, field._local_A)

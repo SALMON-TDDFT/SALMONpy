@@ -1598,14 +1598,25 @@ Per-optical-step callbacks require collection every optical update instead.
 This counts sparse A/E collection, not the FDTD halo, material-solver or failure
 communication that remains necessary.
 
+In MPI performance mode the coordinate grid can batch 2–32 optical updates per electronic step in Fortran. Halo exchanges and numerical reductions still run at each optical update. Analysis histories retain their recording interval. Python receives the full grid at the electronic endpoint. Per-update observers, plane recording, protected updates, checked mode, other step ratios and libraries without the batch entry point use individual calls. Save checkpoints at accepted electronic boundaries.
+
 `CoordinateEHField(..., analysis_interval_steps=1)` records every field step by default.
-Use `None` to disable diagnostics and their scratch file, or a positive integer N to
+Use `None` to disable history recording and its scratch file, or a positive integer N to
 sample multiples of N on the absolute field clock. All field ranks must agree.
 `field.analysis_steps` identifies the sampled work values. Each value covers one
 step, not the whole interval. The energy budget includes the segment origin.
 Disabled diagnostics return empty arrays on field rank zero. Checkpoints retain
 the latest state even between samples. Restart preserves the sampling phase.
 A/J output and checkpoint schedules are independent.
+
+Use `CoordinateEHField(..., diagnostic_interval_steps=8)` to evaluate grid energy, divergence
+and balance at initialization and multiples of eight absolute optical steps. The default is 1.
+Use the same positive integer on all field ranks and across restarts. Finite checks, E/H probe
+updates and cumulative work and boundary losses continue every step. Raw detailed columns
+hold the previous sample between evaluations. Diagnostic maxima cover evaluated steps only.
+`gather_energy_balance()` returns only recorded diagnostic times and uses the first valid
+row of a restart segment as its reference. To retain all diagnostics, set the recording
+interval to 1 or a divisor of the diagnostic interval.
 
 For animation, pass `plane_indices=((2, 4), (0, 12)), plane_interval_steps=10`
 to `CoordinateEHField`. This records z index 4 then x index 12 at multiples
