@@ -1,6 +1,6 @@
 # SALMONpy：Pythonで物質応答・電子の動き・光の伝播を計算する
 
-[薄膜チュートリアル](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a12/tutorials/thin-film/README.md) · [更新内容](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a12/RELEASE_NOTES.md)
+[薄膜チュートリアル](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a13/tutorials/thin-film/README.md) · [更新内容](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a13/RELEASE_NOTES.md)
 
 [導入手順（Linux・Windows・macOSのwheelとSi ZIP）](WHEEL.md)
 
@@ -19,11 +19,11 @@
 
 初めての場合は最初の行から進めます。追加の計算プログラムは[準備手順](RUNTIME.md)で導入します。対応するビルド済み配布物を優先し、ない場合だけ同梱ソースを明示的にビルドします。別のSALMONリポジトリを取得する必要はありません。
 
-## v0.1.0a12のソースルートからのビルド
+## v0.1.0a13のソースルートからのビルド
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
 旧版a10のGitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-展開したa12ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
+展開したa13ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git

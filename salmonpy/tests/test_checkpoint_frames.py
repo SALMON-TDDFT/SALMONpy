@@ -863,7 +863,7 @@ class FrameRanges(TestCase):
                     for index, filename in enumerate(written):
                         part = written.parts[folder/filename]
                         size = max(0, min(cf._TARGET, previous-index*cf._TARGET))
-                        self.assertEqual(part.reused_bytes, 0 if os.name == 'nt' else size)
+                        self.assertEqual(part.reused_bytes, size if cf._REUSE_CLONE_HASH else 0)
                     with closing(cf._PartStream(folder/name, total)) as stream:
                         stream.seek(prefix)
                         suffix = stream.read(total-prefix)
@@ -1055,12 +1055,11 @@ class FrameRanges(TestCase):
                 folder = root/str(stop)
                 header = json.loads((folder/'frames.json').read_text(encoding='utf-8'))
                 delta = {259: 256, 260: 1}.get(stop, stop)
-                spans = [delta] if clone or delta == stop else [stop-delta, delta]
+                spans = [delta] if (clone and cf._REUSE_CLONE_HASH) or delta == stop else [stop-delta, delta]
                 for writer in header['writers']:
                     path = folder/f'frames-{writer}.bin'
-                    expected = spans
+                    expected = spans.copy()
                     if os.name == 'nt':
-                        expected = [stop-delta, delta] if delta < stop else [stop]
                         with path.open('rb') as stream:
                             if cf.os.fstat(stream.fileno()).st_ino != path.stat().st_ino:
                                 expected += [stop]
@@ -1305,7 +1304,7 @@ class FrameRanges(TestCase):
 
             def verify(written, path, reused):
                 self.assertEqual(written.checksum(path), hashlib.sha256(path.read_bytes()).hexdigest())
-                self.assertEqual(written.reused_bytes, 0 if os.name == 'nt' else reused)
+                self.assertEqual(written.reused_bytes, reused if cf._REUSE_CLONE_HASH else 0)
 
             history.append(dict(sample(1, np.arange(4)), electronic_local_time=1*.25, electronic_field_clock=1*.25))
             first, source = save('one')
@@ -1326,7 +1325,11 @@ class FrameRanges(TestCase):
                 self.assertEqual(history.published[0], 1)
                 with source.open('r+b') as stream:
                     stream.write(b'!')
-                bad, dest = save('source-changed')
+                real_stamp = cf._frame_stamp
+                # Force a same-tick rewrite even on a fine-grained filesystem.
+                with patch.object(cf, '_REUSE_CLONE_HASH', False), patch.object(
+                        cf, '_frame_stamp', side_effect=lambda p: first.verified.stamp if p == source else real_stamp(p)):
+                    bad, dest = save('source-changed')
                 with self.assertRaisesRegex(ValueError, 'prefix checksum mismatch'):
                     bad.checksum(dest)
                 self.assertEqual(bad.reused_bytes, 0)

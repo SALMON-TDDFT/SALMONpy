@@ -1,8 +1,10 @@
-# v0.1.0a12 installation
+# v0.1.0a13 installation
 
 [日本語](WHEEL.md)
 
-Use CPython 3.12, 64-bit. Use the a12 wheel with the matching a10 runtime ZIP. The a10 wheel lacks the Linux and Windows registrations. Use an empty directory outside the source tree with exactly one matching wheel and its outer ZIP. Obtain SHA256SUMS from the trusted distributor and compare both hashes before installing. Stop on any mismatch. Dependencies require network access. No compiler is needed.
+[Download wheels, runtime ZIPs and SHA256SUMS](https://github.com/SALMON-TDDFT/SALMONpy/releases)
+
+Use CPython 3.12, 64-bit. Use the a13 wheel with the matching a10 runtime ZIP. The a10 wheel lacks the Linux and Windows registrations. Use an empty directory outside the source tree with exactly one matching wheel and its outer ZIP. Obtain SHA256SUMS from the trusted distributor and compare both hashes before installing. Stop on any mismatch. Dependencies require network access. No compiler is needed.
 
 ## macOS 26 Apple Silicon
 
@@ -10,7 +12,7 @@ Use CPython 3.12, 64-bit. Use the a12 wheel with the matching a10 runtime ZIP. T
 shasum -a 256 *.whl *.zip
 python3.12 -m venv env
 . env/bin/activate
-python -m pip install --only-binary=:all: ./salmonpy-0.1.0a12-cp312-cp312-macosx_15_0_arm64.whl
+python -m pip install --only-binary=:all: ./salmonpy-0.1.0a13-cp312-cp312-macosx_15_0_arm64.whl
 python -m pip check
 python -I -m salmonpy.quickstart
 python -m pip install --only-binary=:all: ase==3.29.0 f90nml
@@ -24,7 +26,7 @@ python -I -m salmonpy.examples.si_intro prepare intro --runtime-artifact salmonp
 sha256sum *.whl *.zip
 python3.12 -m venv env
 . env/bin/activate
-python -m pip install --only-binary=:all: ./salmonpy-0.1.0a12-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
+python -m pip install --only-binary=:all: ./salmonpy-0.1.0a13-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl
 python -m pip check
 python -I -m salmonpy.quickstart
 python -m pip install --only-binary=:all: ase==3.29.0 f90nml
@@ -38,7 +40,7 @@ python -I -m salmonpy.examples.si_intro prepare intro --runtime-artifact salmonp
 Get-FileHash -Algorithm SHA256 -Path *.whl,*.zip
 py -3.12 -m venv env
 .\env\Scripts\Activate.ps1
-python -m pip install --only-binary=:all: ./salmonpy-0.1.0a12-cp312-cp312-win_amd64.whl
+python -m pip install --only-binary=:all: ./salmonpy-0.1.0a13-cp312-cp312-win_amd64.whl
 python -m pip check
 python -I -m salmonpy.quickstart
 python -m pip install --only-binary=:all: ase==3.29.0 f90nml
