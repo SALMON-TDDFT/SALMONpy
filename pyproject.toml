@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "salmonpy"
-version = "0.1.0a12"
+version = "0.1.0a13"
 description = "SALMON material response, FDTD orchestration and optical workflow tools"
 readme = "PYPI.md"
 authors = [{name = "Tomohito Otobe"}]

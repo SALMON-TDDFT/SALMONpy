@@ -11,7 +11,7 @@ SALMONpyは光伝播と物質応答を扱うPythonパッケージです。FDTD�
 分散誘電体や実時間TDDFTなどの物質モデルを割り当てられます。
 物質応答、電子状態計算、解析の各機能は単独でも利用できます。
 
-## v0.1.0a12 · Alpha
+## v0.1.0a13 · Alpha
 
 [Package description · パッケージ説明](PYPI.md)
 
@@ -42,11 +42,11 @@ Already using SALMONpy? Choose [a feature to add](salmonpy/examples/README.en.md
 
 For an explicit source build on Ubuntu/Debian, use a fresh Python 3.10+ virtual environment.
 The earlier a10 Git install was tested on Ubuntu 24.04 with Python 3.13 and gfortran 13.3.
-Run from the extracted a12 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
+Run from the extracted a13 source directory. This version retains the corrected Si current reference. This quickstart checks LD/SBE only.
 
 Ubuntu/Debianでソースから導入する場合は、Python 3.10以上の新しい仮想環境で実行します。
 旧版a10のGitからの導入はUbuntu 24.04、Python 3.13、gfortran 13.3で確認済みです。
-展開したa12ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
+展開したa13ソースのルートで実行してください。Siの修正済み電流参照値は維持しています。ここでの導入確認はLD/SBEのみです。
 
 ```sh
 sudo apt install gfortran libopenblas-dev pkg-config git

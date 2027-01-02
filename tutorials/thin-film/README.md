@@ -1,12 +1,12 @@
 # 真空中の単層薄膜を検証する
 
-[English](README.en.md) · [導入](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a12/salmonpy/WHEEL.md)
+[English](README.en.md) · [導入](https://github.com/SALMON-TDDFT/SALMONpy/blob/v0.1.0a13/salmonpy/WHEEL.md)
 
 無限に広い等方性薄膜に垂直入射する平面波を扱います。合成した単一極のLorentz–Drude（LD）応答です。実材料の光学定数ではありません。
 
 ## 1. 同じ入力で比較する
 
-CPython 3.12の仮想環境でa12 wheelを導入し、上記の手順の `prepare` まで実行します。Siの計算は不要です。下記はソースのルートで実行します。intro/runtime は準備した実際の場所に置き換えます。各出力先は新しい名前にしてください。
+CPython 3.12の仮想環境でa13 wheelを導入し、上記の手順の `prepare` まで実行します。Siの計算は不要です。下記はソースのルートで実行します。intro/runtime は準備した実際の場所に置き換えます。各出力先は新しい名前にしてください。
 
 ```sh
 python -m pip install matplotlib pillow

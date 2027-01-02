@@ -1,4 +1,15 @@
-# SALMONpy 0.1.0a12 · Alpha candidate
+# SALMONpy 0.1.0a13 · Alpha candidate
+
+- Added TF/SF plane waves on uniform and coordinate grids and vacuum-reference checks for incident fields. Existing sheet sources remain available.
+- Added direct CG ground-state support and reduced repeated work in field updates, material response and MPI exchanges.
+- Research plans can bind approved actions to evidence and attempt limits. Scheduler capacity warnings do not authorize execution.
+- Linux now rechecks cloned checkpoint history bytes even if timestamps match. This can increase read I/O for long histories.
+- 通常・座標格子にTF/SF平面波源と入射場の真空参照検査を追加しました。従来の面電流源も利用できます。
+- 基底状態の直接CG法に対応し、場の更新・物質応答・MPI通信の重複処理を削減しました。
+- 研究計画で承認済み操作の必須証拠と回数上限を指定できます。スケジューラの資源警告は実行許可を与えません。
+- Linuxでは時刻情報が一致しても複製したcheckpoint履歴を再照合します。長い履歴では読み取り量が増える場合があります。
+
+## SALMONpy 0.1.0a12
 
 - Added a bilingual package description, project links and license metadata.
 - The installed tutorial uses `salmonpy.tutorials.thin_film`. Use the a11 wheel for a11 records. Replay requires a matching package version.
