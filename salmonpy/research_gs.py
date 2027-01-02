@@ -947,13 +947,24 @@ def _check_locked(root, project, proposal_id, proposal_sha256, request_id, ticke
         from .research_attempts import _check_scheduler_disputes
         _check_scheduler_disputes(project, row)
     entry = project['proposals'][proposal_id]['proposal']
+    research_attempts._recheck_scope(root, project, row)
+    # The generic counter protocol permits anonymous, non-executing trials.
+    from .local_mpi import plan_resources
+    scheduled = slurm is not None or (ticket is not None and publishing and publishing.get('job_id'))
+    resources = plan_resources(entry['plan'], handoff=True, batch=bool(scheduled))
+    notes = (resources or {}).get('warnings', [])
+    if notes and (batch or direct_handoff):
+        row['resource_warnings'] = notes
+        research_attempts._seal(project)
+        for note in notes:
+            print('SALMONpy warning:', note['message'], file=sys.stderr)
     if ticket is not None and not row.get('confirmation_id'):
         research_attempts._check_resume(project, row)
         # Existing planning-only counter trials can have no electronic materials.
         if (ticket['execution_authorized'] is not False
                 or (mixed and _mixed_declarations(root, project, entry))):
             raise InputError('confirmed mixed reservation required for TDDFT')
-        return dict(request_id=request_id, kind=row['kind'], mixed_gs_checked=mixed)
+        return dict(request_id=request_id, kind=row['kind'], mixed_gs_checked=mixed, **({'warnings': notes} if notes else {}))
     # Only a bound batch preflight may recover the digest on a node without host metadata.
     thread = row.get('mixed_thread_sha256' if mixed else 'conversation_sha256')
     current = research._conversation_digest()
@@ -968,7 +979,7 @@ def _check_locked(root, project, proposal_id, proposal_sha256, request_id, ticke
             research_attempts._check_resume(project, row)
     finally:
         research._batch_conversation.reset(token)
-    return dict(request_id=request_id, kind=row['kind'], mixed_gs_checked=mixed)
+    return dict(request_id=request_id, kind=row['kind'], mixed_gs_checked=mixed, **({'warnings': notes} if notes else {}))
 
 
 def _verify_launch_review(root, project, row):
@@ -1002,6 +1013,7 @@ def launch_mixed(directory, *, proposal_id, proposal_sha256, request_id, argv):
         if research._review_blocked(summary) or not summary['current_confirmation']:
             raise InputError('resolve outstanding review before launch')
         _, planned, _ = research_attempts._project_plan(root, project, proposal_id, proposal_sha256)
+        research_attempts._recheck_scope(root, project, row)
         research_attempts._check_resume(project, row)
         research_attempts._record_project_transition(project, planned, request_id, 'unknown',
                                                      'mixed exec handoff; verify actual start')

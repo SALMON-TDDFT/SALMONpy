@@ -413,6 +413,41 @@ def _check_launch_argv(plan):
                                  'array with a nonblank executable')
 
 
+def _execution_scope(plan):
+    """Validate optional per-case actions covered by one reviewed plan."""
+    scope = plan.get('execution_scope')
+    if 'execution_scope' not in plan:
+        return {}
+    cases = plan.get('cases')
+    if (not isinstance(scope, dict) or not scope or not isinstance(cases, list)
+            or any(not _text(case) for case in cases) or set(scope) - set(cases)):
+        raise InputError('execution_scope must name declared cases')
+    commands = plan.get('launch_argv', {})
+    for case, actions in scope.items():
+        if not isinstance(actions, dict) or not actions or set(actions) - {'initial', 'resume', 'retry'}:
+            raise InputError(f'{case}: invalid execution scope actions')
+        for kind, rule in actions.items():
+            if (not isinstance(rule, dict) or set(rule) != {'max_attempts', 'after', 'evidence_required'}
+                    or type(rule['max_attempts']) is not int or rule['max_attempts'] < 1
+                    or not isinstance(rule['after'], list)
+                    or any(state not in ('completed', 'failed') for state in rule['after'])
+                    or not isinstance(rule['evidence_required'], dict)
+                    or not _valid_argv(commands.get(case, {}).get(kind))):
+                raise InputError(f'{case}: invalid scope for {kind}')
+            checks = rule['evidence_required']
+            if 'failed' in rule['after'] and (type(checks.get('exit_code')) is not int
+                                              or not 1 <= checks['exit_code'] <= 255):
+                raise InputError('failed predecessor requires a specific nonzero exit_code')
+            if kind == 'initial' and (rule['max_attempts'] != 1 or rule['after']):
+                raise InputError(f'{case}: initial scope allows one start without a predecessor')
+            if kind != 'initial':
+                budget = plan.get('execution_budget')
+                maximum = budget.get(f'{kind}_limit') if isinstance(budget, dict) else None
+                if not rule['after'] or type(maximum) is not int or maximum < rule['max_attempts']:
+                    raise InputError(f'{case}: continuation requires predecessor states and a matching budget')
+    return scope
+
+
 def propose(directory, plan, *, inputs=None, code=None, files=(), pins=()):
     """Snapshot explicit inputs and record comparison omissions.
 
@@ -427,6 +462,7 @@ def propose(directory, plan, *, inputs=None, code=None, files=(), pins=()):
     if not isinstance(plan, dict):
         raise InputError('proposal must be a JSON object')
     _check_launch_argv(plan)
+    _execution_scope(plan)
     from .research_attempts import _resume_spec
     specs = plan.get('checkpoint_resume', {})
     if not isinstance(specs, dict) or any(case not in plan.get('cases', []) for case in specs):
@@ -686,6 +722,16 @@ def inspect(directory):
             ]
             for path, error in changed.items():
                 report['errors'].append({'phase': 'pins', 'path': path, 'message': error})
+        from .local_mpi import plan_resources
+        try:
+            resources = plan_resources(entry['plan'])
+            if resources:
+                report.setdefault('warnings', []).extend(resources.pop('warnings', []))
+                report['checks']['resources'] = resources
+                if resources.get('allocation_checked') is False:
+                    report['not_checked'].append('Node capacity and rank placement require a runtime check.')
+        except (InputError, OSError) as exc:
+            report['errors'].append(dict(phase='resources', message=str(exc)))
         _inspect_hybrid_snapshots(root, entry, report)
         _entry(root, state)
         current = _checker_identity()
@@ -1012,6 +1058,8 @@ def _print_launch_summary(packet, ja):
             command = _human_command(plan, {'case_id': case, 'kind': kind})
             print(f'    {case} / {kind}  [{_launch_match(argv, pinned, ja)}]')
             print('      ' + command)
+            if 'execution_scope' in plan:
+                print('      execution_scope:', plan['execution_scope'].get(case, {}).get(kind, 'excluded'))
 
 
 def _print_accept_summary(packet):
@@ -1561,6 +1609,7 @@ def _summary(root, state, result, latest_verdict):
         'attention': [],
         'next_actions': [],
     }
+    from . import research_attempts as attempts
     actions = summary['next_actions']
 
     def add(actor, action, command, reason):
@@ -1684,6 +1733,11 @@ def _summary(root, state, result, latest_verdict):
                 add('human', 'reconcile_attempt', None,
                     'reservation ' + row['request_id'] + ' was not made under this confirmation; '
                     'check whether it started before resolving it')
+                continue
+            try:
+                attempts._recheck_scope(root, state, reservation)
+            except InputError as exc:
+                add('human', 'reconcile_attempt', None, str(exc))
                 continue
             ready_reservations.append((row, binding, human_launch))
         else:
@@ -1885,6 +1939,11 @@ def _summary(root, state, result, latest_verdict):
         return summary
     # Only one active reservation per case. A release cannot erase an earlier failure.
     history = result['attempt_history']
+    try:
+        scope = _execution_scope(entry['plan'])
+    except InputError as exc:
+        add('ai', 'propose', None, str(exc))
+        return summary
     attempted = {row['case_id'] for row in history if row['state'] != 'not_started'}
     latest = {}
     for row in history:
@@ -1893,6 +1952,34 @@ def _summary(root, state, result, latest_verdict):
                 key not in latest or row['reservation_order'] > latest[key]['reservation_order']):
             latest[key] = row
     failed = [row for row in latest.values() if row['state'] == 'failed']
+    if scope:
+        budget = result['attempt_budget']
+        by_key = {}
+        for row in state['attempts'].values():
+            by_key.setdefault(row['case_key'], []).append(row)
+        for case, rules in scope.items():
+            prior = by_key.get(attempts._case_key(state, entry, case), ())
+            for kind in rules:
+                if not budget[kind]['remaining']:
+                    continue
+                try:
+                    attempts._scope_check(root, state, entry, case, kind, prior)
+                except attempts._EvidenceRequired as exc:
+                    add('ai', 'check_planned_action', None, str(exc))
+                    actions[-1].update(case=case, kind=kind)
+                    continue
+                except InputError:
+                    continue
+                add('ai', 'plan-attempt', _command('plan-attempt', root, '--confirmed', '--proposal',
+                    entry['id'], '--sha256', entry['sha256'], '--request REQUEST', '--case',
+                    _quote(case), '--kind', kind), 'Reserve the reviewed action before launch.')
+                actions[-1].update(case=case, kind=kind)
+        if not actions:
+            if failed or set(scope) - attempted:
+                add('human', 'review_restart', None, 'No eligible action in the confirmed scope.')
+            else:
+                add('ai', 'report', None, 'Connect saved evidence with report.')
+        return summary
     if failed:
         add('human', 'review_restart', None,
             'Check failure evidence and a verified checkpoint (resume) or fresh start inputs '

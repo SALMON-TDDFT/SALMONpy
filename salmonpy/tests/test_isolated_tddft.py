@@ -507,7 +507,7 @@ class IsolatedTDDFTTests(unittest.TestCase):
         parent=dict(OMPI_COMM_WORLD_RANK='3',OMPI_COMM_WORLD_SIZE='4',
                     PMIX_RANK='3',PMIX_SERVER_URI41='parent-only',PMI_FD='123',
                     PRTE_LAUNCHED='1',MPI_LOCALRANKID='3',SLURM_PROCID='3',
-                    SLURM_LOCALID='3',SLURM_JOB_ID='retain-allocation',
+                    SLURM_LOCALID='3',SLURM_JOB_ID='470123',
                     OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
         with patch.dict(os.environ,parent),patch('salmonpy.tddft.subprocess.Popen',side_effect=capture):
             a=self.state()
@@ -517,7 +517,7 @@ class IsolatedTDDFTTests(unittest.TestCase):
         for key in parent:
             if key.startswith(('OMPI_','PMIX_','PMI_','PRTE_')) or key in ('MPI_LOCALRANKID','SLURM_PROCID','SLURM_LOCALID'):
                 self.assertTrue(key not in env, key+' leaked into child MPI environment')
-        self.assertEqual(env['SLURM_JOB_ID'],'retain-allocation')
+        self.assertEqual(env['SLURM_JOB_ID'],'470123')
 
     def test_measured_electron_number_survives_replay(self):
         a=self.state(execution_mode='checked')

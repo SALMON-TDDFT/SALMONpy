@@ -1,18 +1,17 @@
 """Shared read-only checks for the fixed examples."""
-import os
 from pathlib import Path
 
 import numpy as np
 
 from .config import _read_json
-from .local_mpi import check
+from .local_mpi import worker_check
 from .runtime import load_runtime
 
 C = 299.792458
 
 
 def team(ranks=1, threads=1, blas=1):
-    return check(ranks, threads, blas, budget=os.getenv('SALMONPY_CPU_BUDGET'))
+    return worker_check(ranks, threads, blas)
 
 
 def film(runtime, path):

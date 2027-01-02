@@ -878,8 +878,8 @@ class FDTDMPI:
 
 def _worker_environment(threads, environment=None, *, local_ranks=1, capture=None):
     """Keep solver OpenMP within its budget and avoid nested library threads."""
-    from .local_mpi import check, worker_environment
-    report = check(local_ranks, threads, 1, budget=os.environ.get('SALMONPY_CPU_BUDGET'))
+    from .local_mpi import worker_check, worker_environment
+    report = worker_check(local_ranks, threads, 1)
     if capture is not None:
         capture.update(report)
     return worker_environment(report, environment)

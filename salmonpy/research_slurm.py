@@ -88,7 +88,9 @@ def _command(root, packet, tracked, config, resources, binary):
     manifest = directory / '.launch-sha256'
     manifest.write_text('\n'.join(checks) + '\n', encoding='utf-8')
     manifest.chmod(0o400)
-    tasks = [f"--ntasks={resources['mpi_ranks']}", f"--cpus-per-task={resources['threads']}"]
+    from .local_mpi import _BLAS, _count
+    blas = _count(resources.get('blas_threads', 1), 'BLAS')
+    tasks = [f"--ntasks={resources['mpi_ranks']}", f"--cpus-per-task={resources['threads'] * blas}"]
     mpi = ['--mpi=' + config['mpi']] if 'mpi' in config else []
     plan = packet['plan']
     spec = research_attempts._resume_spec(plan, plan['cases'][0])
@@ -104,6 +106,7 @@ def _command(root, packet, tracked, config, resources, binary):
         'mkdir -- ' + shlex.quote(str(directory / '.started')),
         'sha256sum --check --status --strict .launch-sha256',
         'export OMP_NUM_THREADS=' + str(resources['threads']),
+        'export OMP_MAX_ACTIVE_LEVELS=1 OMP_NESTED=FALSE ' + ' '.join(f'{key}={blas}' for key in _BLAS),
         gate,
         'exec ' + step + ' < ' + shlex.quote('./' + config['input']),
     ))
@@ -164,7 +167,7 @@ def wait_submit(directory, *, validated_sha256, timeout=3600, interval=2, on_rea
                 break
             if first_poll and on_ready is not None:
                 on_ready(root, packet['lang'])
-            if (confirmation.get('id') != initial_confirmation_id
+            if ((confirmation.get('id') != initial_confirmation_id or 'execution_scope' in packet['plan'])
                     and research._manual_matches(state, reviewed)
                     and all(confirmation.get(key) == value for key, value in expected.items())):
                 tracked = dict(request_id=request_id, job_name=request_id, job_id=None,
@@ -618,6 +621,7 @@ def _claim_start(directory, request_id):
         if saved.get('slurm_claim') != row['slurm_claim'] or not _intact_claim(saved, tracked, pending=True):
             raise InputError('Slurm handoff evidence differs')
         # Publish permission only after both receipts and the committed ledger agree.
+        research_attempts._recheck_scope(root, state, row)
         marker = Path(tracked['directory']) / '.started'
         os.link(marker / 'receipt.json', marker / 'verified.json')
         return dict(request_id=request_id, claimed=True)

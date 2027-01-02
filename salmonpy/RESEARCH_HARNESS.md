@@ -315,12 +315,42 @@ UserPromptSubmit等のイベント名だけで人間の承認とも判定しま�
 計画用の台帳は下記の操作で研究フォルダと一括保存できます。実際の起動との接続は未実装で、
 execution_authorizedは常にfalseです。手動申告をこの部品へ渡して実行許可にはできません。
 
+### MPI資源の診断（SSH・Open OnDemand共通）
+
+```sh
+python -m salmonpy.check mpi 4 --threads 2 --cores 8
+python -m salmonpy.check mpi 4800 --threads 2 --context login
+python -m salmonpy.check mpi 4800 --threads 2 --context allocated
+```
+
+接続方法で実行権や割り当てを推定しません。上からローカル、投入前、割り当て後の読み取り専用診断です。
+ローカルでは `--cores` が必須で、資源超過を拒否します。`salmonpy.local_mpi` は単一ホスト用です。
+研究計画の `resources` に `context`（`local`、`login`、`allocated`）、`mpi_ranks`、`threads`、任意で `blas_threads` を指定します。
+`slurm` または `scheduler` 付きの計画は既定で `login`。ログイン機の容量は使わず、直接起動を禁止し、計算ノードで再照合します。
+バッチでは任意の `--cores`（ジョブ全体）やCPU枠の超過、容量未確認（`allocation_checked=false`）、OpenMPとBLASの併用は警告です。
+SlurmはBLAS既定1で、タスクごとに `threads × blas_threads` CPUを要求します。MPI各ランクでも配置を検査します。
+`resources` の `memory_mib_per_node` と `walltime_seconds` は各々 `estimated_` と `limit_` の両方を付けたキーがあれば比較し、超過を警告します。割り当ては変更しません。
+警告は起動許可を与えず、再承認も不要です。不正な並列数、割り当て後のジョブID欠損・矛盾、二重起動は拒否します。
+
 ## 予約計画を研究記録とまとめて保存する
 
 必要なら比較提案JSONへ`"execution_budget": {"resume_limit": 1, "retry_limit": 0}`のように
 再開・再試行の上限を明記します。これは例で、値を推奨・採用するものではありません。
 未指定の追加枠は0です。変更する場合は新しい提案を作り監査します。
 負数・真偽値・小数・未知の項目は提案表示または予約時に拒否します。
+
+任意の `execution_scope[CASE_ID][initial|resume|retry]` は承認対象の限定列挙です。
+各操作に `launch_argv` と、例えば `{"max_attempts":1,"after":["failed"],"evidence_required":{"exit_code":75,"restored":true}}` を指定します。
+初回は上限1、`after: []`。後続は同じ提案の直前の消費済み試行が `after` の状態にあり、ケース別・全体の両枠が必要です。
+範囲内では有効な確認を再利用し、`plan-attempt --confirmed` で予約します。未指定の操作やケースは対象外です。
+
+証拠なしは `{}`。失敗後だけは非ゼロの `exit_code` が必須です。自由文から条件を推測しません。
+検証側で `proposal_sha256, case_id, kind, source_request`（初回はnull）のJSONオブジェクトを作り、
+そのSHA256を使って研究フォルダの `evidence-<SHA256>.json` に同じ4項目と実測 `checks` を保存します。
+失敗後は前回の `request_id, exit_code` を含む終了記録を `outcome` に入れ、そのSHA256を前回の終了参照に使います。
+成功後は失敗用の `exit_code` を除外します。ハッシュはUTF-8、キー昇順、2空白字下げ、非ASCII非エスケープ、末尾改行なし。
+証拠は通常ファイルで64 KiB以内。内容照合は検証元の真正性や実行許可を保証しません。
+信頼する検証側が記録を管理し、終了状態が不明、または照合不能なら停止します。
 
 次の操作はすべて**計画用**です。計算は起動せず、実プロセスの状態を確認した記録にもなりません。
 PROPOSAL_IDとPROPOSAL_SHA256はproposeの出力のidとsha256、CASE_IDはcases内の識別名です。

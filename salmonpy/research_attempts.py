@@ -548,6 +548,66 @@ def _check_resume(project, row, *, reserving=False):
         row['checkpoint_sha256'] = pin
 
 
+class _EvidenceRequired(InputError):
+    """Eligible action awaiting a matching verifier receipt."""
+
+
+def _scope_check(root, project, entry, case, kind, prior, *, reserved=None):
+    """Match the approved checks to a local verifier receipt, never grant permission."""
+    from . import research
+    if 'execution_scope' not in entry['plan']:
+        return
+    rule = entry['plan']['execution_scope'].get(case, {}).get(kind)
+    if not rule:
+        raise InputError('action outside confirmed execution scope')
+    used = [r for r in prior if r is not reserved and r['state'] != 'not_started']
+    prev = max(used, key=lambda r: r['reservation_order'], default=None)
+    if (sum(r['kind'] == kind for r in used) >= rule['max_attempts']
+            or (kind == 'initial' and prev)
+            or (kind != 'initial' and (not prev or prev['proposal_id'] != entry['id']
+                                       or prev['state'] not in rule['after']))
+            or any(r.get('legacy_conflict') or r['state'] in _ACTIVE for r in used)):
+        raise InputError('ineligible predecessor or exhausted execution scope')
+    if (kind == 'resume' and project['task_id'] == 'research_mixed_workflow'
+            and case not in entry['plan'].get('checkpoint_resume', {})):
+        raise InputError('confirmed mixed resume requires checkpoint_resume')
+    checks = rule['evidence_required']
+    if not isinstance(checks, dict):
+        raise InputError('structured evidence required; revise the plan')
+    if prev and prev['state'] == 'completed' and 'failed' in rule['after']:
+        checks = {k: v for k, v in checks.items() if k != 'exit_code'}
+    if not checks:
+        return
+    source = prev['request_id'] if prev else None
+    binding = dict(proposal_sha256=entry['sha256'], case_id=case, kind=kind, source_request=source)
+    name = 'evidence-' + research._json_digest(binding) + '.json'
+    from .research_scheduler import _read
+    try:
+        data = _read(root / name)
+        expected = dict(binding, checks=checks)
+        if prev and prev['state'] == 'failed':
+            outcome = data.get('outcome')
+            if (not isinstance(outcome, dict) or outcome.get('request_id') != source
+                    or type(outcome.get('exit_code')) is not int
+                    or outcome['exit_code'] != checks.get('exit_code')
+                    or research._json_digest(outcome) != prev['history'][-1]['supplied_reference']):
+                raise ValueError('outcome differs')
+            expected['outcome'] = outcome
+        pin = research._json_digest(data)
+        if pin != research._json_digest(expected) or (reserved and reserved.get('scope_sha256') != pin):
+            raise ValueError('receipt differs')
+        return pin
+    except (OSError, ValueError, RecursionError) as exc:
+        raise _EvidenceRequired('Missing or mismatched scope evidence: ' + name) from exc
+
+
+def _recheck_scope(root, project, row):
+    entry = project['proposals'][row['proposal_id']]['proposal']
+    if 'execution_scope' in entry['plan']:
+        prior = (r for r in project['attempts'].values() if r['case_key'] == row['case_key'])
+        _scope_check(root, project, entry, row['case_id'], row['kind'], prior, reserved=row)
+
+
 def _reserve_project(project, planned, packet, request_id, case_id, kind, *, conversation=None,
                      human_launch=False, confirmation=None, root=None):
     ledger = planned['ledger']
@@ -559,11 +619,18 @@ def _reserve_project(project, planned, packet, request_id, case_id, kind, *, con
             raise InputError('request ID cannot change its scope')
         return False
     key = planned['case_keys'][case_id]
-    prior = {slot: row for slot, row in project['attempts'].items() if row['case_key'] == key}
-    if any(row.get('legacy_conflict') for row in prior.values()):
+    prior = [row for row in project['attempts'].values() if row['case_key'] == key]
+    if any(row.get('legacy_conflict') for row in prior):
         raise InputError('legacy_conflict: reconcile historical attempts first')
     # Case ownership is local, but both additional-start limits span the proposal.
-    item = _new_attempt(prior.values(), case_id, kind, _project_usage(project, planned), ledger['limits'])
+    item = _new_attempt(prior, case_id, kind, _project_usage(project, planned), ledger['limits'])
+    entry = project['proposals'][planned['proposal_id']]['proposal']
+    if 'execution_scope' in entry['plan']:
+        from . import research
+        research._execution_scope(entry['plan'])
+        if not confirmation:
+            raise InputError('confirmed execution scope required')
+    pin = _scope_check(root, project, entry, case_id, kind, prior)
     ledger['attempts'][request_id] = item
     # The review packet may refer to an equivalent earlier inspection.
     current = project['proposals'][planned['proposal_id']]['audit']
@@ -572,13 +639,14 @@ def _reserve_project(project, planned, packet, request_id, case_id, kind, *, con
         item, request_id=request_id, case_key=key, proposal_id=planned['proposal_id'],
         reservation_order=len(project['attempts']) + 1,
         proposal_sha256=planned['proposal_sha256'], binding=planned['reservation_bindings'][request_id])
+    if pin:
+        project['attempts'][request_id]['scope_sha256'] = pin
     if confirmation is not None:
         project['attempts'][request_id].update(confirmation_id=confirmation['id'],
                                                confirmation_method=confirmation['method'])
     if confirmation and project['task_id'] == 'research_mixed_workflow':
         from . import research
         from .research_gs import _mixed_declarations
-        entry = project['proposals'][planned['proposal_id']]['proposal']
         project['attempts'][request_id]['mixed_thread_sha256'] = research._conversation_digest()
         project['attempts'][request_id]['mixed_declarations'] = _mixed_declarations(root, project, entry)
     _check_resume(project, project['attempts'][request_id], reserving=True)
@@ -637,6 +705,7 @@ def reserve_planned_attempt(directory, *, proposal_id, proposal_sha256,
         if research._runtime_blockers(record['proposal']):
             raise InputError('runtime_unavailable: prepare the executable and propose again '
                              'with runtime.executable pinned before reserving')
+        entry = record['proposal']
         confirmation = None
         if require_confirmation:
             summary = research.status(root)['summary']
@@ -648,7 +717,6 @@ def reserve_planned_attempt(directory, *, proposal_id, proposal_sha256,
             confirmation = dict(id=summary['confirmation_id'], method=summary['confirmation_method'])
             # Direct local runs can lose PYTHONPATH after inspection. Recheck
             # before consuming an attempt, without executing the supplied code.
-            entry = record['proposal']
             runtime = entry['plan'].get('runtime', {}).get('executable')
             if (request_id not in project['attempts'] and runtime and
                     'mpi4py' in record['audit']['report']['checks']):
